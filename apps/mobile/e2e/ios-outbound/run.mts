@@ -19,6 +19,7 @@ import {
 } from "../android-outbound/outbound.mts";
 import { ALLOWLIST, analyzeAndReport, displayFilter, type Host } from "./analyze.mts";
 import type { Process } from "./pktap.mts";
+import { establishedSockets } from "./sockets.mts";
 import {
   domainOf,
   droppedIn,
@@ -58,7 +59,7 @@ const FLOWS = NodePath.join(import.meta.dirname, "flows");
 const SAFARI = "com.apple.mobilesafari";
 // The wrapper stops by itself after an hour; the session takes about fifteen minutes.
 const CAPTURE_LIMIT_MS = 45 * 60_000;
-NodeFS.mkdirSync(OUT, { recursive: true });
+NodeFS.mkdirSync(OUT, { recursive: true, mode: 0o700 });
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const log = (message: string) =>
@@ -209,6 +210,9 @@ async function watchProcesses(): Promise<void> {
       for (const row of [...fresh].sort((a, b) => depth(a) - depth(b))) {
         const quick = quickParty(row);
         const entry = record(row, quick === "lookup" || quick === null ? "unknown" : quick, now);
+        if (entry.party === "app" && row.path.endsWith("/Noli.app/Noli")) {
+          socketWatchers.push(watchSockets(entry));
+        }
         if (quick === "lookup") void resolve(row, entry);
       }
       // Still unknown and still here: tried again.
@@ -226,6 +230,26 @@ async function watchProcesses(): Promise<void> {
   }
 }
 const looking = new Set<number>();
+const socketWatchers: Promise<void>[] = [];
+// Sample independently of the process watcher. A short-lived TCP connection may carry no
+// PKTAP PID at all. Missing samples give no credit, and the usual byte and host checks still apply.
+async function watchSockets(entry: Process): Promise<void> {
+  while (capturing && entry.ended === undefined && current(entry.pid) === entry) {
+    const from = Date.now() / 1000;
+    try {
+      const { stdout } = await exec(
+        "/usr/sbin/lsof",
+        ["-nP", "-a", "-p", String(entry.pid), "-iTCP", "-sTCP:ESTABLISHED", "-Fpn"],
+        { timeout: 2000 },
+      );
+      const samples = establishedSockets(stdout, entry.pid, from, Date.now() / 1000);
+      if (samples.length) (entry.sockets ??= []).push(...samples);
+    } catch {
+      // lsof exits nonzero when the process has no established sockets.
+    }
+    await sleep(100);
+  }
+}
 let unrooted = false;
 function record(row: PsRow, party: Process["party"], now: number): Process {
   const entry: Process = { pid: row.pid, path: row.path, party, from: row.started, to: now };
@@ -673,6 +697,7 @@ try {
   }
   await cleanUp();
   await watcher;
+  await Promise.allSettled(socketWatchers);
   // Lookups still running settle or give up; whatever is left stays unknown, the app's.
   for (let wait = 0; looking.size > 0 && wait < 30; wait += 1) await sleep(500);
 }
@@ -689,17 +714,19 @@ if (removeFailed !== null) {
   console.error(removeFailed);
   failed ??= new Error("the simulator wasn't deleted");
 }
+// Replace previous metadata rather than inheriting a prior run's file permissions.
+function writePrivateMetadata(name: string, data: unknown) {
+  const target = NodePath.join(OUT, name);
+  const temporary = `${target}.${process.pid}.tmp`;
+  NodeFS.writeFileSync(temporary, `${JSON.stringify(data, null, 2)}\n`, {
+    mode: 0o600,
+    flag: "wx",
+  });
+  NodeFS.renameSync(temporary, target);
+}
 try {
-  NodeFS.writeFileSync(
-    NodePath.join(OUT, "processes.json"),
-    `${JSON.stringify([...processes.values()].flat(), null, 2)}\n`,
-  );
-  if (network !== null) {
-    NodeFS.writeFileSync(
-      NodePath.join(OUT, "network.json"),
-      `${JSON.stringify(network, null, 2)}\n`,
-    );
-  }
+  writePrivateMetadata("processes.json", [...processes.values()].flat());
+  if (network !== null) writePrivateMetadata("network.json", network);
   // A capture that lost packets may have lost a whole connection of the app's.
   if (failed === null) {
     const lost = dropped();

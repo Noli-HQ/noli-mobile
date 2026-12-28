@@ -14,6 +14,7 @@ import {
   packetFrom,
   TSHARK_FIELDS,
 } from "../android-outbound/outbound.mts";
+import { appSockets, observedStreams, type SocketSample } from "./sockets.mts";
 
 // PKTAP's process fields, after the judge's own columns.
 export const PKTAP_FIELDS = [
@@ -22,10 +23,12 @@ export const PKTAP_FIELDS = [
   "frame.darwin.process_info.pname",
   "frame.darwin.process_info.epid",
   "frame.darwin.process_info.epname",
+  "tcp.stream",
 ] as const;
 
 /** One of the simulator's processes, and when the run saw it (seconds since the epoch). */
 export interface Process {
+  sockets?: SocketSample[];
   readonly pid: number;
   readonly path: string;
   /**
@@ -45,9 +48,9 @@ const SIGHTING_SLACK_SECONDS = 5;
 // How far from its attributed packets a connection's unattributed ones still count as its.
 const CONNECTION_SLACK_SECONDS = 60;
 // A connection, whichever way its packet goes: its protocol and both ends.
-const connectionOf = ({ protocol, src, srcPort, dst, dstPort }: Packet) => {
+const connectionOf = ({ protocol, src, srcPort, dst, dstPort }: Packet, stream: number | null) => {
   const ends = [`${src} ${srcPort}`, `${dst} ${dstPort}`].sort();
-  return `${protocol} ${ends[0]} ${ends[1]}`;
+  return `${protocol} ${stream ?? ""} ${ends[0]} ${ends[1]}`;
 };
 
 /** The Mac as the gate sees it: its own addresses, resolvers and router. */
@@ -103,7 +106,14 @@ export function pktapPacketsFrom(
   const mac = new Set(network.guests);
   let unreadable = 0;
   const at = (name: (typeof PKTAP_FIELDS)[number]) => PKTAP_FIELDS.indexOf(name);
-  const rows: Array<{ packet: Packet; party: Party | null; name: string; unlisted: boolean }> = [];
+  const rows: Array<{
+    packet: Packet;
+    party: Party | null;
+    name: string;
+    unlisted: boolean;
+    stream: number | null;
+    named: boolean;
+  }> = [];
   for (const line of output.split("\n")) {
     if (line === "") continue;
     const columns = line.split("\t");
@@ -136,16 +146,27 @@ export function pktapPacketsFrom(
           : null;
     // It names a process the run never listed: in practice, one of the Mac's.
     const unlisted = party === null && pid !== null;
-    rows.push({ packet, party, name, unlisted });
+    rows.push({
+      packet,
+      party,
+      name,
+      unlisted,
+      stream:
+        packet.protocol === "tcp" && /^\d+$/.test(columns[at("tcp.stream")]!)
+          ? number("tcp.stream")
+          : null,
+      named: pid !== null || epid !== null,
+    });
   }
 
   // A packet that names no listed process takes its connection's party, where the connection's
   // other packets name one close by: the kernel's acks and closes, a hello sent unattributed.
   const connections = new Map<string, Array<{ party: Party; from: number; to: number }>>();
   // In time order, whatever order the capture holds them in, so each span is one stretch.
-  for (const { packet, party } of [...rows].sort((a, b) => a.packet.time - b.packet.time)) {
+  const chronological = [...rows].sort((a, b) => a.packet.time - b.packet.time);
+  for (const { packet, party, stream } of chronological) {
     if (party === null) continue;
-    const key = connectionOf(packet);
+    const key = connectionOf(packet, stream);
     const spans = connections.get(key) ?? [];
     // A sighting far from the last starts a span of its own: a reused tuple is another socket.
     const span = spans.find(
@@ -160,8 +181,8 @@ export function pktapPacketsFrom(
     connections.set(key, spans);
   }
   // The app's claim on a connection outranks any other's.
-  const connectionParty = (packet: Packet) => {
-    const near = (connections.get(connectionOf(packet)) ?? []).filter(
+  const connectionParty = (packet: Packet, stream: number | null) => {
+    const near = (connections.get(connectionOf(packet, stream)) ?? []).filter(
       (span) =>
         packet.time >= span.from - CONNECTION_SLACK_SECONDS &&
         packet.time <= span.to + CONNECTION_SLACK_SECONDS,
@@ -170,12 +191,16 @@ export function pktapPacketsFrom(
   };
 
   const packets: Packet[] = [];
+  const fromSockets = observedStreams(chronological, appSockets(processes));
   for (const row of rows) {
     const { packet, name } = row;
     // A 5-tuple is one socket's on TCP; on UDP the Mac shares tuples (mDNS's 5353), so there only
     // a packet naming no process, or the kernel, takes its connection's party.
     const party =
-      row.party ?? (row.unlisted && packet.protocol !== "tcp" ? null : connectionParty(packet));
+      row.stream !== null && fromSockets.has(row.stream)
+        ? "app"
+        : (row.party ??
+          (row.unlisted && packet.protocol !== "tcp" ? null : connectionParty(packet, row.stream)));
     const local = mac.has(packet.src) && mac.has(packet.dst);
     if (party === "app") packets.push({ ...packet, party });
     // The simulator's own chatter with the Mac (Maestro's driver, say) goes nowhere.

@@ -9,6 +9,7 @@ function setup() {
   let generation = 0;
   let blocked = false;
   let draft = "draft";
+  let requestKey = "none";
   const onSubmit = vi.fn();
   let stillCurrent = () => false;
   const preparations: Array<(success: boolean) => void> = [];
@@ -26,6 +27,7 @@ function setup() {
   function Probe() {
     const current = useSubmitAfterNativeImages({
       draftKey: "draft",
+      requestKey,
       readResetGeneration: () => generation,
       blocked,
       readContent: () => draft,
@@ -48,6 +50,10 @@ function setup() {
     },
     onSubmit,
     afterFlush: () => stillCurrent(),
+    requests(key: string) {
+      requestKey = key;
+      render();
+    },
     edit(value: string) {
       draft = value;
       render();
@@ -196,4 +202,47 @@ it("cancels the released send if a second paste starts during native flush", asy
   await second;
   expect(state.afterFlush()).toBe(false);
   expect(state.onSubmit).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ["none", "approval A"],
+  ["approval A", "approval B"],
+  ["approval A", "approval A + B"],
+  ["approval A", "none"],
+  ["none", "question"],
+])(
+  "keeps the draft when requests change from %s to %s before the image arrives",
+  async (before, after) => {
+    using state = setup();
+    state.requests(before);
+    const paste = state.queue.pasteImages(["image"]);
+    state.queue.deferSend("queue");
+    state.requests(after);
+    await state.finish(true);
+    await paste;
+    expect(state.onSubmit).not.toHaveBeenCalled();
+    expect(state.queue.isPending()).toBe(false);
+  },
+);
+
+it("revalidates the approval even if it changes during native input flush", async () => {
+  using state = setup();
+  state.requests("approval A");
+  const paste = state.queue.pasteImages(["image"]);
+  state.queue.deferSend("steer");
+  await state.finish(true);
+  await paste;
+  expect(state.onSubmit).toHaveBeenCalledExactlyOnceWith("steer");
+  expect(state.afterFlush()).toBe(true);
+  state.requests("approval B");
+  expect(state.afterFlush()).toBe(false);
+});
+
+it("validates a dictation send against the latest requests even from a previous render", () => {
+  using state = setup();
+  state.requests("approval A");
+  const matches = state.queue.requestsMatch;
+  expect(matches("approval A")).toBe(true);
+  state.requests("approval A + B");
+  expect(matches("approval A")).toBe(false);
 });

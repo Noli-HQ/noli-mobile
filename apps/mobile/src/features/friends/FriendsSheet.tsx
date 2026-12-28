@@ -43,7 +43,6 @@ function Friends({ environmentId, threadId }: Target) {
   // Never put invite URLs, another machine's address, or a suggestion draft into navigation state.
   const [reader, setReader] = useState<Reader | null>(null);
   const owner = state?.connections.find((c) => c.address === reader?.address);
-  const listing = owner && reader ? sharedListing(owner, reader.shareId) : null;
   const dirty = !!reader && (reader.draft.text.length > 0 || reader.draft.files.length > 0);
   const discard = (onConfirm: () => void) => {
     if (!dirty) return onConfirm();
@@ -69,18 +68,11 @@ function Friends({ environmentId, threadId }: Target) {
     if (!state) return <AppActivityIndicator />;
     if (!operate) return <Text>{gt`You don’t have access to Friends on this machine.`}</Text>;
     if (reader) {
-      if (!owner || !listing)
-        return (
-          <>
-            <Text>{gt`You no longer have access to this shared thread.`}</Text>
-            <Button tone="secondary" label={gt`Back to Friends`} onPress={back} />
-          </>
-        );
       return (
         <SharedReader
           key={reader.shareId}
           owner={owner}
-          listing={listing}
+          shareId={reader.shareId}
           environmentId={environmentId}
           back={back}
           onLeft={() => setReader(null)}

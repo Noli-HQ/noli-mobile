@@ -10269,7 +10269,7 @@
   "ccc1e5c173b087a2": "Boring sidebar (group by project)",
   "76d55f86413808ad": "Group color background",
   "305873990baf4738": "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
-  "c9251aca00c7a60a": "Let supported models choose a reasoning level for each task. Set the limit and new thread default in Provider accounts.",
+  "957de16bb3314870": "Let supported models choose a reasoning level for each task. Set the limit and new thread default in Providers.",
   "2f50aa20dc2b1bf0": "Thread groups",
   "9f93cd2411723c4a": "Long-press a thread. Choose More → Add to group, or More → Group if already grouped. Forks and agent-started threads join automatically. Subagents stay separate.",
   "3842b7c563d94e76": "Long-press a thread. Under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.",

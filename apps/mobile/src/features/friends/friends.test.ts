@@ -28,6 +28,7 @@ import {
   createReaderAtom,
   friendShare,
   outstandingDeliveries,
+  readerAccess,
   reviewText,
   sharedListing,
   type Connection,
@@ -217,6 +218,20 @@ describe("Friends on a paired machine", () => {
         ),
       ).toBeUndefined();
     }
+  });
+  it("waits for the Leave reply without retaining the transcript when the listing disappears first", () => {
+    const leaving: Connection = {
+      ...connection,
+      deliveries: [{ ...delivery, id: "leave", status: "pending" }],
+    };
+    expect(readerAccess(leaving, shareId, true)).toBe("leaving");
+    expect(readerAccess(undefined, shareId, true)).toBe("leaving");
+    expect(readerAccess(leaving, shareId, false)).toBe("revoked");
+    expect(readerAccess(undefined, shareId, false)).toBe("revoked");
+    expect(readerAccess(connection, shareId, false)).toEqual({
+      owner: connection,
+      listing: connection.threads[0],
+    });
   });
   it("deduplicates delivered suggestions and permits retry only for the right failed delivery", () => {
     const failed = { ...delivery, id: "failed", status: "failed" } as const;

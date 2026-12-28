@@ -80,7 +80,7 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
   const detail = detailText ? approvalTextParts(detailText) : null;
   const held = canRespond || serverHeld;
   return (
-    <View className="gap-2.5 rounded-xl bg-card-alt p-4">
+    <View className="gap-2.5 overflow-hidden rounded-xl bg-card-alt p-4">
       {held ? (
         <>
           <View

@@ -180,6 +180,8 @@ export interface ThreadComposerProps {
   readonly activeThreadBusy: boolean;
   /** Sending declines a pending approval and redirects the agent, so `/side` is plain text. */
   readonly redirectsApproval: boolean;
+  /** A deferred send may only answer the requests shown when the user tapped Send. */
+  readonly requestKey: string;
   readonly canStopThread: boolean;
   readonly environmentId: EnvironmentId;
   readonly projectCwd: string | null;
@@ -725,6 +727,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
 
   const nativeImageSubmit = useSubmitAfterNativeImages({
     draftKey: composerDraftKey,
+    requestKey: props.requestKey,
     readResetGeneration,
     blocked: isSubmissionLocked || sendBlockedReason !== null,
     onPendingDelta: (delta) => setPendingNativeImageCount((count) => count + delta),
@@ -735,12 +738,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
 
   const [releasedDictationSend, setReleasedDictationSend] = useState<{
     readonly draftKey: string;
+    readonly requestKey: string;
     readonly followUp?: ActiveTurnComposerAction;
   } | null>(null);
   const consumedDictationSend = useRef<object | null>(null);
-  const sendAfterDictation = useEffectEvent((followUp?: ActiveTurnComposerAction) => {
-    if (canSend) void handleSend(followUp);
-  });
+  const sendAfterDictation = useEffectEvent(
+    (requestKey: string, followUp?: ActiveTurnComposerAction) => {
+      if (canSend) void handleSend(followUp, () => nativeImageSubmit.requestsMatch(requestKey));
+    },
+  );
   // oxlint-disable-next-line noli/no-unreasoned-state-sync -- sends from the render where the voice session has committed the transcript to the draft and released its lock
   useEffect(() => {
     if (
@@ -752,13 +758,18 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     }
     consumedDictationSend.current = releasedDictationSend;
     // The composer may show another draft by now; that draft was never the one dictated into.
-    if (releasedDictationSend.draftKey !== composerDraftKey) return;
-    sendAfterDictation(releasedDictationSend.followUp);
-  }, [composerDraftKey, releasedDictationSend, voiceInput.blocksSubmission]);
+    if (
+      releasedDictationSend.draftKey !== composerDraftKey ||
+      releasedDictationSend.requestKey !== props.requestKey
+    )
+      return;
+    sendAfterDictation(releasedDictationSend.requestKey, releasedDictationSend.followUp);
+  }, [composerDraftKey, props.requestKey, releasedDictationSend, voiceInput.blocksSubmission]);
   const handleDictationSend = (followUp?: ActiveTurnComposerAction) => {
     if (!canSendAfterDictation) return;
     const draftKey = composerDraftKey;
-    voiceInput.queueSend(() => setReleasedDictationSend({ draftKey, followUp }));
+    const requestKey = props.requestKey;
+    voiceInput.queueSend(() => setReleasedDictationSend({ draftKey, requestKey, followUp }));
   };
 
   // Auto is no provider: on it, any provider's model may be picked.

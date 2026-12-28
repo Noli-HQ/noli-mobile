@@ -54,7 +54,7 @@ export function ModelRowContent(
     <View
       style={props.minimumHeight === undefined ? undefined : { minHeight: props.minimumHeight }}
       className={cn(
-        "mx-4 min-h-[44px] flex-row items-center bg-grouped-card pl-4 pr-1 android:min-h-[48px] android:pr-0.5",
+        "mx-4 min-h-[44px] flex-row items-center overflow-hidden bg-grouped-card pl-4 pr-1 android:min-h-[48px] android:pr-0.5",
         props.isFirst && "rounded-t-2xl pt-1",
         props.isLast ? "rounded-b-2xl pb-1" : "border-b border-border-subtle",
       )}

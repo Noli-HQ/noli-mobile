@@ -5,6 +5,7 @@ import {
   GUEST_PENDING_MESSAGE_LIMIT,
   type EnvironmentId,
   type FriendDelivery,
+  type GuestShareId,
 } from "@noli/contracts";
 import { useGT, useLocale, useMessages } from "gt-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -17,7 +18,13 @@ import * as Dialog from "../../components/ui/Dialog";
 import { friends, useFriendAction } from "../../state/friends";
 import { ReadOnlyActivityRow } from "../threads/LinkedThreadSheet";
 import { isFallbackMessage } from "../threads/turn-rows";
-import { createReaderAtom, outstandingDeliveries, visibleText, type Connection } from "./friends";
+import {
+  createReaderAtom,
+  outstandingDeliveries,
+  readerAccess,
+  visibleText,
+  type Connection,
+} from "./friends";
 import { SuggestionEditor, type SuggestionDraft } from "./SuggestionEditor";
 
 export function Delivery(props: {
@@ -64,15 +71,41 @@ export function Delivery(props: {
   );
 }
 
-export function SharedReader(props: {
-  readonly owner: Connection;
-  readonly listing: Connection["threads"][number];
+type ReaderProps = {
+  readonly owner: Connection | undefined;
+  readonly shareId: GuestShareId;
   readonly environmentId: EnvironmentId;
   readonly back: () => void;
   readonly onLeft: () => void;
   readonly draft: SuggestionDraft;
   readonly updateDraft: (draft: SuggestionDraft, previousId?: string) => void;
-}) {
+};
+
+// The host can remove the listing before replying to Leave. Keep the action
+// mounted for this reader, but drop its transcript immediately on lost access.
+export function SharedReader(props: ReaderProps) {
+  const gt = useGT();
+  const action = useFriendAction(props.environmentId);
+  const access = readerAccess(props.owner, props.shareId, action.busy);
+  if (access === "leaving") return <AppActivityIndicator />;
+  if (access === "revoked") {
+    return (
+      <>
+        <Text>{gt`You no longer have access to this shared thread.`}</Text>
+        <Button tone="secondary" label={gt`Back to Friends`} onPress={props.back} />
+      </>
+    );
+  }
+  return <ListedReader {...props} {...access} action={action} />;
+}
+
+function ListedReader(
+  props: ReaderProps & {
+    readonly owner: Connection;
+    readonly listing: Connection["threads"][number];
+    readonly action: ReturnType<typeof useFriendAction>;
+  },
+) {
   const { owner, listing, environmentId, back } = props;
   const { address } = owner;
   const { shareId } = listing;
@@ -80,9 +113,8 @@ export function SharedReader(props: {
   const gt = useGT();
   const m = useMessages();
   const locale = useLocale();
-  const { act, error, busy } = useFriendAction(environmentId);
-  // FriendsSheet unmounts this reader on lost access. A listed but offline owner
-  // still has the same share and stream, including its last readable projection.
+  const { act, error, busy } = props.action;
+  // An offline owner still has the same share and its last readable projection.
   const source = friends.thread(target);
   const reader = useMemo(() => createReaderAtom(source), [source]);
   const { view, disconnected: streamOffline, failed } = useAtomValue(reader);
@@ -247,7 +279,7 @@ export function SharedReader(props: {
       {deliveries.map((item) => (
         <Delivery key={item.id} item={item} address={address} environmentId={environmentId} />
       ))}
-      {loaded ? (
+      {loaded && !busy ? (
         <SuggestionEditor
           target={target}
           disconnected={disconnected}

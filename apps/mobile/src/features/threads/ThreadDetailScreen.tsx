@@ -1089,6 +1089,8 @@ function ThreadDetailBody(
     selectedThreadKey,
   ]);
   // An approval a message declines owns the composer: a Docker approval the server holds never does.
+  const liveApprovals = props.activePendingApprovals.filter(isLiveApproval);
+  const redirectsApproval = liveApprovals.length > 0 && props.activePendingUserInput === null;
   const composerApproval =
     props.activePendingApproval !== null && isLiveApproval(props.activePendingApproval)
       ? props.activePendingApproval
@@ -1468,7 +1470,7 @@ function ThreadDetailBody(
     );
     // Runs only once the send path has validated the draft and is about to deliver it, so an
     // empty submit, a queued-message edit, or `/feedback` leaves approvals alone.
-    const approvalsToDecline = props.activePendingApprovals.filter(isLiveApproval);
+    const approvalsToDecline = liveApprovals;
     const declineBeforeDispatch =
       approvalsToDecline.length > 0 && props.activePendingUserInput === null
         ? async (text: string, hasAttachmentsOrContext: boolean) => {
@@ -2251,10 +2253,11 @@ function ThreadDetailBody(
                         serverConfig={props.serverConfig}
                         queueCount={props.selectedThreadQueueCount}
                         activeThreadBusy={props.activeThreadBusy}
-                        redirectsApproval={
-                          props.activePendingApprovals.some(isLiveApproval) &&
-                          props.activePendingUserInput === null
-                        }
+                        redirectsApproval={redirectsApproval}
+                        requestKey={JSON.stringify([
+                          liveApprovals.map((approval) => approval.requestId),
+                          props.activePendingUserInput?.requestId ?? null,
+                        ])}
                         canStopThread={props.canStopThread}
                         environmentId={props.environmentId}
                         projectCwd={props.threadCwd ?? props.projectWorkspaceRoot}
@@ -2271,12 +2274,7 @@ function ThreadDetailBody(
                         }
                         interactionLocked={props.draftMode?.interactionLocked}
                         draftKey={props.composerDraftKey ?? undefined}
-                        followUpBehavior={
-                          props.activePendingApprovals.some(isLiveApproval) &&
-                          props.activePendingUserInput === null
-                            ? "steer"
-                            : props.followUpBehavior
-                        }
+                        followUpBehavior={redirectsApproval ? "steer" : props.followUpBehavior}
                         canSteerActiveTurn={props.canSteerActiveTurn}
                         hidden={composerSlotHidden}
                         queuedEdit={

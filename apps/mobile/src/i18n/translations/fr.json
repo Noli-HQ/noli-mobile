@@ -10441,7 +10441,7 @@
   "ccc1e5c173b087a2": "Barre latérale classique (regrouper par projet)",
   "76d55f86413808ad": "Fond à la couleur du groupe",
   "305873990baf4738": "Regroupe les fils de la barre latérale dans des dossiers de projet. Les fils épinglés restent en haut, les fils reportés et clos restent sous les dossiers.",
-  "c9251aca00c7a60a": "Laissez les modèles compatibles choisir un niveau de raisonnement pour chaque tâche. Définissez la limite et le réglage par défaut des nouveaux fils dans « Comptes des fournisseurs ».",
+  "957de16bb3314870": "Laissez les modèles compatibles choisir un niveau de raisonnement pour chaque tâche. Définissez la limite et le réglage par défaut des nouveaux fils dans « Fournisseurs ».",
   "2f50aa20dc2b1bf0": "Groupes de fils",
   "9f93cd2411723c4a": "Appuyez longuement sur un fil. Choisissez « Plus » → « Ajouter au groupe » ou, s’il est déjà groupé, « Plus » → « Groupe ». Les forks et les fils lancés par l’agent rejoignent automatiquement le groupe. Les sous-agents restent à part.",
   "3842b7c563d94e76": "Appuyez longuement sur un fil. Dans « Plus » puis « Organiser » si présent, choisissez « Ajouter au groupe » ou « Déplacer vers le groupe ». Les forks et les fils lancés par l’agent rejoignent automatiquement le groupe. Les sous-agents restent à part.",

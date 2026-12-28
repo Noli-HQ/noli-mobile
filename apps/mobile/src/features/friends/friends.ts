@@ -79,6 +79,18 @@ export function sharedListing(owner: Connection, shareId: GuestShareId) {
   return owner.threads.find((t) => t.shareId === shareId);
 }
 
+// A confirmed Leave can hide a listing before the host replies. Never expose
+// a cached transcript while waiting, or treat the lost listing as a success.
+export function readerAccess(
+  owner: Connection | undefined,
+  shareId: GuestShareId,
+  leaving: boolean,
+) {
+  const listing = owner && sharedListing(owner, shareId);
+  if (owner && listing) return { owner, listing };
+  return leaving ? "leaving" : "revoked";
+}
+
 export function outstandingDeliveries(
   shareId: GuestShareId,
   deliveries: readonly FriendDelivery[],

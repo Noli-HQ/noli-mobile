@@ -11436,7 +11436,7 @@
   "ccc1e5c173b087a2": "Nieciekawy panel boczny (grupowanie po projekcie)",
   "76d55f86413808ad": "Tło w kolorze grupy",
   "305873990baf4738": "Grupuj wątki panelu bocznego w foldery projektów. Przypięte wątki zostają na górze, a Uśpione i Dokończone pod folderami.",
-  "c9251aca00c7a60a": "Pozwól modelom obsługującym tę funkcję dobierać poziom rozumowania do każdego zadania. Limit i ustawienie domyślne dla nowych wątków znajdziesz w sekcji Konta dostawców.",
+  "957de16bb3314870": "Pozwól modelom obsługującym tę funkcję dobierać poziom rozumowania do każdego zadania. Limit i ustawienie domyślne dla nowych wątków znajdziesz w sekcji Dostawcy.",
   "2f50aa20dc2b1bf0": "Grupy wątków",
   "9f93cd2411723c4a": "Przytrzymaj wątek. Wybierz „Więcej” → „Dodaj do grupy” lub „Więcej” → „Grupa”, jeśli wątek jest już w grupie. Forki i wątki uruchomione przez agenta dołączają automatycznie. Subagenci pozostają osobno.",
   "3842b7c563d94e76": "Przytrzymaj wątek. W „Więcej” (potem „Organizuj”, jeśli jest widoczne) wybierz „Dodaj do grupy” lub „Przenieś do grupy”. Forki i wątki uruchomione przez agenta dołączają automatycznie. Subagenci pozostają osobno.",

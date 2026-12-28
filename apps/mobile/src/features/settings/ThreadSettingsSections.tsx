@@ -129,7 +129,7 @@ export function SettingsLabsRouteScreen() {
           title={gt`Automatic effort`}
           icon="wand.and.stars"
           setting="autoEffortEnabled"
-          description={gt`Let supported models choose a reasoning level for each task. Set the limit and new thread default in Provider accounts.`}
+          description={gt`Let supported models choose a reasoning level for each task. Set the limit and new thread default in Providers.`}
         />
         <MachineBetaSection
           title={gt`Thread groups`}

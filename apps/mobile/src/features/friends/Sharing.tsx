@@ -14,6 +14,7 @@ import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListSection } from "../../components/ui/ListSection";
+import { cn } from "../../lib/cn";
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { randomHex, uuidv4 } from "../../lib/uuid";
 import { useFriendAction } from "../../state/friends";
@@ -209,13 +210,19 @@ export function Sharing(props: {
       ) : null}
       {manage && state.friends.length ? (
         <ListSection title={gt`Friends and invites`}>
-          {state.friends.map((f) => {
+          {state.friends.map((f, index) => {
             const local = state.shares.filter((s) => s.friendId === f.id && !s.gateway);
             const hostedElsewhere = remote.filter((r) => r.friendId === f.id);
             const joined = f.joinedAt !== null;
             const date = new Date(f.joinedAt ?? f.expiresAt).toLocaleDateString(locale);
             return (
-              <View className="gap-2 border-b border-separator px-4 py-3" key={f.id}>
+              <View
+                className={cn(
+                  "gap-2 px-4 py-3",
+                  index < state.friends.length - 1 && "border-b border-separator",
+                )}
+                key={f.id}
+              >
                 <Text textRole="headline">{identity(f)}</Text>
                 <Text textRole="footnote" className="text-foreground-muted">
                   {f.unpaired

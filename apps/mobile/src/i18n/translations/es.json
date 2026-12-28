@@ -10419,7 +10419,7 @@
   "ccc1e5c173b087a2": "Barra lateral simple (agrupar por proyecto)",
   "76d55f86413808ad": "Fondo con el color del grupo",
   "305873990baf4738": "Agrupa los hilos de la barra lateral en carpetas de proyecto. Los hilos fijados quedan arriba, y Pospuestos y Resueltos quedan debajo de las carpetas.",
-  "c9251aca00c7a60a": "Permite que los modelos compatibles elijan un nivel de razonamiento para cada tarea. Configura el límite y el valor predeterminado para los hilos nuevos en Cuentas de proveedores.",
+  "957de16bb3314870": "Permite que los modelos compatibles elijan un nivel de razonamiento para cada tarea. Configura el límite y el valor predeterminado para los hilos nuevos en Proveedores.",
   "2f50aa20dc2b1bf0": "Grupos de hilos",
   "9f93cd2411723c4a": "Mantén pulsado un hilo. Elige «Más» → «Añadir al grupo» o, si ya está agrupado, «Más» → «Grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
   "3842b7c563d94e76": "Mantén pulsado un hilo. En «Más» y luego «Organizar» si aparece, elige «Añadir al grupo» o «Mover al grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",

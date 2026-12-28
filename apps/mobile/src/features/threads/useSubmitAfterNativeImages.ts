@@ -6,6 +6,7 @@ import type { NativeImagePaste } from "../../state/use-composer-attachment-actio
 
 export function useSubmitAfterNativeImages(props: {
   readonly draftKey: string;
+  readonly requestKey: string;
   readonly readResetGeneration: () => number;
   readonly blocked: boolean;
   readonly onPendingDelta?: (delta: number) => void;
@@ -18,6 +19,7 @@ export function useSubmitAfterNativeImages(props: {
 }) {
   type HeldSend = {
     readonly draftKey: string;
+    readonly requestKey: string;
     readonly generation: number;
     readonly content: string;
     readonly followUp?: ActiveTurnComposerAction;
@@ -30,10 +32,13 @@ export function useSubmitAfterNativeImages(props: {
   const heldSend = useRef<HeldSend | null>(null);
   const [releasedSend, setReleasedSend] = useState<HeldSend | null>(null);
   const consumedSend = useRef<HeldSend | null>(null);
+  // The validation callback also runs after awaiting the native input flush.
+  const requestsMatch = useStableCallback((key: string) => key === props.requestKey);
   const sendReleased = useEffectEvent((held: HeldSend) => {
     const stillCurrent = () =>
       pendingCount.current === 0 &&
       held.draftKey === props.draftKey &&
+      requestsMatch(held.requestKey) &&
       held.generation === props.readResetGeneration() &&
       held.content === props.readContent();
     if (stillCurrent()) props.onSubmit(held.followUp, stillCurrent);
@@ -70,11 +75,13 @@ export function useSubmitAfterNativeImages(props: {
   });
   return {
     providersChanged,
+    requestsMatch,
     isPending: () => pendingCount.current > 0,
     deferSend: (followUp?: ActiveTurnComposerAction) => {
       if (pendingCount.current === 0) return false;
       heldSend.current = {
         draftKey: props.draftKey,
+        requestKey: props.requestKey,
         generation: props.readResetGeneration(),
         content: props.readContent(),
         followUp,

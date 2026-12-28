@@ -10410,7 +10410,7 @@
   "ccc1e5c173b087a2": "Schlichte Seitenleiste (nach Projekt gruppieren)",
   "76d55f86413808ad": "Gruppenfarbe als Hintergrund",
   "305873990baf4738": "Threads in der Seitenleiste in Projektordnern gruppieren. Angeheftete Threads bleiben oben, Zurückgestellte und Erledigte bleiben unter den Ordnern.",
-  "c9251aca00c7a60a": "Lass unterstützte Modelle für jede Aufgabe eine Denkstufe wählen. Lege die Obergrenze und den Standard für neue Threads unter „Anbieterkonten“ fest.",
+  "957de16bb3314870": "Lass unterstützte Modelle für jede Aufgabe eine Denkstufe wählen. Lege die Obergrenze und den Standard für neue Threads unter „Anbieter“ fest.",
   "2f50aa20dc2b1bf0": "Thread-Gruppen",
   "9f93cd2411723c4a": "Halte einen Thread gedrückt. Wähle „Mehr“ → „Zu Gruppe hinzufügen“ oder bei gruppierten Threads „Mehr“ → „Gruppe“. Forks und vom Agenten gestartete Threads kommen automatisch dazu. Subagenten bleiben getrennt.",
   "3842b7c563d94e76": "Halte einen Thread gedrückt. Wähle unter „Mehr“ (ggf. „Organisieren“) „Zu Gruppe hinzufügen“ oder „In Gruppe verschieben“. Forks und vom Agenten gestartete Threads kommen automatisch dazu. Subagenten bleiben getrennt.",

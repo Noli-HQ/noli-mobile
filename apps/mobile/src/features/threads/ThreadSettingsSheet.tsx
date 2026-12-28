@@ -5,6 +5,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { createV5StackNavigator as createNativeStackNavigator } from "../../native/createV5StackNavigator";
 import { useSheetStackOptions } from "../layout/nested-stacks";
 import {
+  AUTO_EFFORT_CHOICE_ID,
   AuthSettingsWriteScope,
   DEFAULT_SERVER_SETTINGS,
   ProviderInstanceId,
@@ -336,6 +337,8 @@ type ThreadSettingsSubmenuPage =
   | { readonly kind: "descriptor"; readonly id: string }
   | { readonly kind: "runtime" };
 
+type StagedModel = ModelOption & { readonly effortEdited?: boolean };
+
 type ThreadSettingsSessionProps = {
   readonly environmentId: EnvironmentId | null;
   readonly projectId: ProjectId | null;
@@ -347,10 +350,13 @@ type ThreadSettingsSessionProps = {
   readonly prompt: string;
   readonly onPromptChange: (prompt: string) => void;
   readonly reportedModelSelection?: ModelSelection | null;
-  readonly onSelectModel: (option: ModelOption) => void;
+  readonly onSelectModel: (option: StagedModel) => void;
   readonly restoreSelection?: (selection: ModelSelection) => ModelSelection;
   readonly optionDescriptors: ReadonlyArray<ProviderOptionDescriptor>;
-  readonly onUpdateOptionSelections: (selections: ReadonlyArray<ProviderOptionSelection>) => void;
+  readonly onUpdateOptionSelections: (
+    selections: ReadonlyArray<ProviderOptionSelection>,
+    effortEdited: boolean,
+  ) => void;
   readonly runtimeMode: RuntimeMode;
   readonly onUpdateRuntimeMode: (mode: RuntimeMode) => void;
   /** Offers Plan first for the next message, where the composer offers it. */
@@ -598,7 +604,7 @@ function ThreadSettingsSessionProvider(
   const [providerExpansionOverrides, setProviderExpansionOverrides] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const [pendingModel, setPendingModel] = useState<ModelOption | null>(null);
+  const [pendingModel, setPendingModel] = useState<StagedModel | null>(null);
   // Turned on while a model is pressed, Plan first arms again once that model is saved.
   const [stagedPlanFirst, setStagedPlanFirst] = useState(false);
   // A staged prompt rewrites the draft text it was made from; if that text changes while the
@@ -721,13 +727,17 @@ function ThreadSettingsSessionProvider(
     if (!next) {
       return;
     }
+    const effortEdited =
+      descriptor?.type === "select" &&
+      descriptor.options.some((option) => option.id === AUTO_EFFORT_CHOICE_ID);
     if (pendingModel) {
       setPendingModel({
         ...pendingModel,
+        effortEdited: pendingModel.effortEdited || effortEdited,
         selection: { ...pendingModel.selection, options: next },
       });
     } else {
-      props.onUpdateOptionSelections(next);
+      props.onUpdateOptionSelections(next, effortEdited);
     }
   };
 
@@ -1978,8 +1988,10 @@ export function NewTaskThreadSettingsRouteScreen() {
       selectedModel={flow.selectedModel}
       prompt={flow.prompt}
       onPromptChange={flow.setPrompt}
-      onSelectModel={(option) => flow.setSelectedModelKey(option.key, option.selection.options)}
-      restoreSelection={withRememberedModelOptions}
+      onSelectModel={(option) =>
+        flow.setSelectedModelKey(option.key, option.selection.options, option.effortEdited)
+      }
+      restoreSelection={flow.restoreModelSelection}
       optionDescriptors={optionDescriptors}
       onUpdateOptionSelections={flow.setSelectedModelOptions}
       runtimeMode={flow.runtimeMode}

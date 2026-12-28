@@ -25,8 +25,23 @@ export function providerMark({
   model,
 }: ProviderIdentity): typeof openRouterIcon | undefined {
   const account = standsFor === "account";
-  const maker = account ? null : modelMaker(model);
+  // A context size can follow the slug, including inside an ACP provider/model pair.
+  const slug = model?.replace(/\[\d+[km]\](?="?\]?$)/i, "");
+  const maker = account ? null : modelMaker(slug);
   if (maker) return makerMarks[maker];
+  // A ledger group or a custom rate can name just the model. Its family identifies
+  // the maker, but cannot tell us which agent or account ran it.
+  if (!provider && !account && slug) {
+    const family =
+      slug
+        .split(/[/",[\]\s]+/)
+        .filter(Boolean)
+        .at(-1) ?? "";
+    if (/^(?:gpt|o[134]|codex)(?:[-.:]|$)/i.test(family)) return companyMarks.openai;
+    if (/^claude(?:[-.:]|$)/i.test(family)) return companyMarks.anthropic;
+    if (/^gemini(?:[-.:]|$)/i.test(family)) return companyMarks.google;
+    if (/^grok(?:[-.:]|$)/i.test(family)) return xaiIcon;
+  }
   switch (provider) {
     case "codex":
       return account ? companyMarks.openai : agentMarks.codex;

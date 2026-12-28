@@ -18,6 +18,7 @@ import {
   AuthOrchestrationReadScope,
   AuthOrchestrationOperateScope,
   EnvironmentId,
+  type ScopedThreadRef,
 } from "@noli/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
@@ -37,6 +38,7 @@ import {
 } from "../layout/AdaptiveWorkspaceLayout";
 import type { ThreadInspectorMode } from "./thread-inspector-navigation";
 import { useWorkspaceBackNavigation } from "../layout/workspace/useAndroidWorkspaceNavigation";
+import { ThreadTokenUsageSheet } from "./ThreadTokenUsageSheet";
 import {
   threadTerminalMenu,
   useThreadGitMenuDefinition,
@@ -134,6 +136,28 @@ export function ThreadHeader(props: {
   const actions: AppBarAction[] = [];
   const navigation = useNavigation();
   const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const [usageFor, setUsageFor] = useState<ScopedThreadRef | null>(null);
+  // Only saved threads get a shell. Reading usage doesn't require permission to edit the thread.
+  const readable =
+    canRead &&
+    !props.draft &&
+    props.thread?.environmentId === environmentId &&
+    props.thread.id === props.gitControls.threadId
+      ? props.thread
+      : null;
+  const usageTarget =
+    usageFor?.environmentId === environmentId && usageFor.threadId === readable?.id
+      ? usageFor
+      : null;
+  if (usageFor && !usageTarget) setUsageFor(null);
+  if (readable) {
+    titleMenu.push({
+      id: "token-usage",
+      title: gt`Token usage`,
+      icon: "chart.bar.xaxis",
+      onPress: () => setUsageFor({ environmentId, threadId: readable.id }),
+    });
+  }
   const friendThread = props.friendThread;
   if (friendThread && canRead && canOperate) {
     actions.push({
@@ -206,16 +230,19 @@ export function ThreadHeader(props: {
       hideBottomBorder
     />
   );
-  if (!thread || !customFor || customFor !== snoozeKey) return bar;
+  const sheet = usageTarget ? (
+    <ThreadTokenUsageSheet target={usageTarget} onClose={() => setUsageFor(null)} />
+  ) : thread && customFor && customFor === snoozeKey ? (
+    <CustomSnoozeSheet
+      onClose={() => setCustomFor(null)}
+      onSnooze={(until) => void triage.snoozeThread(thread, until)}
+    />
+  ) : null;
+  if (!sheet) return bar;
   return (
     <>
       {bar}
-      <View style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1 }}>
-        <CustomSnoozeSheet
-          onClose={() => setCustomFor(null)}
-          onSnooze={(until) => void triage.snoozeThread(thread, until)}
-        />
-      </View>
+      <View style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1 }}>{sheet}</View>
     </>
   );
 }

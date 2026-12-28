@@ -402,6 +402,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                 <NavigationRow
                   className="bg-grouped-card"
                   title={gt`No project`}
+                  titleClassName="font-noli-medium"
                   subtitle={gt`Start a task without a project`}
                   disabled={!canStartScratch}
                   onPress={() => void startScratch()}
@@ -436,7 +437,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                     />
                   </View>
                   <View className="min-w-0 flex-1">
-                    <Text className="text-base font-noli-bold leading-snug">
+                    <Text className="text-base font-noli-medium leading-snug">
                       <T>No project</T>
                     </Text>
                     <Text className="text-xs leading-snug text-foreground-muted" numberOfLines={1}>
@@ -544,6 +545,8 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                       className="bg-grouped-card"
                       key={scope.key}
                       title={scope.title}
+                      titleClassName="font-noli-medium"
+                      subtitleClassName="font-chrome text-chrome-sm tabular-nums"
                       subtitle={
                         hasMultipleProjects
                           ? gt`${plural(
@@ -602,11 +605,11 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                         />
                       </View>
                       <View className="min-w-0 flex-1">
-                        <Text className={cn("text-base leading-snug", "font-noli-bold")}>
+                        <Text className="font-noli-medium text-base leading-snug">
                           {scope.title}
                         </Text>
                         <Text
-                          className="text-xs leading-snug text-foreground-muted"
+                          className="font-chrome text-chrome-sm tabular-nums text-foreground-muted"
                           ellipsizeMode="middle"
                           numberOfLines={1}
                         >

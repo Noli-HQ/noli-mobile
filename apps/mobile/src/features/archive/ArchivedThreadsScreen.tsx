@@ -152,10 +152,7 @@ function ProjectGroupLabel(props: {
         size={18}
         workspaceRoot={props.project.workspaceRoot}
       />
-      <Text
-        className="flex-1 font-chrome-medium text-chrome tracking-[0.5px] uppercase text-foreground-muted"
-        numberOfLines={1}
-      >
+      <Text className="min-w-0 flex-1 font-noli-medium text-sm text-foreground" numberOfLines={1}>
         {props.project.title}
       </Text>
       {props.environmentLabel ? (
@@ -192,51 +189,50 @@ function ArchivedThreadRow(props: {
     props.thread.environmentId,
     AuthOrchestrationOperateScope,
   );
-  const subtitle = [props.environmentLabel, props.thread.branch].filter((part): part is string =>
-    Boolean(part),
-  );
   const rowContent = (
     <View
-      className={`flex-row items-center gap-3 bg-grouped-card px-4 py-3 ${props.isLast ? "" : "border-b border-separator"}`}
+      className={`min-h-14 justify-center gap-1 bg-grouped-card px-4 py-3 ${props.isLast ? "" : "border-b border-separator"}`}
     >
-      <View className="h-[34px] w-[34px] items-center justify-center rounded-xl bg-subtle">
-        <SymbolView
-          name="archivebox.fill"
-          size={15}
-          tintColorClassName="accent-icon-subtle"
-          type="monochrome"
-        />
+      <View className="flex-row items-center gap-2">
+        <Text
+          className="min-w-0 flex-1 text-base font-noli-medium leading-snug text-foreground"
+          numberOfLines={1}
+        >
+          {props.thread.title}
+        </Text>
+        <Text className="min-w-[30px] text-right font-chrome text-chrome-sm tabular-nums text-foreground-tertiary">
+          <RelativeTime timestamp={props.thread.archivedAt ?? props.thread.updatedAt} />
+        </Text>
       </View>
-
-      <View className="min-w-0 flex-1 gap-1">
+      {props.environmentLabel || props.thread.branch ? (
         <View className="flex-row items-center gap-2">
-          <Text
-            className="min-w-0 flex-1 text-base font-noli-bold leading-snug text-foreground"
-            numberOfLines={1}
-          >
-            {props.thread.title}
-          </Text>
-          <Text className="min-w-[30px] text-right text-xs tabular-nums text-foreground-tertiary">
-            <RelativeTime timestamp={props.thread.archivedAt ?? props.thread.updatedAt} />
-          </Text>
-        </View>
-        {subtitle.length > 0 ? (
-          <View className="flex-row items-center gap-1.5">
-            <SymbolView
-              name="arrow.triangle.branch"
-              size={10}
-              tintColorClassName="accent-icon-subtle"
-              type="monochrome"
-            />
+          {props.environmentLabel ? (
             <Text
-              className="min-w-0 flex-1 font-chrome text-chrome-sm text-foreground-tertiary"
+              className={`shrink text-xs text-foreground-tertiary ${props.thread.branch ? "max-w-[42%]" : ""}`}
               numberOfLines={1}
             >
-              {subtitle.join(" · ")}
+              {props.environmentLabel}
             </Text>
-          </View>
-        ) : null}
-      </View>
+          ) : null}
+          {props.thread.branch ? (
+            <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
+              <SymbolView
+                name="arrow.triangle.branch"
+                size={10}
+                tintColorClassName="accent-icon-subtle"
+                type="monochrome"
+              />
+              <Text
+                className="min-w-0 flex-1 font-chrome text-chrome-sm text-foreground-tertiary"
+                numberOfLines={1}
+                ellipsizeMode="middle"
+              >
+                {props.thread.branch}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
   const containerStyle = {

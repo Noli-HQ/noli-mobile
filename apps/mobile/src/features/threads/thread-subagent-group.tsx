@@ -44,7 +44,9 @@ function SubagentElapsed({ agents }: { readonly agents: ReadonlyArray<AgentTimin
   const messages = useMessages();
   const elapsed = subagentCardElapsed(agents, nowMs, messages);
   return elapsed ? (
-    <Text className="shrink-0 text-xs tabular-nums text-foreground-muted">{elapsed}</Text>
+    <Text className="shrink-0 font-chrome text-chrome-sm tabular-nums text-foreground-muted">
+      {elapsed}
+    </Text>
   ) : null;
 }
 

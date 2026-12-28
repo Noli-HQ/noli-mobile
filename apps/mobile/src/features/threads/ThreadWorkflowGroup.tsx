@@ -221,7 +221,7 @@ function WorkflowMemberRow(props: {
     <TreeRow
       level={0}
       stem={props.stem}
-      leading={<SubagentStatusDot tone={presentation.tone} placement="sheet" halo />}
+      leading={<SubagentStatusDot tone={presentation.tone} placement="sheet" />}
       title={presentation.title}
       meta={
         <>

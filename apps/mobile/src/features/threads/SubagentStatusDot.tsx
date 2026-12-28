@@ -1,46 +1,32 @@
-import { View } from "react-native";
-
-import { cn } from "../../lib/cn";
+import { STATUS_GLYPHS } from "@noli/shared/brand/glyphs";
+import { BrailleGlyph, IdlePair } from "../../components/brand/BrailleGlyph";
+import { BrailleSpinner } from "../../components/brand/BrailleSpinner";
 import type { SubagentRowTone } from "./threadAgentsPresentation";
 
-const TONE_CLASS = {
-  working: "bg-adaptive-sky-600-400",
-  completed: "bg-adaptive-emerald-600-400",
-  failed: "bg-adaptive-rose-600-400",
-  stopped: "bg-foreground-muted",
-} as const satisfies Record<SubagentRowTone, string>;
-
 export const SUBAGENT_TONE_TEXT_CLASS = {
-  working: "text-adaptive-sky-600-400",
-  completed: "text-adaptive-emerald-600-400",
-  failed: "text-adaptive-rose-600-400",
+  working: "text-instrument-lit-ink",
+  completed: "text-success",
+  failed: "text-danger-foreground",
   stopped: "text-foreground-muted",
 } as const satisfies Record<SubagentRowTone, string>;
 
 export function SubagentStatusDot({
   tone,
   placement = "inline",
-  halo = false,
 }: {
   readonly tone: SubagentRowTone;
   readonly placement?: "inline" | "sheet";
-  /** A still, translucent ring that marks a running agent in a list. */
-  readonly halo?: boolean;
 }) {
-  const dot = (
-    <View
-      className={cn(
-        "shrink-0 rounded-full",
-        placement === "sheet" ? "h-2 w-2" : "h-1.5 w-1.5",
-        TONE_CLASS[tone],
-      )}
+  const size = placement === "sheet" ? 16 : 13;
+  const tintColorClassName = SUBAGENT_TONE_TEXT_CLASS[tone];
+  if (tone === "working")
+    return <BrailleSpinner size={size} running tintColorClassName={tintColorClassName} />;
+  if (tone === "stopped") return <IdlePair size={size} tintColorClassName={tintColorClassName} />;
+  return (
+    <BrailleGlyph
+      pattern={tone === "completed" ? STATUS_GLYPHS.done : STATUS_GLYPHS.failed}
+      size={size}
+      tintColorClassName={tintColorClassName}
     />
-  );
-  return halo && tone === "working" ? (
-    <View className="size-3.5 items-center justify-center rounded-full bg-adaptive-sky-500-a25-400-a25">
-      {dot}
-    </View>
-  ) : (
-    dot
   );
 }

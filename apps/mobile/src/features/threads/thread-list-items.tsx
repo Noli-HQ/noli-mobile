@@ -72,7 +72,7 @@ import {
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 
 import type { ThreadListProvider } from "../../state/thread-list-environments";
-import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
@@ -165,17 +165,16 @@ import { CrossCheckbox } from "../../components/ui/CrossCheckbox";
 import { STATUS_GLYPHS } from "@noli/shared/brand/glyphs";
 import { BobbingGhost } from "../../components/brand/BobbingGhost";
 import { BrailleGlyph } from "../../components/brand/BrailleGlyph";
+import { WaitingIcon } from "../../components/brand/WaitingIcon";
 import { BrailleSpinner } from "../../components/brand/BrailleSpinner";
 import { SelectionRule } from "../../components/ui/SelectionRule";
 
 interface StatusLabel {
   // Null when the icon and timer carry the status on their own.
   readonly label: string | Msg | null;
-  readonly icon: AppSymbolName;
   readonly className: string;
   readonly iconTintClassName: string;
-  /** Noli's braille mark for this status, drawn in place of `icon` (11_design-language.md). */
-  readonly glyph?: StatusGlyph;
+  readonly glyph: StatusGlyph;
 }
 type StatusGlyph =
   | {
@@ -183,104 +182,91 @@ type StatusGlyph =
       readonly held?: boolean;
       readonly halo?: boolean;
     }
-  | { readonly spinner: true };
+  | { readonly spinner: true }
+  | { readonly waiting: true };
 const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadListStatus, StatusLabel>> = {
   connecting: {
     label: msg({ context: "connection status" })`Connecting`,
-    icon: "wifi.slash",
     className: "text-foreground-muted",
     iconTintClassName: "accent-foreground-muted",
     glyph: { pattern: STATUS_GLYPHS.offline },
   },
   reconnecting: {
     label: msg({ context: "connection status" })`Reconnecting`,
-    icon: "wifi.slash",
     className: "text-foreground-muted",
     iconTintClassName: "accent-foreground-muted",
     glyph: { pattern: STATUS_GLYPHS.offline },
   },
   offline: {
     label: msg({ context: "connection status" })`Offline`,
-    icon: "wifi.slash",
     className: "text-foreground-muted",
     iconTintClassName: "accent-foreground-muted",
     glyph: { pattern: STATUS_GLYPHS.offline },
   },
   approval: {
     label: msg({ context: "thread status, waiting for approval" })`Approval`,
-    icon: "exclamationmark.shield",
     className: "text-warning-foreground",
     iconTintClassName: "accent-warning-foreground",
     glyph: { pattern: STATUS_GLYPHS.approval, held: true, halo: true },
   },
   input: {
     label: msg({ context: "thread status, waiting for user input" })`Input`,
-    icon: "questionmark.bubble",
     glyph: { pattern: STATUS_GLYPHS.input, held: true },
-    className: "text-adaptive-indigo-600-300",
-    iconTintClassName: "accent-adaptive-indigo-600-300",
+    className: "text-warning-foreground",
+    iconTintClassName: "accent-warning-foreground",
   },
   action: {
     label: msg({
       context: "thread status, the agent waits until the user does something outside the thread",
     })`Needs you`,
-    icon: "person.crop.circle",
-    className: "text-adaptive-indigo-600-300",
-    iconTintClassName: "accent-adaptive-indigo-600-300",
-    glyph: { pattern: STATUS_GLYPHS.input, held: true },
+    className: "text-warning-foreground",
+    iconTintClassName: "accent-warning-foreground",
+    glyph: { pattern: STATUS_GLYPHS.request, held: true },
   },
   request: {
     label: msg({ context: "thread status, a guest request is waiting" })`Request`,
-    icon: "person.crop.circle",
-    className: "text-adaptive-fuchsia-600-300",
-    iconTintClassName: "accent-adaptive-fuchsia-600-300",
+    className: "text-instrument-lit-ink",
+    iconTintClassName: "accent-instrument-lit-ink",
     glyph: { pattern: STATUS_GLYPHS.request },
   },
   preparing: {
     label: msg({ context: "thread status, its workspace is being set up" })`Setting up`,
-    icon: "circle.dashed",
-    className: "text-adaptive-sky-600-400",
-    iconTintClassName: "accent-adaptive-sky-600-400",
+    className: "text-instrument-lit-ink",
+    iconTintClassName: "accent-instrument-lit-ink",
     glyph: { spinner: true },
   },
   working: {
     label: msg({ context: "thread status" })`Working`,
-    icon: "circle.dashed",
-    className: "text-adaptive-sky-600-400",
-    iconTintClassName: "accent-adaptive-sky-600-400",
+    className: "text-instrument-lit-ink",
+    iconTintClassName: "accent-instrument-lit-ink",
     glyph: { spinner: true },
   },
   waiting: {
     label: msg({ context: "thread status" })`Waiting`,
-    icon: "circle.dashed.inset.filled",
+    glyph: { waiting: true },
     className: "text-foreground-muted",
     iconTintClassName: "accent-foreground-muted",
   },
   failed: {
     label: msg({ context: "thread status" })`Failed`,
-    icon: "exclamationmark.circle",
     className: "text-danger-foreground",
     iconTintClassName: "accent-danger-foreground",
     glyph: { pattern: STATUS_GLYPHS.failed },
   },
   limited: {
     label: msg({ context: "thread status, usage limit reached" })`Limited`,
-    icon: "exclamationmark.circle",
     className: "text-warning-foreground",
     iconTintClassName: "accent-warning-foreground",
     glyph: { pattern: STATUS_GLYPHS.limited },
   },
 };
-// Android's Tabler glyphs fill 20 of their 24 units (the filled alarm only 18); SF Symbols and
-// Nitro's Pierre icons fill the whole box, so Android draws a size up to match them.
 /** A row whose environment is checking in, so its content can be out of date. */
 const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
 const FADED_CARD_STYLE = { opacity: 0.55 } as const;
 const DONE_STATUS_LABEL: StatusLabel = {
   label: msg({ context: "thread status, turn finished" })`Done`,
-  icon: "checkmark.circle.fill",
-  className: "text-adaptive-emerald-700-300",
-  iconTintClassName: "accent-adaptive-emerald-700-300",
+  className: "text-success",
+  iconTintClassName: "accent-success",
   glyph: { pattern: STATUS_GLYPHS.done, halo: true },
 };
 
@@ -355,15 +341,14 @@ export function ThreadRowStatus(props: {
         <BrailleGlyph
           pattern={STATUS_GLYPHS.woke}
           size={13}
-          halo
           tintColorClassName={
-            selected ? selectedThreadRowColors.iconTintClassName : "accent-adaptive-sky-600-400"
+            selected ? selectedThreadRowColors.iconTintClassName : "accent-instrument-lit-ink"
           }
         />
         <Text
           className={cn(
             "font-chrome-bold text-chrome-sm",
-            selected ? selectedThreadRowColors.foregroundClassName : "text-warning-foreground",
+            selected ? selectedThreadRowColors.foregroundClassName : "text-instrument-lit-ink",
           )}
         >
           {gt({ context: "thread came back from snooze" })`Woke`}
@@ -375,14 +360,8 @@ export function ThreadRowStatus(props: {
   const tint = selected ? selectedThreadRowColors.iconTintClassName : label.iconTintClassName;
   return (
     <View className="flex-row items-center gap-1">
-      {label.glyph === undefined ? (
-        <SymbolView
-          name={label.icon}
-          size={13}
-          tintColorClassName={tint}
-          type="monochrome"
-          weight="semibold"
-        />
+      {"waiting" in label.glyph ? (
+        <WaitingIcon tintColorClassName={tint} />
       ) : "spinner" in label.glyph ? (
         <BrailleSpinner size={13} running tintColorClassName={tint} />
       ) : (
@@ -566,13 +545,23 @@ function ThreadListShelfHeader(
       onPress={props.onToggle}
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
+      {props.kind === "working" ? null : (
+        <BrailleGlyph
+          pattern={props.kind === "snoozed" ? STATUS_GLYPHS.snoozed : "⠀"}
+          unlit={props.kind === "settled"}
+          tintColorClassName={textToneClassName}
+          size={14}
+        />
+      )}
       <Text
-        className={cn("min-w-0 flex-1 text-xs font-noli-medium", textToneClassName)}
+        className={cn("min-w-0 flex-1 font-chrome-medium text-chrome", textToneClassName)}
         numberOfLines={1}
       >
         {m(copy.label)}
       </Text>
-      <Text className={cn("shrink-0 text-xs tabular-nums", textToneClassName)}>{props.count}</Text>
+      <Text className={cn("shrink-0 font-chrome text-chrome-sm tabular-nums", textToneClassName)}>
+        {props.count}
+      </Text>
       <SymbolView
         name="chevron.down"
         size={12}
@@ -607,8 +596,8 @@ export const ThreadListSettledShelfHeader = memo(function ThreadListSettledShelf
 const FOLDER_DOT_CLASS_NAME: Record<ProjectFolderDot, string> = {
   attention: "bg-warning-foreground",
   failed: "bg-danger-foreground",
-  unread: "bg-adaptive-emerald-600-400",
-  working: "bg-adaptive-sky-600-400",
+  unread: "bg-success",
+  working: "bg-instrument-lit",
 };
 
 const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeader(props: {
@@ -671,7 +660,7 @@ const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeade
           <View className={cn("h-1.5 w-1.5 rounded-full", FOLDER_DOT_CLASS_NAME[props.dot])} />
         ) : null}
         {props.collapsed && props.hiddenCount > 0 ? (
-          <Text className={cn("shrink-0 text-xs tabular-nums", mutedText)}>
+          <Text className={cn("shrink-0 font-chrome text-chrome-sm tabular-nums", mutedText)}>
             {props.hiddenCount}
           </Text>
         ) : null}
@@ -910,10 +899,14 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
                 size={11}
                 tintColorClassName={mutedTint}
               />
-              <Text className={cn("text-xs tabular-nums", mutedText)}>{pullRequestLabel}</Text>
+              <Text className={cn("font-chrome text-chrome-sm tabular-nums", mutedText)}>
+                {pullRequestLabel}
+              </Text>
             </View>
           ) : null}
-          <Text className={cn("min-w-3 text-center text-xs tabular-nums", mutedText)}>
+          <Text
+            className={cn("min-w-3 text-center font-chrome text-chrome-sm tabular-nums", mutedText)}
+          >
             {countLabel}
           </Text>
         </Pressable>
@@ -1212,15 +1205,15 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
         name="square.and.pencil"
         size={13}
         tintColorClassName={
-          selected ? selectedThreadRowColors.iconTintClassName : "accent-adaptive-amber-700-300"
+          selected ? selectedThreadRowColors.iconTintClassName : "accent-warning-foreground"
         }
         type="monochrome"
         weight="semibold"
       />
       <Text
         className={cn(
-          "text-xs font-noli-bold",
-          selected ? selectedThreadRowColors.foregroundClassName : "text-adaptive-amber-700-300",
+          "text-chrome-sm font-chrome-bold",
+          selected ? selectedThreadRowColors.foregroundClassName : "text-warning-foreground",
         )}
       >
         <T>Draft</T>
@@ -2234,7 +2227,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     (rawStatus === "failed" || rawStatus === "limited") && Boolean(thread.runtime?.lastError);
   const hasTopTrailing = Boolean(props.hasQueuedMessages || pinnedRow || hostPressure);
   const statusNode = pendingSync ? (
-    <Text className={cn("text-xs", rowItemContent.tone.time)}>{pendingLabel}</Text>
+    <Text className={cn("font-chrome text-chrome-sm", rowItemContent.tone.time)}>
+      {pendingLabel}
+    </Text>
   ) : showsWoke ? (
     <ThreadRowStatus
       environmentId={thread.environmentId}
@@ -2610,7 +2605,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
                 tintColorClassName={
                   selected
                     ? selectedThreadRowColors.mutedIconTintClassName
-                    : "accent-adaptive-sky-600-400"
+                    : "accent-foreground-muted"
                 }
               />
               <Text
@@ -2618,7 +2613,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
                   "font-chrome text-chrome",
                   selected
                     ? selectedThreadRowColors.mutedForegroundClassName
-                    : "text-adaptive-sky-600-400",
+                    : "text-foreground-muted",
                 )}
               >
                 {snoozeWakeLabelText}
@@ -2994,7 +2989,9 @@ export function threadRowItemNode(
       ) : null;
     case "time":
       return content.timeLabel ? (
-        <Text className={cn("text-xs tabular-nums", tone.time)}>{content.timeLabel}</Text>
+        <Text className={cn("font-chrome text-chrome-sm tabular-nums", tone.time)}>
+          {content.timeLabel}
+        </Text>
       ) : null;
     case "spacer":
       return <View className="flex-1" />;

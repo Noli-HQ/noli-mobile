@@ -22,7 +22,12 @@ import { cn } from "../../../../lib/cn";
 import { useSystem24HourClock } from "../../../../lib/systemClock";
 import { useAppearancePreferences, useDaylightEstimate } from "../AppearancePreferencesProvider";
 import { formatDaylightClock, type DaylightReading } from "../dayNight";
-import { MODE_CARD_GAP, modeCardColumns } from "./modeCardColumns";
+import {
+  MODE_CARD_GAP,
+  modeCardColumns,
+  THEME_CARD_GAP,
+  themeCardColumns,
+} from "./modeCardColumns";
 
 const APPEARANCE_MODES: ReadonlyArray<{
   readonly id: MobileThemeMode;
@@ -82,6 +87,7 @@ function AppearanceButton({
 }
 
 function ThemeCard(props: {
+  readonly columns: 1 | 2;
   readonly disabled: boolean;
   readonly darkSelected: boolean;
   readonly label: string;
@@ -128,7 +134,12 @@ function ThemeCard(props: {
   );
 
   return (
-    <View className="min-w-[144px] flex-1 basis-[47%] gap-2 rounded-xl bg-grouped-card px-2 py-3">
+    <View
+      className={cn(
+        "grow gap-2 rounded-xl bg-grouped-card px-2 py-3",
+        props.columns === 1 ? "basis-full" : "basis-[47%]",
+      )}
+    >
       <AppearanceButton
         accessibilityHint={gt`Sets both light and dark appearances`}
         accessibilityLabel={gt`${{ theme: props.label }} theme`}
@@ -326,6 +337,7 @@ export function ThemeAppearanceSection() {
   const paneWidth = useWorkspaceSettledContentWidth() ?? windowWidth;
   const [modeRowWidth, setModeRowWidth] = useState(paneWidth - 40);
   const modeColumns = modeCardColumns(modeRowWidth, baseFontSize, fontScale);
+  const themeColumns = themeCardColumns(modeRowWidth, baseFontSize, fontScale);
   const modeCardWidth =
     modeColumns === 4 ? undefined : Math.floor((modeRowWidth - MODE_CARD_GAP) / 2);
 
@@ -356,9 +368,10 @@ export function ThemeAppearanceSection() {
 
       <View className="gap-3">
         <SectionLabel>{gt`Themes`}</SectionLabel>
-        <View className="flex-row flex-wrap gap-3">
+        <View className="flex-row flex-wrap" style={{ gap: THEME_CARD_GAP }}>
           {MOBILE_THEME_OPTIONS.map((theme) => (
             <ThemeCard
+              columns={themeColumns}
               disabled={!isReady}
               key={theme.id}
               label={theme.label}

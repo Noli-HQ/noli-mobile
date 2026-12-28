@@ -1,5 +1,14 @@
-import type { ModelOption, ProviderGroup } from "../../lib/modelOptions";
+import { rankModelPickerSearch } from "@noli/client-runtime/model-search";
+import { isRetiredAutoModel } from "../../lib/retiredAutoModel";
+import { searchableModel, type ModelOption, type ProviderGroup } from "../../lib/modelOptions";
 import type { ModelSelection, ProviderInstanceId } from "@noli/contracts";
+
+/** A retired Auto placeholder must not claim a server's empty favorites on migration. */
+export function migratableFavorites<T extends { readonly provider: ProviderInstanceId }>(
+  favorites: ReadonlyArray<T>,
+) {
+  return favorites.filter(({ provider }) => !isRetiredAutoModel({ instanceId: provider }));
+}
 
 export function modelFavoriteKey(provider: ProviderInstanceId, model: string): string {
   return `${provider}:${model}`;
@@ -17,22 +26,28 @@ export function favoritesFirst(
   return [...favorites, ...others];
 }
 
-export function modelMatchesCatalogQuery(input: {
-  readonly model: ModelOption;
-  readonly providerLabel: string;
-  readonly query: string;
-}): boolean {
-  const query = input.query.trim().toLocaleLowerCase().normalize("NFC");
-  if (query.length === 0) {
-    return true;
-  }
-
-  return [
-    input.model.label,
-    input.model.subtitle,
-    input.model.selection.model,
-    input.providerLabel,
-  ].some((value) => value.toLocaleLowerCase().normalize("NFC").includes(query));
+export function rankCatalogModels(
+  models: ReadonlyArray<ModelOption>,
+  query: string,
+  favoriteKeys: ReadonlySet<string>,
+) {
+  const normalize = (value: string) => value.trim().toLowerCase().normalize("NFC");
+  const needle = normalize(query);
+  const ranked = rankModelPickerSearch(models, query, (model) => ({
+    ...searchableModel(model),
+    isFavorite: favoriteKeys.has(model.key),
+  }));
+  // The shared scorer ranks names first. Also honor a pasted exact id or a server alias.
+  const priority = (model: ModelOption) => {
+    if (normalize(model.slug) === needle) return 0;
+    if (
+      normalize(model.label) === needle ||
+      (model.shortName && normalize(model.shortName) === needle)
+    )
+      return 1;
+    return model.aliases?.some((alias) => normalize(alias) === needle) ? 2 : 3;
+  };
+  return ranked.sort((left, right) => priority(left) - priority(right));
 }
 
 export function favoriteCatalogModels(
@@ -56,43 +71,22 @@ export function favoriteCatalogModels(
 
 export function visibleCatalogModels(input: {
   readonly models: ReadonlyArray<ModelOption>;
-  readonly providerLabel: string;
-  readonly query: string;
   readonly favoriteKeys: ReadonlySet<string>;
   readonly favoritesOnly: boolean;
   readonly showLegacy: boolean;
   readonly isDisplayed: (model: ModelOption) => boolean;
 }): ReadonlyArray<ModelOption> {
   const catalogModels =
-    input.showLegacy || input.favoritesOnly || input.query.trim().length > 0
+    input.showLegacy || input.favoritesOnly
       ? input.models
       : input.models.filter(
           (model) =>
             !model.isLegacy || input.isDisplayed(model) || input.favoriteKeys.has(model.key),
         );
   return favoritesFirst(
-    catalogModels.filter(
-      (model) =>
-        (!input.favoritesOnly || input.favoriteKeys.has(model.key)) &&
-        modelMatchesCatalogQuery({
-          model,
-          providerLabel: input.providerLabel,
-          query: input.query,
-        }),
-    ),
+    catalogModels.filter((model) => !input.favoritesOnly || input.favoriteKeys.has(model.key)),
     input.favoriteKeys,
   );
-}
-
-/**
- * Whether pressing a model presses the one already applied (which stages nothing). On Auto, the
- * applied model is only Auto's fallback: pressing it picks it, which leaves Auto.
- */
-export function modelPressIsApplied(input: {
-  readonly applied: boolean;
-  readonly autoPicked: boolean;
-}): boolean {
-  return input.applied && !input.autoPicked;
 }
 
 export function pendingModelAfterPress(input: {
@@ -146,10 +140,9 @@ export function planFirstRow(input: {
   } | null;
   readonly pendingModel: ModelSelection | null;
   readonly selectedModel: ModelSelection | null;
-  readonly autoPicked: boolean;
   readonly staged: boolean;
 }): { readonly armed: boolean; readonly disabled: boolean } | null {
-  const model = input.pendingModel ?? (input.autoPicked ? null : input.selectedModel);
+  const model = input.pendingModel ?? input.selectedModel;
   if (input.choice === null || model === null) return null;
   const allowed = input.choice.allowedOn(model.instanceId);
   return {

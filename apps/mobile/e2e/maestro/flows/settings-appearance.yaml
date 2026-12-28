@@ -34,11 +34,11 @@ tags:
       text: ${output.t.evergruvTheme}
       selected: true
 - scrollUntilVisible:
-    element: ${output.t.groveTheme}
+    element: ${output.t.ayuTheme}
     centerElement: true
-- tapOn: ${output.t.groveTheme}
+- tapOn: ${output.t.ayuTheme}
 - assertVisible:
-    text: ${output.t.groveTheme}
+    text: ${output.t.ayuTheme}
     selected: true
 - assertVisible:
     text: ${output.t.evergruvTheme}

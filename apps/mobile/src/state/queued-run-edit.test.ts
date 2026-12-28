@@ -13,6 +13,9 @@ import { memoryDocuments, setProtectedDocumentsForTests } from "../persistence/p
 import { appAtomRegistry } from "./atom-registry";
 import {
   beginQueuedRunEdit,
+  removeQueuedRunEditAttachment,
+  readComposerSendContent,
+  endQueuedRunEdit,
   getQueuedRunEdit,
   queuedEditDraftKey,
   resolveQueuedEditPayload,
@@ -108,6 +111,21 @@ describe("resolveQueuedEditPayload", () => {
 });
 
 describe("beginQueuedRunEdit", () => {
+  it("invalidates a held send when an image without a chip is removed", () => {
+    const threadKey = "env-edit:no-chip";
+    const queued = edit([image("remove"), image("keep")]);
+    const draftKey = queuedEditDraftKey(threadKey, queued.runId);
+    const runs = Atom.make<ReadonlyArray<{ readonly id: RunId; readonly status: string }> | null>([
+      { id: queued.runId, status: "queued" },
+    ]);
+    beginQueuedRunEdit(threadKey, queued, runs);
+    const before = readComposerSendContent(draftKey, threadKey);
+    const text = getComposerDraftSnapshot(draftKey).text;
+    removeQueuedRunEditAttachment(threadKey, "remove");
+    expect(getComposerDraftSnapshot(draftKey).text).toBe(text);
+    expect(readComposerSendContent(draftKey, threadKey)).not.toBe(before);
+    endQueuedRunEdit(threadKey);
+  });
   it("silently drops an untouched edit when its run starts", () => {
     const threadKey = "env-exit:thread-untouched";
     const runId = RunId.make("run-1");

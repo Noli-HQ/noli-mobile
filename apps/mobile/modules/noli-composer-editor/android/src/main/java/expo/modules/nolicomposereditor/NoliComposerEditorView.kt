@@ -94,6 +94,7 @@ class NoliComposerEditorView(context: Context, appContext: AppContext) : ExpoVie
   private var autoCorrect = true
   private var spellCheck = true
   private var nativeEventCount = 0
+  private var lastPasteEventCount = 0
 
   init {
     editor.setBackgroundColor(Color.TRANSPARENT)
@@ -123,6 +124,7 @@ class NoliComposerEditorView(context: Context, appContext: AppContext) : ExpoVie
     }
     editor.pasteContextListener = { payload ->
       nativeEventCount += 1
+      lastPasteEventCount = nativeEventCount
       onComposerPasteContext(
         payload + mapOf(
           "value" to editor.text.toString(),
@@ -168,6 +170,7 @@ class NoliComposerEditorView(context: Context, appContext: AppContext) : ExpoVie
     }
     editor.pasteTextListener = { text, start, end ->
       nativeEventCount += 1
+      lastPasteEventCount = nativeEventCount
       onComposerPasteText(
         mapOf(
           "value" to editor.text.toString(),
@@ -396,6 +399,14 @@ class NoliComposerEditorView(context: Context, appContext: AppContext) : ExpoVie
     val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
     imm?.hideSoftInputFromWindow(editor.windowToken, 0)
   }
+
+  fun readState(): Map<String, Any> =
+    mapOf(
+      "value" to editor.text.toString(),
+      "selection" to currentSelectionPayload(),
+      "eventCount" to nativeEventCount,
+      "pasteEventCount" to lastPasteEventCount,
+    )
 
   fun setSelection(start: Int, end: Int) {
     applySelection(start, end)

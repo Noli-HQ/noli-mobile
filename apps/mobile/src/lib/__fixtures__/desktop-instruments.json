@@ -1,6 +1,7 @@
 {
-  "source": "themeSignalVariables(colors, theme.signal?.[mode]) from noli/apps/web/src/themePalette.ts for every built-in theme and appearance (getThemeColorsForAppearance), taken at Noli staging 425b9e687; the solver, the palettes and index.css are byte-identical at the pinned 59dd8043. After a submodule bump that changes them, rerun that call in Noli's web test environment and replace these values. Never regenerated to make a test pass.",
-  "solverSha256": "53a2c5d82e232d594ee57fbc1fcc3d5f0bb196748833a5b112ea0b07689653e5",
+  "source": "themeSignalVariables(colors, theme.signal?.[mode]) from noli/apps/web/src/themePalette.ts for every built-in theme and appearance (getThemeColorsForAppearance), taken at Noli ceffdf6f0 with its shared themeColors solver. After a submodule bump that changes them, rerun that call for the pinned web client and replace these values. Never regenerated to make a test pass.",
+  "solverSha256": "e9ae37fd9a6a9af8621dbf8ba4c3f50335ede68a87c16b5a352e50aef504b381",
+  "themeColorsSha256": "76555ec1263a84062df245969069249a4cd0052d3f6171199bd0259b62fd4b86",
   "themes": {
     "evergruv light": {
       "litInk": "#637100",
@@ -12,55 +13,115 @@
       "litForeground": "#141617",
       "focus": "#d8a657"
     },
-    "noli-chat light": {
-      "litInk": "#ca0669",
-      "litForeground": "oklch(1 0 0)",
-      "focus": "#db2777"
+    "ayu light": {
+      "litInk": "#a56400",
+      "litForeground": "#2b1d00",
+      "focus": "#cf7f00"
     },
-    "noli-chat dark": {
-      "litInk": "#ea5785",
-      "litForeground": "oklch(0.901233 0.057189 343.694)",
-      "focus": "#db2777"
+    "ayu dark": {
+      "litInk": "#e6b450",
+      "litForeground": "#10141c",
+      "focus": "#e6b450"
     },
-    "grove light": {
-      "litInk": "#16794d",
-      "litForeground": "oklch(0.990339 0.008411 325.64)",
-      "focus": "#1b7d50"
+    "catppuccin light": {
+      "litInk": "#8738ee",
+      "litForeground": "#ffffff",
+      "focus": "#8839ef"
     },
-    "grove dark": {
-      "litInk": "#69d69a",
-      "litForeground": "oklch(0.222003 0.03479 328.979)",
-      "focus": "#69d69a"
+    "catppuccin dark": {
+      "litInk": "#cba6f7",
+      "litForeground": "#11111b",
+      "focus": "#cba6f7"
     },
-    "ocean light": {
-      "litInk": "#226eab",
-      "litForeground": "oklch(0.990339 0.008411 325.64)",
-      "focus": "#2672af"
+    "dracula light": {
+      "litInk": "#644ac9",
+      "litForeground": "#fffbeb",
+      "focus": "#644ac9"
     },
-    "ocean dark": {
-      "litInk": "#70b9ee",
-      "litForeground": "oklch(0.222003 0.03479 328.979)",
-      "focus": "#70b9ee"
+    "dracula dark": {
+      "litInk": "#bd93f9",
+      "litForeground": "#282a36",
+      "focus": "#bd93f9"
     },
-    "ember light": {
-      "litInk": "#aa5126",
-      "litForeground": "oklch(0.990339 0.008411 325.64)",
-      "focus": "#ae552a"
+    "github light": {
+      "litInk": "#0969da",
+      "litForeground": "#ffffff",
+      "focus": "#0969da"
     },
-    "ember dark": {
-      "litInk": "#f09a64",
-      "litForeground": "oklch(0.222003 0.03479 328.979)",
-      "focus": "#f09a64"
+    "github dark": {
+      "litInk": "#2777f3",
+      "litForeground": "#ffffff",
+      "focus": "#1f6feb"
     },
-    "iris light": {
-      "litInk": "#7253b9",
-      "litForeground": "oklch(0.990339 0.008411 325.64)",
-      "focus": "#7253b9"
+    "gruvbox light": {
+      "litInk": "#af3a03",
+      "litForeground": "#fbf1c7",
+      "focus": "#af3a03"
     },
-    "iris dark": {
-      "litInk": "#9d7df2",
-      "litForeground": "oklch(0.222003 0.03479 328.979)",
-      "focus": "#9d7df2"
+    "gruvbox dark": {
+      "litInk": "#fe8019",
+      "litForeground": "#282828",
+      "focus": "#fe8019"
+    },
+    "night-owl light": {
+      "litInk": "#3d6ac8",
+      "litForeground": "#000000",
+      "focus": "#4876d6"
+    },
+    "night-owl dark": {
+      "litInk": "#82aaff",
+      "litForeground": "#000000",
+      "focus": "#82aaff"
+    },
+    "nord light": {
+      "litInk": "#496b95",
+      "litForeground": "#000000",
+      "focus": "#5e81ac"
+    },
+    "nord dark": {
+      "litInk": "#88c0d0",
+      "litForeground": "#2e3440",
+      "focus": "#88c0d0"
+    },
+    "one-dark-pro light": {
+      "litInk": "#2d62db",
+      "litForeground": "#000000",
+      "focus": "#4078f2"
+    },
+    "one-dark-pro dark": {
+      "litInk": "#61afef",
+      "litForeground": "#282c34",
+      "focus": "#61afef"
+    },
+    "rose-pine light": {
+      "litInk": "#7d6795",
+      "litForeground": "#241523",
+      "focus": "#907aa9"
+    },
+    "rose-pine dark": {
+      "litInk": "#c4a7e7",
+      "litForeground": "#191724",
+      "focus": "#c4a7e7"
+    },
+    "solarized light": {
+      "litInk": "#006dae",
+      "litForeground": "#241523",
+      "focus": "#268bd2"
+    },
+    "solarized dark": {
+      "litInk": "#3093da",
+      "litForeground": "#000000",
+      "focus": "#268bd2"
+    },
+    "tokyo-night light": {
+      "litInk": "#2959aa",
+      "litForeground": "#ffffff",
+      "focus": "#2959aa"
+    },
+    "tokyo-night dark": {
+      "litInk": "#7aa2f7",
+      "litForeground": "#000000",
+      "focus": "#7aa2f7"
     }
   }
 }

@@ -119,7 +119,7 @@ import { resolveProjectDisplayTitle } from "@noli/client-runtime/state/project-g
 import { type EnvironmentProject, SYNCING_SHOW_DELAY_MS } from "@noli/client-runtime/state/shell";
 import { resolveLatestMergeBackRun } from "@noli/client-runtime/state/thread-workflows";
 import { threadEnvironment, unconfirmedEnvironmentAtom } from "../../state/threads";
-import { threadErrorText } from "@noli/client-runtime/state/threads";
+import { threadErrorText, type ThreadSyncError } from "@noli/client-runtime/state/threads";
 import { workspacePreparationRetryRunIds } from "@noli/client-runtime/state/turn-item-presentation";
 import { useProjects } from "../../state/entities";
 import { useMobileProjectGroupingSettings } from "../../state/project-grouping";
@@ -506,7 +506,7 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   const selectedThreadDetailState = useSelectedThreadDetailState();
   const detailError = selectedThreadDetailState.error;
   const [errorBeforeConnected, setErrorBeforeConnected] = useState(() =>
-    routeConnectionState === "connected" ? Option.none<string>() : detailError,
+    routeConnectionState === "connected" ? Option.none<ThreadSyncError>() : detailError,
   );
   if (routeConnectionState !== "connected" && errorBeforeConnected !== detailError) {
     setErrorBeforeConnected(detailError);
@@ -717,6 +717,7 @@ function ThreadRouteContent(
   const onReconnectEnvironment = useRetryEnvironment();
   const {
     selectedThread,
+    selectedThreadListed,
     selectedThreadCreation,
     selectedThreadDetailRef,
     selectedThreadProject,
@@ -1430,7 +1431,9 @@ function ThreadRouteContent(
       ? THREAD_CONTENT_READY
       : projectThreadContentPresentation({
           hasDetail: selectedThreadDetail !== null,
-          detailError: Option.getOrNull(selectedThreadDetailState.error),
+          detailError: Option.getOrNull(
+            Option.map(selectedThreadDetailState.error, (error) => threadErrorText(error, m)),
+          ),
           detailDeleted: selectedThreadDetailState.status === "deleted",
           connectionState: routeConnectionState,
           resolve: m,
@@ -1504,6 +1507,13 @@ function ThreadRouteContent(
     selectedThreadDetail.runs.findLast((run) => run.workspacePreparation !== undefined)
       ?.workspacePreparation?.type === "worktree";
   const serverConfig = routeEnvironmentRuntime?.serverConfig ?? null;
+  const friendThread =
+    routeConnectionState === "connected" &&
+    !environmentUnconfirmed &&
+    selectedThreadDetailState.status === "live" &&
+    serverConfig?.environment.capabilities.friends === true
+      ? (selectedThreadDetail?.thread ?? null)
+      : null;
   return (
     <>
       {inspectorHeader}
@@ -1527,6 +1537,8 @@ function ThreadRouteContent(
         header={
           props.inspectorPresentation ? null : (
             <ThreadRouteHeader
+              {...(selectedThreadListed ? { thread: selectedThread } : {})}
+              friendThread={friendThread}
               title={selectedThread.title}
               project={selectedThreadProject}
               statusLabel={threadStatusLabel}
@@ -1546,6 +1558,7 @@ function ThreadRouteContent(
         }
         canOperateThread={canOperateThread}
         selectedThread={selectedThreadWithDraftSettings ?? selectedThread}
+        friendShare={friendThread?.guestShare?.friendId ? friendThread.guestShare : null}
         selectedThreadDetailRef={selectedThreadDetailRef}
         onOpenAgentsInspector={props.inspectorPresentation ? undefined : handleOpenAgentsInspector}
         contentPresentation={contentPresentation}

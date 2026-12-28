@@ -1,3 +1,5 @@
+import { STATUS_GLYPHS } from "@noli/shared/brand/glyphs";
+import { BrailleGlyph } from "../../components/brand/BrailleGlyph";
 import { Button } from "../../components/ui/Button";
 import type {
   ProviderApprovalDecision,
@@ -76,16 +78,47 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
         ? undefined
         : props.approval.detail || docker.operation;
   const detail = detailText ? approvalTextParts(detailText) : null;
+  const held = canRespond || serverHeld;
   return (
-    <View className="gap-2.5 rounded-xl border border-border bg-card-alt p-4">
-      <Text className="font-chrome-bold text-chrome-sm uppercase tracking-[1.1px] text-foreground-secondary">
-        <T>Approval needed</T>
-      </Text>
-      <Text className="font-noli-bold text-lg text-foreground">
-        {props.approval.requestKind !== "docker" && pushHooks
-          ? m(PUSH_HOOKS_APPROVAL_QUESTION)
-          : m(approvalLabel(props.approval.requestKind))}
-      </Text>
+    <View className="gap-2.5 rounded-xl bg-card-alt p-4">
+      {held ? (
+        <>
+          <View
+            pointerEvents="none"
+            className="absolute inset-0 rounded-xl border border-dashed border-instrument-warn/55"
+          />
+          <View
+            pointerEvents="none"
+            className="absolute inset-y-0 w-[2px] bg-instrument-warn"
+            style={{ start: 0 }}
+          />
+        </>
+      ) : (
+        <View pointerEvents="none" className="absolute inset-0 rounded-xl border border-border" />
+      )}
+      <View className="flex-row items-center gap-2">
+        {held ? (
+          <BrailleGlyph
+            pattern={STATUS_GLYPHS.approval}
+            tintColorClassName="accent-warning-foreground"
+            held
+            halo
+            size={16}
+          />
+        ) : null}
+        <Text
+          accessibilityRole="header"
+          className={
+            held
+              ? "flex-1 font-chrome-bold text-chrome-lg text-warning-foreground"
+              : "flex-1 font-chrome-bold text-chrome-lg text-foreground-secondary"
+          }
+        >
+          {props.approval.requestKind !== "docker" && pushHooks
+            ? m(PUSH_HOOKS_APPROVAL_QUESTION)
+            : m(approvalLabel(props.approval.requestKind))}
+        </Text>
+      </View>
       {props.approval.appName && !pushHooks ? (
         <Text className="font-sans text-sm text-foreground-muted">{props.approval.appName}</Text>
       ) : null}

@@ -138,7 +138,7 @@ export function OpenRouterSignIn({
           label={phase.kind === "waiting" ? gt`Sign in again` : gt`Sign in with OpenRouter`}
           tone="contrast"
           size="compact"
-          leading={<ProviderIcon provider="openrouter" size={16} />}
+          leading={<ProviderIcon standsFor="account" provider="openrouter" size={16} />}
           disabled={phase.kind === "starting"}
           onPress={() => void start()}
         />

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { DEFAULT_MOBILE_THEME_ID, getMobileThemeVariables } from "../../lib/mobileTheme";
-import { getThreadListV2RowAppearance as iosAppearance } from "./thread-list-v2-row-appearance";
-import { getThreadListV2RowAppearance as androidAppearance } from "./thread-list-v2-row-appearance.android";
+import { getThreadListRowAppearance as iosAppearance } from "./thread-list-row-appearance";
+import { getThreadListRowAppearance as androidAppearance } from "./thread-list-row-appearance.android";
 
 const theme = getMobileThemeVariables(DEFAULT_MOBILE_THEME_ID, "dark");
 const cases = [

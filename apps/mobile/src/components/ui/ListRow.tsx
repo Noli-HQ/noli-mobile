@@ -4,6 +4,7 @@ import { useResolveClassNames } from "uniwind";
 import { SymbolView } from "./AppSymbol";
 import { ListRowLayout, type ListRowContentProps } from "./ListRowLayout";
 import { RadioIndicator } from "./RadioIndicator";
+import { SelectionRule } from "./SelectionRule";
 import { RowPressable } from "./RowPressable";
 
 export function ListRow(
@@ -28,6 +29,7 @@ export function ListRow(
       unstable_pressDelay={Platform.OS === "android" ? 50 : undefined}
       className="bg-grouped-card"
     >
+      {props.selected ? <SelectionRule /> : null}
       <ListRowLayout
         {...props}
         accessory={

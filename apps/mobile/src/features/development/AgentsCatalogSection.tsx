@@ -4,11 +4,13 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import { BobbingGhost } from "../../components/brand/BobbingGhost";
+import { EffortMeter } from "../../components/brand/EffortMeter";
 import { GhostIcon } from "../../components/brand/GhostIcon";
 import { AppText } from "../../components/ui/AppText";
 import { ListSection } from "../../components/ui/ListSection";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { noticeSymbol } from "../threads/background-work-symbol";
+import { IdentityCatalog } from "./IdentityCatalog";
 import { PendingApprovalCard } from "../threads/PendingApprovalCard";
 
 const NOTICES = [
@@ -60,6 +62,12 @@ export function AgentsCatalogSection() {
         <GhostIcon size={24} color="#888888" />
         <GhostIcon size={32} color="#888888" />
       </View>
+      <View className="flex-row items-center gap-4" testID="catalog.effort">
+        <AppText className="font-chrome text-chrome">Effort</AppText>
+        {([0, 1, 2, 3, 4, 5, 6] as const).map((rank) => (
+          <EffortMeter key={rank} rank={rank} size={18} />
+        ))}
+      </View>
       <AppText className="text-lg font-noli-semibold">Notices</AppText>
       <ListSection>
         {NOTICES.map((notice) => (
@@ -95,6 +103,7 @@ export function AgentsCatalogSection() {
       </AppText>
       <AppText className="text-lg font-noli-semibold">Long segments</AppText>
       <SegmentedControl options={LONG_SEGMENTS} selected={segment} onSelect={setSegment} />
+      <IdentityCatalog />
     </View>
   );
 }

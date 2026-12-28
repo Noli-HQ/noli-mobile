@@ -1,9 +1,10 @@
 import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
-import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
+import { ProviderInstanceIcon } from "../../components/ProviderIcon";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { SelectionRule } from "../../components/ui/SelectionRule";
 import { cn } from "../../lib/cn";
 import type { ModelOption } from "../../lib/modelOptions";
 
@@ -22,6 +23,7 @@ export type ModelRowProps = {
 };
 
 export type ChoiceRowProps = {
+  readonly leading?: ReactNode;
   readonly label: string;
   readonly description?: string;
   readonly selected: boolean;
@@ -44,8 +46,10 @@ export function ModelRowContent(
 ) {
   const gt = useGT();
   const badge = props.option.providerBadge;
-  const providerNameLabel = props.showProvider && badge?.showBadge ? badge.displayName : null;
-  const subtitle = [providerNameLabel, props.option.subtitle].filter(Boolean).join(" · ");
+  const providerNameLabel = props.showProvider ? props.option.providerLabel : null;
+  const subtitle = [...new Set([providerNameLabel, props.option.subtitle].filter(Boolean))].join(
+    ", ",
+  );
   return (
     <View
       style={props.minimumHeight === undefined ? undefined : { minHeight: props.minimumHeight }}
@@ -55,6 +59,7 @@ export function ModelRowContent(
         props.isLast ? "rounded-b-2xl pb-1" : "border-b border-border-subtle",
       )}
     >
+      {props.selected ? <SelectionRule /> : null}
       <Pressable
         accessibilityLabel={[
           props.option.label,
@@ -73,27 +78,17 @@ export function ModelRowContent(
         onPress={props.onPress}
       >
         {props.leadingSelection}
-        {props.showProvider ? (
-          <View className="w-5 shrink-0 items-center justify-center">
-            {badge?.showBadge ? (
-              <ProviderInstanceIcon
-                iconUrl={props.option.providerIconUrl}
-                provider={props.option.providerDriver}
-                displayName={badge.displayName}
-                accentColor={badge.accentColor}
-                showBadge
-                surfaceClassName="border-grouped-card"
-                size={16}
-              />
-            ) : (
-              <ProviderIcon
-                iconUrl={props.option.providerIconUrl}
-                provider={props.option.providerDriver}
-                size={16}
-              />
-            )}
-          </View>
-        ) : null}
+        <ProviderInstanceIcon
+          iconUrl={props.option.providerIconUrl}
+          provider={props.option.providerDriver}
+          model={props.option.slug}
+          displayName={badge?.displayName ?? props.option.providerLabel}
+          badgeText={badge?.badgeText}
+          accentColor={badge?.accentColor}
+          showBadge={badge?.showBadge}
+          surfaceClassName="border-grouped-card"
+          size={16}
+        />
         <View className="min-w-0 flex-1 py-1.5">
           <View className="flex-row items-center gap-2">
             <Text
@@ -196,7 +191,9 @@ export function ChoiceRowContent(props: ChoiceRowProps & RowSelectionProps) {
         !props.isLast && "border-b border-border-subtle",
       )}
     >
+      {props.selected ? <SelectionRule /> : null}
       {props.leadingSelection}
+      {props.leading}
       <View className={cn("min-w-0 flex-1 gap-0.5", props.disabled && "opacity-50")}>
         <Text className="text-base font-noli-medium text-foreground">{props.label}</Text>
         {props.description ? (

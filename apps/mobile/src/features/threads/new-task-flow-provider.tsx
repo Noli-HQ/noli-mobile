@@ -1,3 +1,4 @@
+import { withDefaultAutoEffort } from "@noli/shared/autoEffort";
 import { ActiveNewTaskContext } from "../../state/active-new-task";
 import { orderPinnedEnvironmentsFirst } from "@noli/client-runtime/state/presentation";
 import { errorDisplayMessage } from "@noli/client-runtime/errors";
@@ -19,7 +20,6 @@ import type {
   ServerProvider,
 } from "@noli/contracts";
 import {
-  AUTO_MODEL_SELECTION,
   CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
   MessageId,
@@ -59,8 +59,6 @@ import {
   usePlanFirstArmed,
 } from "../../state/plan-first-arms";
 import type { AccountChoice } from "../../lib/any-account-picker";
-import { setAutoModelChoice, useAutoModelChoice } from "../../state/auto-model-picks";
-import { draftOnAutoFor } from "../../state/use-draft-auto-model";
 import { projectEnvironment } from "../../state/projects";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentQuery } from "../../state/query";
@@ -233,15 +231,6 @@ type NewTaskFlowContextValue = {
     key: string | null,
     options?: ReadonlyArray<ProviderOptionSelection>,
   ) => void;
-  /**
-   * Auto for this draft, where the machine offers it: it chooses a model and effort for the first
-   * message. `selectedModel` stays the fallback; picking a model or an option leaves Auto.
-   */
-  readonly autoModel: {
-    readonly offered: boolean;
-    readonly picked: boolean;
-    readonly pick: () => void;
-  };
   /** Automatic or one account, on a harness routed across accounts; null otherwise. */
   readonly accountChoice: {
     readonly choice: AccountChoice;
@@ -429,7 +418,6 @@ export function NewTaskFlowProvider(
   const selectedProjectDraft = useComposerDraft(selectedProjectDraftKey);
   // These hooks stay above `buildModelOptions`: the compiler drops the model options' cache when a
   // hook runs between it and `groupByProvider(modelOptions)`, their last use it can't prove reads.
-  const autoModelChoice = useAutoModelChoice(selectedProjectDraftKey);
   const planFirstArmed = usePlanFirstArmed(selectedProjectDraftKey);
   const prompt = selectedProjectDraft.text;
   const attachments = selectedProjectDraft.attachments;
@@ -547,7 +535,16 @@ export function NewTaskFlowProvider(
   const selectedDefaultModel =
     pickedModelSelection ??
     implicitNewTaskModelSelection(selectedEnvironmentServerConfig, selectedProject?.id ?? null);
-  const selectedModel = selectNewThreadModel(selectedDefaultModel);
+  const resolvedModel = selectNewThreadModel(selectedDefaultModel);
+  const selectedModel =
+    resolvedModel && !draftModelSelection && selectedEnvironmentServerConfig
+      ? withDefaultAutoEffort(
+          resolvedModel,
+          selectedEnvironmentServerConfig.settings,
+          selectedEnvironmentServerConfig.providers,
+          workspaceCwd,
+        )
+      : resolvedModel;
   // The model the task runs on, where the usage fallback may have moved it, keeps a row and so its
   // controls, even where it is hidden; the default's row keeps its harness listed beside it.
   const modelOptions = buildModelOptions(
@@ -573,13 +570,6 @@ export function NewTaskFlowProvider(
     selectedEnvironmentServerConfig?.providers.find(
       (provider) => provider.instanceId === selectedModel?.instanceId,
     ) ?? null;
-  const autoModelOffered = selectedEnvironmentServerConfig?.autoModel === true;
-  const autoModelPicked = draftOnAutoFor({
-    draftKey: selectedProjectDraftKey,
-    serverConfig: selectedEnvironmentServerConfig,
-    choice: autoModelChoice,
-    draftModelSelection: selectedProjectDraft.modelSelection,
-  });
   const prewalkFrom = selectedEnvironmentServerConfig?.settings.accountRouting.prewalk.from;
   const prewalkProviders = selectedEnvironmentServerConfig?.providers ?? [];
   const planFirst =
@@ -596,12 +586,6 @@ export function NewTaskFlowProvider(
           }
         : null
       : null;
-  const pickAutoModel = () => {
-    if (!selectedProjectDraftKey) return;
-    setAutoModelChoice(selectedProjectDraftKey, true);
-    // As on the desktop, a thread on Auto does not plan first.
-    disarmPlanFirst(selectedProjectDraftKey);
-  };
   const setSelectedModelKey = (
     key: string | null,
     options?: ReadonlyArray<ProviderOptionSelection>,
@@ -622,20 +606,18 @@ export function NewTaskFlowProvider(
     rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
     updateComposerDraftSettings(selectedProjectDraftKey, { modelSelection: selection });
     setStickyComposerModelSelection(selection);
-    setAutoModelChoice(selectedProjectDraftKey, false);
     // A manual pick wins over Plan first, as on the desktop.
     disarmPlanFirst(selectedProjectDraftKey);
   };
   // The desktop picker's Account choice: Automatic, or one account of a routed harness.
-  const accountChoice =
-    selectedModel && !autoModelPicked
-      ? buildAccountChoice(
-          selectedEnvironmentServerConfig,
-          selectedModel,
-          undefined,
-          selectedProject?.id ?? null,
-        )
-      : null;
+  const accountChoice = selectedModel
+    ? buildAccountChoice(
+        selectedEnvironmentServerConfig,
+        selectedModel,
+        undefined,
+        selectedProject?.id ?? null,
+      )
+    : null;
   const pickAccount = (instanceId: ProviderInstanceId) => {
     if (!selectedModel) return;
     const selection = selectionOnAccount(
@@ -653,8 +635,6 @@ export function NewTaskFlowProvider(
     if (!selectedModel || !selectedProjectDraftKey) {
       return;
     }
-    // As on the desktop, choosing an option of the model is choosing that model over Auto.
-    setAutoModelChoice(selectedProjectDraftKey, false);
     rememberModelOptions(selectedModel.instanceId, selectedModel.model, options ?? []);
     const nextSelection: ModelSelection = options
       ? { ...selectedModel, options }
@@ -965,7 +945,6 @@ export function NewTaskFlowProvider(
     const workspaceSelection = resolveWorkspaceSelection(draft.workspaceSelection);
     const mode = workspaceSelection.mode;
     const planFirst =
-      !autoModelPicked &&
       readPlanFirstArm(selectedProjectDraftKey) !== undefined &&
       canSendPlanFirstOn(draftModelSelection.instanceId, selectedEnvironmentServerConfig);
     return {
@@ -976,8 +955,7 @@ export function NewTaskFlowProvider(
       text,
       attachments: draft.attachments,
       context: draft.context,
-      // Auto replaces the draft's model only here: its first message, and the thread it creates.
-      modelSelection: autoModelPicked ? AUTO_MODEL_SELECTION : draftModelSelection,
+      modelSelection: draftModelSelection,
       runtimeMode: resolveNewThreadRuntimeMode(
         draft.runtimeMode,
         defaultRuntimeMode,
@@ -1147,7 +1125,6 @@ export function NewTaskFlowProvider(
     switchEnvironment,
     switchingToEnvironmentId,
     setSelectedModelKey,
-    autoModel: { offered: autoModelOffered, picked: autoModelPicked, pick: pickAutoModel },
     planFirst,
     accountChoice: accountChoice === null ? null : { choice: accountChoice, onPick: pickAccount },
     setWorkspaceMode,

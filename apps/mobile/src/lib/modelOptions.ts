@@ -1,5 +1,7 @@
+import { isRetiredAutoModel } from "./retiredAutoModel";
 import {
   normalizeProviderAccentColor,
+  resolveProviderInstanceInitials,
   resolveProviderInstanceDisplayName,
   shouldShowInstanceBadge,
 } from "@noli/client-runtime/state/provider-instance-display";
@@ -15,7 +17,6 @@ import type {
 } from "@noli/contracts";
 import {
   accountIdOfInstance,
-  isAutoModelSelection,
   isManagedDriverAllowed,
   isProviderDriverKind,
   resolveProjectProviderInstanceEnabled,
@@ -23,8 +24,9 @@ import {
 import {
   buildExplicitProviderOptionSelectionsFromDescriptors,
   getProviderOptionDescriptors,
+  formatModelSlugName,
 } from "@noli/shared/model";
-import { resolveModelShortName } from "@noli/client-runtime/provider-clients";
+import { labeledModels, modelOnProvider, shortModelLabel } from "./modelIdentity";
 import {
   accountChoiceFor,
   pickerProviders,
@@ -47,6 +49,7 @@ export type ModelOption = {
   readonly slug: string;
   readonly label: string;
   readonly shortName?: string;
+  readonly aliases?: ReadonlyArray<string>;
   readonly subtitle: string;
   readonly providerKey: string;
   readonly providerLabel: string;
@@ -57,6 +60,7 @@ export type ModelOption = {
     readonly displayName: string;
     readonly accentColor?: string;
     readonly showBadge: boolean;
+    readonly badgeText?: string;
   };
   readonly isDefault: boolean;
   readonly isLegacy: boolean;
@@ -85,13 +89,11 @@ export type ProviderGroup = {
 function providerDisplayLabel(provider: {
   readonly displayName?: string | undefined;
   readonly driver: string;
-  readonly instanceId: string;
+  readonly instanceId: ModelSelection["instanceId"];
 }): string {
-  if (provider.displayName) return provider.displayName;
-  if (provider.driver === "codex") return "Codex";
-  if (provider.driver === "claudeAgent") return "Claude";
-  if (provider.driver === "pi") return "Pi";
-  return provider.instanceId;
+  return isProviderDriverKind(provider.driver)
+    ? resolveProviderInstanceDisplayName({ ...provider, driver: provider.driver })
+    : provider.displayName?.trim() || provider.instanceId;
 }
 
 function isProviderEnabledForProject(
@@ -212,17 +214,6 @@ export function serverConfigForCwd<C extends NoliServerConfig | null | undefined
   return resolved as C;
 }
 
-/** A saved selection can name a model by an alias, such as Antigravity's default. */
-function findSelectedModel(
-  provider: NoliServerConfig["providers"][number] | undefined,
-  model: string,
-) {
-  return (
-    provider?.models.find((candidate) => candidate.slug === model) ??
-    provider?.models.find((candidate) => candidate.aliases?.includes(model))
-  );
-}
-
 /** Require explicit projectId or null so omissions cannot bypass project provider disablement. */
 export function isModelSelectionUnavailable(
   config: NoliServerConfig | null | undefined,
@@ -249,7 +240,7 @@ export function isModelSelectionUnavailable(
       !provider.installed ||
       provider.auth.status === "unauthenticated" ||
       provider.availability === "unavailable" ||
-      !findSelectedModel(provider, selection.model))
+      !modelOnProvider(provider, selection.model))
   );
 }
 
@@ -296,7 +287,7 @@ export function resolveSelectableModelSelection(
   projectId: ProjectId | null,
 ): ModelSelection | null {
   // Auto is no model of its own: a draft saved on it falls back to a real one, config or not.
-  if (selection !== null && isAutoModelSelection(selection)) return null;
+  if (selection !== null && isRetiredAutoModel(selection)) return null;
   if (!selection || !config) {
     return selection;
   }
@@ -326,7 +317,7 @@ export function resolveDefaultableModelSelection(
     return usable;
   }
   const provider = config.providers.find((candidate) => candidate.instanceId === usable.instanceId);
-  const model = provider?.models.find((candidate) => candidate.slug === usable.model);
+  const model = modelOnProvider(provider, usable.model);
   return provider?.driver !== "antigravity" && model?.isLegacy === true ? null : usable;
 }
 
@@ -471,6 +462,7 @@ function offeredProvider(
     return provider.driver !== "antigravity";
   };
   return (provider) =>
+    !isRetiredAutoModel(provider) &&
     // An account turned off can't run, whatever its project settings say.
     (accountIdOfInstance(provider.instanceId) === undefined || provider.enabled) &&
     matchesLockedProvider(provider) &&
@@ -535,6 +527,8 @@ function computeModelOptions(
         : undefined;
   };
   const badgeEntryOf = (provider: NoliServerConfig["providers"][number]) => ({
+    instanceId: provider.instanceId,
+    displayName: resolveProviderInstanceDisplayName(provider),
     driverKind: provider.driver,
     enabled: provider.enabled,
     acpRegistryAgentId: registryAgentId(provider.instanceId),
@@ -553,22 +547,27 @@ function computeModelOptions(
     const accentColor = normalizeProviderAccentColor(
       snapshot?.accentColor ?? instance?.accentColor,
     );
+    const displayName = resolveProviderInstanceDisplayName({
+      instanceId,
+      driver,
+      displayName: snapshot?.displayName ?? instance?.displayName,
+    });
+    const entries =
+      accountIdOfInstance(instanceId) === undefined ? nonAccountBadgeEntries : badgeEntries;
+    const entry = {
+      instanceId,
+      displayName,
+      driverKind: driver,
+      accentColor,
+      acpRegistryAgentId: registryAgentId(instanceId),
+      enabled: snapshot?.enabled ?? instance?.enabled ?? false,
+    };
+    const showBadge = shouldShowInstanceBadge(entry, entries);
     return {
-      displayName: resolveProviderInstanceDisplayName({
-        instanceId,
-        driver,
-        displayName: snapshot?.displayName ?? instance?.displayName,
-      }),
+      displayName,
       ...(accentColor ? { accentColor } : {}),
-      showBadge: shouldShowInstanceBadge(
-        {
-          driverKind: driver,
-          accentColor,
-          acpRegistryAgentId: registryAgentId(instanceId),
-          enabled: snapshot?.enabled ?? instance?.enabled ?? false,
-        },
-        accountIdOfInstance(instanceId) === undefined ? nonAccountBadgeEntries : badgeEntries,
-      ),
+      showBadge,
+      ...(showBadge ? { badgeText: resolveProviderInstanceInitials(entry, entries) } : {}),
     };
   };
 
@@ -601,19 +600,20 @@ function computeModelOptions(
     const preferences = config?.settings?.providerModelPreferences?.[provider.instanceId];
     const hiddenModels = new Set(preferences?.hiddenModels ?? []);
     const order = new Map((preferences?.modelOrder ?? []).map((slug, index) => [slug, index]));
-    const models = provider.models.filter(
+    const models = labeledModels(provider.models).filter(
       (model) => includeHidden || model.isCustom || !hiddenModels.has(model.slug),
     );
     if (order.size > 0)
       models.sort((a, b) => (order.get(a.slug) ?? Infinity) - (order.get(b.slug) ?? Infinity));
     for (const model of models) {
       const key = `${provider.instanceId}:${model.slug}`;
-      const shortName = resolveModelShortName(model, provider.driver);
+      const shortName = shortModelLabel(model, provider.driver);
       options.set(key, {
         key,
         slug: model.slug,
         label: model.name,
         ...(shortName ? { shortName } : {}),
+        ...(model?.aliases ? { aliases: model.aliases } : {}),
         subtitle: model.subProvider ?? "",
         providerKey: provider.instanceId,
         providerLabel,
@@ -646,14 +646,14 @@ function computeModelOptions(
   for (const pickedRow of [selectionPicked, alsoPicked]) {
     if (
       !pickedRow ||
-      isAutoModelSelection(pickedRow) ||
+      isRetiredAutoModel(pickedRow) ||
       (providerInstanceId !== undefined && pickedRow.instanceId !== providerInstanceId)
     )
       continue;
     const provider = config?.providers.find(
       (candidate) => candidate.instanceId === pickedRow.instanceId,
     );
-    const model = findSelectedModel(provider, pickedRow.model);
+    const model = modelOnProvider(provider, pickedRow.model);
     const slug = model?.slug ?? pickedRow.model;
     const key = `${pickedRow.instanceId}:${slug}`;
     const existing = options.get(key);
@@ -686,13 +686,14 @@ function computeModelOptions(
         instanceId: pickedRow.instanceId,
       });
       const shortName = model
-        ? resolveModelShortName(model, isProviderDriverKind(providerDriver) ? providerDriver : null)
+        ? shortModelLabel(model, isProviderDriverKind(providerDriver) ? providerDriver : undefined)
         : undefined;
       options.set(key, {
         key,
         slug,
-        label: model?.name ?? pickedRow.model,
+        label: model?.name ?? formatModelSlugName(pickedRow.model),
         ...(shortName ? { shortName } : {}),
+        ...(model?.aliases ? { aliases: model.aliases } : {}),
         subtitle: model?.subProvider ?? "",
         providerKey: pickedRow.instanceId,
         providerLabel,
@@ -750,4 +751,16 @@ export function groupByProvider(options: ReadonlyArray<ModelOption>): ReadonlyAr
     ...(group.updateRequired ? { updateRequired: group.updateRequired } : {}),
     ...(group.subProviders ? { subProviders: group.subProviders } : {}),
   }));
+}
+
+export function searchableModel(model: ModelOption) {
+  return {
+    name: model.label,
+    ...(model.shortName ? { shortName: model.shortName } : {}),
+    ...(model.subtitle ? { subProvider: model.subtitle } : {}),
+    // Search aliases with the slug's weight. They are never the value chosen by a search.
+    slug: [model.slug, ...(model.aliases ?? []), model.selection.model].join(" "),
+    driverKind: model.providerDriver,
+    providerDisplayName: model.providerLabel,
+  };
 }

@@ -33,7 +33,7 @@ export const PROVIDER_CHIP_ICONS: Readonly<
   claudeAgent: {
     source: require("../../assets/context-chip-icons/provider-claudeAgent.png"),
     tintsIcon: false,
-    accent: "#D97757",
+    accent: "#d97757",
   },
   codex: {
     source: require("../../assets/context-chip-icons/provider-codex.png"),
@@ -43,6 +43,11 @@ export const PROVIDER_CHIP_ICONS: Readonly<
     source: require("../../assets/context-chip-icons/provider-cursor.png"),
     tintsIcon: true,
   },
+  deepseek: {
+    source: require("../../assets/context-chip-icons/provider-deepseek.png"),
+    tintsIcon: false,
+    accent: "#5786fe",
+  },
   fx: {
     source: require("../../assets/context-chip-icons/provider-fx.png"),
     tintsIcon: true,
@@ -51,6 +56,11 @@ export const PROVIDER_CHIP_ICONS: Readonly<
     source: require("../../assets/context-chip-icons/provider-kiro.png"),
     tintsIcon: false,
     accent: "#9046FF",
+  },
+  mistral: {
+    source: require("../../assets/context-chip-icons/provider-mistral.png"),
+    tintsIcon: false,
+    accent: "#fa520f",
   },
   muse: {
     source: require("../../assets/context-chip-icons/provider-muse.png"),
@@ -64,6 +74,11 @@ export const PROVIDER_CHIP_ICONS: Readonly<
   pi: {
     source: require("../../assets/context-chip-icons/provider-pi.png"),
     tintsIcon: true,
+  },
+  qwen: {
+    source: require("../../assets/context-chip-icons/provider-qwen.png"),
+    tintsIcon: false,
+    accent: "#8674f5",
   },
   antigravity: {
     source: require("../../assets/antigravity.png"),

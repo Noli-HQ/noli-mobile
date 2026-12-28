@@ -28,6 +28,15 @@ import {
 import { startComposerDraftOperation } from "./composerDraftOperations";
 import type { AttachPreviewFile } from "../lib/mediaActionsSource";
 
+export type NativeImagePaste = (
+  uris: ReadonlyArray<string>,
+  commit: (insert: () => number) => number,
+) => Promise<boolean>;
+
+function commitImmediately(insert: () => number) {
+  return insert();
+}
+
 export function useComposerAttachmentActions(props: {
   readonly draftKey: string | null;
   readonly serverConfig: ServerConfig | null | undefined;
@@ -42,6 +51,7 @@ export function useComposerAttachmentActions(props: {
     signal: AbortSignal,
     attachments: ReadonlyArray<DraftComposerAttachment>,
     insertion: ComposerDraftInsertion,
+    commit: (insert: () => number) => number = commitImmediately,
   ) => {
     if (signal.aborted) {
       await Promise.all(
@@ -51,11 +61,13 @@ export function useComposerAttachmentActions(props: {
       );
       return 0;
     }
-    return appendComposerDraftAttachments(key, attachments, {
-      appendReference: true,
-      skipImageReferencesWithoutText: true,
-      insertion,
-    });
+    return commit(() =>
+      appendComposerDraftAttachments(key, attachments, {
+        appendReference: true,
+        skipImageReferencesWithoutText: true,
+        insertion,
+      }),
+    );
   };
   // A picker may finish after its draft was discarded or the composer moved off it.
   const withDraftOperation = async <T>(key: string, work: (signal: AbortSignal) => Promise<T>) => {
@@ -116,14 +128,14 @@ export function useComposerAttachmentActions(props: {
       );
     });
   };
-  const onNativePasteImages = async (uris: ReadonlyArray<string>) => {
+  const onNativePasteImages: NativeImagePaste = async (uris, commit) => {
     const key = props.draftKey;
     if (!key || props.locked || !uris.length) return false;
     const insertion = captureComposerDraftInsertion(key);
     return withDraftOperation(key, async (signal) => {
       try {
         const result = await convertPastedImagesToAttachments({ uris });
-        const rejected = await append(key, signal, result.attachments, insertion);
+        const rejected = await append(key, signal, result.attachments, insertion, commit);
         report(m(msg("Could not paste images")), result.error, rejected);
         if (signal.aborted) return false;
         if (result.error) return false;

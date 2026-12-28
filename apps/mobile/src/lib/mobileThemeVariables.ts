@@ -11,6 +11,7 @@ import {
 } from "./mobileTheme";
 
 const CARD_TEXT_ROLES = [
+  "--color-foreground",
   "--color-foreground-secondary",
   "--color-foreground-muted",
   "--color-placeholder",

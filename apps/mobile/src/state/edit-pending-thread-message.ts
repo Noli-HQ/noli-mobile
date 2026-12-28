@@ -1,4 +1,5 @@
-import { isAutoModelSelection, PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@noli/contracts";
+import { isRetiredAutoModel } from "../lib/retiredAutoModel";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@noli/contracts";
 import { msg } from "gt-react-native";
 import { m } from "../i18n/messages";
 import { scopedThreadKey } from "../lib/scopedEntities";
@@ -57,7 +58,7 @@ export async function editPendingThreadMessage(message: QueuedThreadMessage): Pr
     }
     updateComposerDraftSettings(draftKey, {
       // Auto belongs only to a new task's draft (never edited here): a thread's draft never holds it.
-      ...(message.modelSelection && !isAutoModelSelection(message.modelSelection)
+      ...(message.modelSelection && !isRetiredAutoModel(message.modelSelection)
         ? { modelSelection: message.modelSelection }
         : {}),
       ...(message.runtimeMode ? { runtimeMode: message.runtimeMode } : {}),

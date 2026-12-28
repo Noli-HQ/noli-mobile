@@ -167,6 +167,10 @@ describe("instrument tokens in every built-in theme", () => {
     expect(NodeCrypto.createHash("sha256").update(solver).digest("hex")).toBe(
       desktopInstruments.solverSha256,
     );
+    const colors = read("../../../../noli/packages/shared/src/themeColors.ts");
+    expect(NodeCrypto.createHash("sha256").update(colors).digest("hex")).toBe(
+      desktopInstruments.themeColorsSha256,
+    );
   });
 
   it("has the desktop's inks for every built-in theme and appearance", () => {

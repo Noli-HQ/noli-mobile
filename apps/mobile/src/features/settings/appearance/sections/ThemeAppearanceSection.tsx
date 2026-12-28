@@ -1,13 +1,11 @@
 import { msg, useGT, useMessages, type Msg } from "gt-react-native";
-import { memo, useId, useState } from "react";
+import { memo, useState, type ComponentProps, type ReactNode } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
 
 import { useWorkspaceSettledContentWidth } from "../../../layout/workspace-content-width";
-import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 import { ScopedTheme, ScopedVariables } from "uniwind";
 
-import { mixThemePreviewBase, THEME_PREVIEW_RENDER_SPECS } from "@noli/shared/themePreview";
-
+import { FocusMark, useFocusMark } from "../../../../components/ui/FocusMark";
 import { SymbolView } from "../../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../../components/ui/AppText";
 import {
@@ -20,27 +18,11 @@ import {
 } from "../../../../lib/mobileTheme";
 import { getMobileUniwindThemeName } from "../../../../lib/mobileThemeRuntime";
 import { useFormattingLocale } from "../../../../i18n/formattingLocale";
-import type { MessageResolver } from "../../../../i18n/messages";
 import { cn } from "../../../../lib/cn";
 import { useSystem24HourClock } from "../../../../lib/systemClock";
 import { useAppearancePreferences, useDaylightEstimate } from "../AppearancePreferencesProvider";
 import { formatDaylightClock, type DaylightReading } from "../dayNight";
 import { MODE_CARD_GAP, modeCardColumns } from "./modeCardColumns";
-
-const THEME_NAMES: Readonly<Record<string, string | Msg>> = {
-  grove: msg({ context: "color theme name" })`Grove`,
-  ocean: msg({ context: "color theme name" })`Ocean`,
-  ember: msg({ context: "color theme name" })`Ember`,
-  iris: msg({ context: "color theme name" })`Iris`,
-};
-
-function themeName(
-  theme: { readonly id: string; readonly label: string },
-  resolve: MessageResolver,
-) {
-  const name = THEME_NAMES[theme.id];
-  return name === undefined ? theme.label : resolve(name);
-}
 
 const APPEARANCE_MODES: ReadonlyArray<{
   readonly id: MobileThemeMode;
@@ -52,85 +34,52 @@ const APPEARANCE_MODES: ReadonlyArray<{
   { id: "dark", label: msg({ context: "dark appearance" })`Dark` },
 ];
 
-const previewPercentage = (value: number) => `${value * 100}%`;
-
-const PreviewOrb = memo(function PreviewOrb(props: {
+/** The desktop swatch uses its own canvas, even when the app is in the other appearance. */
+const ThemePreview = memo(function ThemePreview(props: {
   readonly appearance: MobileThemeAppearance;
-  readonly compact?: boolean;
   readonly themeId: MobileThemeId;
 }) {
-  const idPrefix = useId().replaceAll(":", "");
-  const accentGradientId = `${idPrefix}-accent-glow`;
-  const actionGradientId = `${idPrefix}-action-glow`;
-  const colors = getMobileThemePreviewColors(props.themeId, props.appearance);
-  const spec = THEME_PREVIEW_RENDER_SPECS[props.appearance];
-  const accentRadius = Math.hypot(
-    Math.max(spec.accent.center[0], 1 - spec.accent.center[0]),
-    Math.max(spec.accent.center[1], 1 - spec.accent.center[1]),
-  );
-  const actionRadius = Math.hypot(
-    Math.max(spec.action.center[0], 1 - spec.action.center[0]),
-    Math.max(spec.action.center[1], 1 - spec.action.center[1]),
-  );
+  const { canvas, accent, swatches } = getMobileThemePreviewColors(props.themeId, props.appearance);
+  const borderColor = props.appearance === "dark" ? "rgba(255,255,255,0.16)" : "rgba(0,0,0,0.12)";
   return (
     <View
-      className={`${props.compact ? "size-14" : "size-16"} overflow-hidden rounded-full border`}
-      style={{
-        borderColor:
-          props.appearance === "dark" ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.1)",
-      }}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      className="size-[56px] justify-between rounded-xl border p-[7px]"
+      style={{ backgroundColor: canvas, borderColor }}
     >
-      <Svg accessibilityElementsHidden height="100%" viewBox="0 0 64 64" width="100%">
-        <Defs>
-          <RadialGradient
-            cx={previewPercentage(spec.accent.center[0])}
-            cy={previewPercentage(spec.accent.center[1])}
-            fx={previewPercentage(spec.accent.center[0])}
-            fy={previewPercentage(spec.accent.center[1])}
-            id={accentGradientId}
-            r={previewPercentage(accentRadius)}
-          >
-            <Stop offset="0%" stopColor={colors.accent} stopOpacity={1} />
-            <Stop
-              offset={previewPercentage(spec.accent.middleOffset)}
-              stopColor={colors.accent}
-              stopOpacity={spec.accent.middleOpacity}
-            />
-            <Stop
-              offset={previewPercentage(spec.accent.endOffset)}
-              stopColor={colors.accent}
-              stopOpacity={0}
-            />
-            <Stop offset="100%" stopColor={colors.accent} stopOpacity={0} />
-          </RadialGradient>
-          <RadialGradient
-            cx={previewPercentage(spec.action.center[0])}
-            cy={previewPercentage(spec.action.center[1])}
-            fx={previewPercentage(spec.action.center[0])}
-            fy={previewPercentage(spec.action.center[1])}
-            id={actionGradientId}
-            r={previewPercentage(actionRadius)}
-          >
-            <Stop
-              offset="0%"
-              stopColor={colors.messageAction}
-              stopOpacity={spec.action.startOpacity}
-            />
-            <Stop
-              offset={previewPercentage(spec.action.endOffset)}
-              stopColor={colors.messageAction}
-              stopOpacity={0}
-            />
-            <Stop offset="100%" stopColor={colors.messageAction} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Circle cx="32" cy="32" fill={mixThemePreviewBase(colors, props.appearance)} r="32" />
-        <Circle cx="32" cy="32" fill={`url(#${actionGradientId})`} r="32" />
-        <Circle cx="32" cy="32" fill={`url(#${accentGradientId})`} r="32" />
-      </Svg>
+      <Text
+        allowFontScaling={false}
+        className="font-chrome-bold"
+        style={{ color: accent, fontSize: 13, lineHeight: 16 }}
+      >
+        noli
+      </Text>
+      <View className="flex-row gap-0.5 self-end">
+        {swatches.map((color) => (
+          <View
+            key={color}
+            className="size-[8px] border"
+            style={{ backgroundColor: color, borderColor }}
+          />
+        ))}
+      </View>
     </View>
   );
 });
+
+function AppearanceButton({
+  children,
+  ...props
+}: Omit<ComponentProps<typeof Pressable>, "children"> & { readonly children?: ReactNode }) {
+  const focus = useFocusMark(props);
+  return (
+    <Pressable {...props} onFocus={focus.onFocus} onBlur={focus.onBlur}>
+      {children}
+      <FocusMark visible={focus.focused} />
+    </Pressable>
+  );
+}
 
 function ThemeCard(props: {
   readonly disabled: boolean;
@@ -143,7 +92,7 @@ function ThemeCard(props: {
 }) {
   const gt = useGT();
   const choice = (appearance: MobileThemeAppearance, selected: boolean) => (
-    <Pressable
+    <AppearanceButton
       accessibilityHint={
         appearance === "light"
           ? gt`Sets the light appearance only`
@@ -157,15 +106,15 @@ function ThemeCard(props: {
       accessibilityRole="button"
       accessibilityState={{ disabled: props.disabled, selected }}
       className={cn(
-        "size-[66px] items-center justify-center rounded-full border-[3px] active:scale-[0.94]",
-        selected ? "border-primary" : "border-transparent",
+        "size-[60px] items-center justify-center rounded-xl border-2 active:opacity-70",
+        selected ? "border-instrument-lit" : "border-transparent",
       )}
       disabled={props.disabled}
       onPress={() => props.onSelect(appearance)}
     >
-      <PreviewOrb appearance={appearance} compact themeId={props.themeId} />
+      <ThemePreview appearance={appearance} themeId={props.themeId} />
       {selected ? (
-        <View className="absolute -bottom-0.5 -right-0.5 size-5 items-center justify-center rounded-full border border-border bg-card">
+        <View className="absolute -bottom-1 -start-1 size-5 items-center justify-center rounded-sm border border-border bg-card">
           <SymbolView
             name={appearance === "light" ? "sun.max" : "moon"}
             size={12}
@@ -175,12 +124,12 @@ function ThemeCard(props: {
           />
         </View>
       ) : null}
-    </Pressable>
+    </AppearanceButton>
   );
 
   return (
-    <View className="min-w-36 flex-1 basis-[47%] gap-3 rounded-xl border border-border bg-grouped-card px-2 py-4">
-      <Pressable
+    <View className="min-w-[144px] flex-1 basis-[47%] gap-2 rounded-xl bg-grouped-card px-2 py-3">
+      <AppearanceButton
         accessibilityHint={gt`Sets both light and dark appearances`}
         accessibilityLabel={gt`${{ theme: props.label }} theme`}
         accessibilityRole="button"
@@ -196,11 +145,7 @@ function ThemeCard(props: {
         {choice("light", props.lightSelected)}
         {choice("dark", props.darkSelected)}
       </View>
-      <Text
-        className="min-w-0 flex-1 px-1 text-lg font-noli-medium"
-        numberOfLines={1}
-        pointerEvents="none"
-      >
+      <Text className="min-w-0 px-1 text-base font-noli-medium" pointerEvents="none">
         {props.label}
       </Text>
     </View>
@@ -297,7 +242,7 @@ function ModeCard(props: {
 }) {
   const gt = useGT();
   return (
-    <Pressable
+    <AppearanceButton
       accessibilityLabel={gt`${{ mode: props.label }} appearance`}
       {...(props.mode === "day-night"
         ? { accessibilityHint: gt`Follows daylight estimated from your time zone.` }
@@ -306,11 +251,9 @@ function ModeCard(props: {
       accessibilityState={{ checked: props.selected, disabled: props.disabled }}
       style={props.width === undefined ? undefined : { width: props.width }}
       className={cn(
-        "min-w-0 gap-2 rounded-xl p-2 active:scale-[0.97]",
+        "min-w-0 gap-2 rounded-xl border-2 p-2 active:opacity-70",
         props.width === undefined && "flex-1",
-        props.selected
-          ? "border-2 border-primary bg-subtle"
-          : "border border-border bg-grouped-card",
+        props.selected ? "border-instrument-lit bg-subtle" : "border-transparent bg-grouped-card",
       )}
       disabled={props.disabled}
       onPress={props.onPress}
@@ -319,13 +262,13 @@ function ModeCard(props: {
       <Text
         className={
           props.selected
-            ? "text-center text-base font-noli-bold text-foreground"
-            : "text-center text-base text-foreground-muted"
+            ? "text-center font-chrome-medium text-chrome text-foreground"
+            : "text-center font-chrome-medium text-chrome text-foreground-muted"
         }
       >
         {props.label}
       </Text>
-    </Pressable>
+    </AppearanceButton>
   );
 }
 
@@ -362,7 +305,7 @@ function DaylightReadout(props: { readonly daylight: DaylightReading }) {
 }
 
 function SectionLabel({ children }: { readonly children: string }) {
-  return <Text className="px-2 text-sm font-noli-medium text-foreground-muted">{children}</Text>;
+  return <Text className="px-2 font-chrome text-chrome text-foreground-muted">{children}</Text>;
 }
 
 export function ThemeAppearanceSection() {
@@ -418,7 +361,7 @@ export function ThemeAppearanceSection() {
             <ThemeCard
               disabled={!isReady}
               key={theme.id}
-              label={themeName(theme, m)}
+              label={theme.label}
               darkSelected={theme.id === themeIds.dark}
               lightSelected={theme.id === themeIds.light}
               onSelect={(appearance) => setThemeIdForAppearance(appearance, theme.id)}

@@ -56,7 +56,7 @@ import { useThreadSearch } from "../../state/queries";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useCanMoveThreads } from "../../state/threadHandoff";
 import { useCanMoveThreadWorkspace } from "../threads/useThreadWorkspace";
-import { threadCanStartHandoff } from "@noli/client-runtime/state/peerLinks";
+import { threadCanMoveNow, threadCanStartHandoff } from "@noli/client-runtime/state/peerLinks";
 import { threadRuntimeCanArchive } from "@noli/client-runtime/state/models";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -484,12 +484,7 @@ export function CommandPalette(props: {
             navigation.navigate("ThreadWorkspace", { ...activeThreadRef, mode: "project" }),
         });
       }
-      if (
-        canMoveThreads &&
-        activeThread != null &&
-        threadCanStartHandoff(activeThread.handoff) &&
-        threadRuntimeCanArchive(activeThread.runtime)
-      ) {
+      if (canMoveThreads && activeThread != null && threadCanMoveNow(activeThread)) {
         actions.push({
           key: "continueElsewhere",
           kind: "action",

@@ -1,3 +1,4 @@
+import { EFFORT_RAINBOW_COLORS, EFFORT_RAINBOW_CYCLE } from "@noli/shared/brand/effort";
 import { GHOST_BOB_CYCLE_MS, GHOST_BOB_TRAVEL_PERCENT } from "@noli/shared/brand/ghost";
 import { ATTENTION_CYCLE_MS, ATTENTION_MOTION_MS, STREAM_CURSOR } from "@noli/shared/brand/glyphs";
 import {
@@ -56,12 +57,24 @@ export function ghostBobFrame(timeMs: number): number {
   return Math.round(ghostBobOffset(timeMs) * 100) / 100;
 }
 
+/** The top effort meter advances by one colour every quarter-cycle in six small steps. */
+export function effortPhase(timeMs: number): number {
+  "worklet";
+  const steps = EFFORT_RAINBOW_COLORS.length * 6;
+  return (
+    Math.floor(
+      ((timeMs % EFFORT_RAINBOW_CYCLE.durationMs) * steps) / EFFORT_RAINBOW_CYCLE.durationMs,
+    ) / 6
+  );
+}
+
 /** The clock's time and the frames it publishes: Reanimated mutables on the phone. */
 export interface BrandClockFrames {
   readonly time: { value: number };
   readonly spinner: { value: number };
   readonly runningSpinner: { value: number };
   readonly held: { value: number };
+  readonly effort: { value: number };
   readonly ghost: { value: number };
 }
 
@@ -79,6 +92,8 @@ export function stepBrandClock(clock: BrandClockFrames, dtMs: number) {
   if (clock.runningSpinner.value !== running) clock.runningSpinner.value = running;
   const held = heldOpacity(now);
   if (clock.held.value !== held) clock.held.value = held;
+  const phase = effortPhase(now);
+  if (clock.effort.value !== phase) clock.effort.value = phase;
   const ghost = ghostBobFrame(now);
   if (clock.ghost.value !== ghost) clock.ghost.value = ghost;
 }

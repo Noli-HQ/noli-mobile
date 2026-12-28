@@ -1,11 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
+import { toggleThreadGroupCollapse } from "@noli/client-runtime/state/thread-groups";
+import type { ThreadListGroupHeading } from "@noli/client-runtime/state/thread-list";
 import { AsyncResult } from "effect/reactivity";
 import { useMemo } from "react";
 
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 
-export function useThreadListV2ShelfPreferences() {
+export function useThreadListShelfPreferences() {
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const loaded = AsyncResult.isSuccess(preferencesResult);
@@ -24,6 +26,8 @@ export function useThreadListV2ShelfPreferences() {
     () => new Set(collapsedFolders ?? []),
     [collapsedFolders],
   );
+  const toggledGroups = loaded ? preferencesResult.value.threadListToggledGroups : null;
+  const toggledGroupKeys = useMemo(() => new Set(toggledGroups ?? []), [toggledGroups]);
 
   // Transforms read optimistic state so same-frame presses toggle twice.
   const toggleSnoozedShelf = () => {
@@ -61,6 +65,19 @@ export function useThreadListV2ShelfPreferences() {
     });
   };
 
+  const toggleThreadGroup = ({ section, group }: ThreadListGroupHeading) => {
+    if (!loaded) return;
+    void savePreferences({
+      transform: (current) => ({
+        threadListToggledGroups: toggleThreadGroupCollapse(
+          current.threadListToggledGroups ?? [],
+          section,
+          group.id,
+        ),
+      }),
+    });
+  };
+
   return {
     loaded,
     settledShelfExpanded,
@@ -69,6 +86,8 @@ export function useThreadListV2ShelfPreferences() {
     workingShelfExpanded,
     boringSidebarEnabled,
     collapsedProjectFolderKeys,
+    toggledGroupKeys,
+    toggleThreadGroup,
     toggleSettledShelf,
     toggleSnoozedShelf,
     toggleWorkingShelf,

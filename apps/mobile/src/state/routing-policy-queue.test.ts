@@ -24,7 +24,7 @@ const setAuto = (auto: "off" | "suggest" | "on") => (current: RoutingPolicy) => 
 const withAuto = (policy: RoutingPolicy, auto: "off" | "suggest" | "on") => setAuto(auto)(policy);
 const forNewThreads = (current: RoutingPolicy) => ({
   ...current,
-  autoModel: { ...current.autoModel, forNewThreads: true },
+  autoEffort: { ...current.autoEffort, forNewThreads: true },
 });
 
 /**

@@ -10,6 +10,9 @@ appId: codes.noli.mobile
     direction: DOWN
     timeout: 30000
 - tapOn: "Labs"
+- tapOn: "I understand"
+- scrollUntilVisible:
+    element: "Turning it on does not start playback.*"
 - tapOn:
     text: "Radio"
     rightOf: "Turning it on does not start playback.*"

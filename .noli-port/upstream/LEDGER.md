@@ -7,4 +7,6 @@
 
 The 0.2.1 update is a selective port. Use the [feature decisions](decisions.md) and the v0.1.16 baseline for areas left out of this update. The package pin includes desktop 0.2.0 (`4c769bed5`) and the first Friends implementation. An older host on protocol 2 can lack Friends entirely. Only subscribe when the connected machine advertises the feature and the session has read access.
 
+The same desktop pin supplies the usage ledger, subscription comparison, provider pricing and thread statistics contracts. The ledger counts recorded turns independently of the transcript estimates. Older machines can omit plan values or thread statistics.
+
 The two vendored archives are unchanged. The upstream camera and image viewer patch changes are outside this selection. Keep the mobile patches and the existing audits of file writers and outbound hosts. The mobile lint exceptions come from the v0.1.17 legacy test allowlist, narrowed to existing suites that still use test doubles.

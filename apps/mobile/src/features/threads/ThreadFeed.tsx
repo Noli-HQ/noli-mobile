@@ -310,6 +310,7 @@ import {
 import {
   collapsedWorkLogHeight,
   ThreadDisclosureChevron,
+  FinishedWorkGlyph,
   THREAD_DISCLOSURE_TRANSITION_MS,
   ThreadWorkGroupToggle,
   ThreadThinkingRow,
@@ -2035,7 +2036,7 @@ function RunFoldWorking(props: {
       <Text
         key={props.rowSizing.textSizeKey}
         numberOfLines={1}
-        className="shrink font-noli-medium text-sm tabular-nums text-foreground-muted"
+        className="shrink font-chrome text-chrome tabular-nums text-foreground-muted"
       >
         {gt`Working for ${{
           duration:
@@ -2100,10 +2101,11 @@ function RunFoldButton({
         className="min-h-11 min-w-0 flex-1 flex-row items-center gap-2"
         style={{ minHeight: Math.max(TURN_FOLD_HEIGHT - 3.5, rowSizing.estimatedRowHeight) }}
       >
+        {!entry.agentsOnly ? <FinishedWorkGlyph /> : null}
         <Text
           key={rowSizing.textSizeKey}
           numberOfLines={1}
-          className="shrink font-noli-medium text-sm tabular-nums text-foreground-muted"
+          className="shrink font-chrome text-chrome tabular-nums text-foreground-muted"
         >
           {entry.label}
           {error ? ` · ${error}` : ""}
@@ -2229,7 +2231,7 @@ function renderFeedEntry(
           <Text
             key={props.workRowSizing.textSizeKey}
             numberOfLines={1}
-            className="shrink font-noli-medium text-sm text-foreground-muted"
+            className="shrink font-chrome text-chrome text-foreground-muted"
           >
             {m(msg({ context: "message not yet sent" })`Pending`)}
           </Text>

@@ -134,8 +134,10 @@ import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { startShimmerSteps } from "./work-shimmer-steps";
+import { LiveToolLabel } from "./LiveToolLabel";
+import { isScanningTool, workGroupSymbol } from "./work-log-motif";
 import { useMcpServerIcon } from "./McpServerIconsContext";
-import { TOOL_GLYPHS } from "@noli/shared/brand/glyphs";
+import { STATUS_GLYPHS, TOOL_GLYPHS } from "@noli/shared/brand/glyphs";
 import { BrailleGlyph } from "../../components/brand/BrailleGlyph";
 
 const SHIMMER_WIDTH = 72;
@@ -230,6 +232,16 @@ function WorkLogIcon(props: {
       weight="medium"
       {...(colorClassName ? { tintColorClassName: colorClassName } : { tintColor: props.color })}
       type="monochrome"
+    />
+  );
+}
+
+export function FinishedWorkGlyph() {
+  return (
+    <BrailleGlyph
+      pattern={STATUS_GLYPHS.done}
+      size={14}
+      tintColorClassName="accent-instrument-dim"
     />
   );
 }
@@ -741,6 +753,8 @@ const WORK_GROUP_MAINTAIN_SCROLL_AT_END = {
   animated: false,
   on: { dataAppend: true },
 } as const;
+// LegendList publishes a nested tool's visible height only with viewability enabled.
+const WORK_GROUP_VIEWABILITY = { itemVisiblePercentThreshold: 0 };
 
 function ThreadWorkGroupList(props: {
   readonly activities: ReadonlyArray<ThreadFeedActivity>;
@@ -837,6 +851,7 @@ function ThreadWorkGroupList(props: {
         data={props.activities}
         dataKey={props.groupId}
         keyExtractor={workLogRowKey}
+        viewabilityConfig={WORK_GROUP_VIEWABILITY}
         estimatedItemSize={props.rowSizing.estimatedRowHeight + WORK_ROW_GAP}
         getFixedItemSize={getFixedItemSize}
         initialScrollIndex={initialScrollIndex}
@@ -1336,6 +1351,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
     row.projectedItem.item.failure.class === "usage_limit" &&
     row.projectedItem.item.status !== "completed";
   const item = row.projectedItem.item;
+  const scan = row.live && !expanded && isScanningTool(item.type);
   const noticeIcon = item.type === "notification" ? noticeSymbol(item) : null;
   // A failed notice reads as destructive, its alert and label both, as on web.
   const iconIsDestructive =
@@ -1439,7 +1455,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         }}
         onLongPress={() => props.onCopyRow({ row, fetchedItem, isRead })}
       >
-        {row.live && !expanded ? (
+        {row.live && !expanded && !scan ? (
           <ShimmeringWorkContent
             environmentId={props.environmentId}
             icon={icon}
@@ -1478,16 +1494,20 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
                   />
                 ))}
             </WorkLogIconSlot>
-            <WorkLogLabel
-              tone={isUsageLimit ? "warning" : iconIsDestructive ? "danger" : "default"}
-            >
-              {displayText}
-              {answerPreview ? (
-                <Text
-                  className={!expanded ? "text-foreground" : "text-foreground-muted"}
-                >{`  ${answerPreview}`}</Text>
-              ) : null}
-            </WorkLogLabel>
+            {scan ? (
+              <LiveToolLabel label={displayText} nested={row.groupedToolDetail} />
+            ) : (
+              <WorkLogLabel
+                tone={isUsageLimit ? "warning" : iconIsDestructive ? "danger" : "default"}
+              >
+                {displayText}
+                {answerPreview ? (
+                  <Text
+                    className={!expanded ? "text-foreground" : "text-foreground-muted"}
+                  >{`  ${answerPreview}`}</Text>
+                ) : null}
+              </WorkLogLabel>
+            )}
           </>
         )}
 
@@ -1735,9 +1755,7 @@ export function ThreadWorkGroupToggle(
   const accessibilityLabel = props.thought ? `${props.thought} ${statusLabel}` : statusLabel;
   const icon =
     props.summaryToolIcon ??
-    (props.toolSurface
-      ? workRowSymbolName(props.toolSurface)
-      : toolGroupSummarySymbolName(props.summaryKind));
+    (props.toolSurface ? workRowSymbolName(props.toolSurface) : workGroupSymbol(props.summaryKind));
 
   return (
     <WorkLogBlock layout="group-header">
@@ -1793,7 +1811,7 @@ export function ThreadWorkGroupToggle(
             }}
             rowSizing={props.rowSizing}
           >
-            {props.shimmer ? (
+            {props.shimmer && props.summaryKind === "reasoning" ? (
               <ShimmeringWorkContent
                 environmentId={props.environmentId}
                 icon={icon}
@@ -1814,7 +1832,11 @@ export function ThreadWorkGroupToggle(
                     themeAppearance={props.themeAppearance}
                   />
                 </WorkLogIconSlot>
-                <WorkLogLabel>{props.summary}</WorkLogLabel>
+                {props.shimmer ? (
+                  <LiveToolLabel label={props.summary} />
+                ) : (
+                  <WorkLogLabel>{props.summary}</WorkLogLabel>
+                )}
               </>
             )}
             <ThreadDisclosureChevron
@@ -1984,44 +2006,4 @@ function ToolActivityImage(props: {
       ) : null}
     </View>
   );
-}
-
-function toolGroupSummarySymbolName(kind: ToolGroupSummaryKind): AppSymbolName {
-  switch (kind) {
-    case "pull-request":
-    case "link-pr":
-    case "unlink-pr":
-    case "list-prs":
-    case "watch-pr":
-    case "unwatch-pr":
-      return PullRequestGlyph.pullRequest;
-    case "read":
-      return { ios: "eye", android: "visibility" };
-    case "edit":
-      return { ios: "square.and.pencil", android: "edit" };
-    case "thread-create":
-      return { ios: "bubble.left", android: "chat" };
-    case "command":
-      return { ios: "terminal", android: "terminal" };
-    case "device":
-      return { ios: "iphone", android: "smartphone" };
-    case "browser":
-    case "search":
-      return { ios: "globe", android: "public" };
-    case "file-search":
-    case "code-search":
-      return "magnifyingglass";
-    case "other":
-      return { ios: "wrench", android: "build" };
-    case "reasoning":
-      return { ios: "brain", android: "psychology" };
-    case "agent-tool":
-      return "ghost";
-    case "tone-tool":
-      return { ios: "bolt", android: "bolt" };
-    case "dynamic-tool":
-    case "update":
-    case "mixed":
-      return { ios: "hammer", android: "construction" };
-  }
 }

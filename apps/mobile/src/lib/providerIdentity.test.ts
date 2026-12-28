@@ -30,6 +30,18 @@ describe("Noli marks", () => {
     expect(mark("mistralproxy-1")).toBe(agentMarks.codex);
   });
 
+  it("uses a maker when only a usage model ID is known", () => {
+    const mark = (model: string) => providerMark({ provider: null, model });
+    expect(mark("gpt-6.3-astra")).toBe(companyMarks.openai);
+    expect(mark("anthropic/claude-opus-5-6")).toBe(companyMarks.anthropic);
+    expect(mark("claude-opus-5-6[1m]")).toBe(companyMarks.anthropic);
+    expect(mark('["router","claude-opus-5-6[1m]"]')).toBe(companyMarks.anthropic);
+    expect(mark('["router","Qwen/Qwen3-Coder[128k]"]')).toBe(makerMarks.qwen);
+    expect(mark("gemini-4-neon")).toBe(companyMarks.google);
+    expect(mark("gptproxy")).toBeUndefined();
+    expect(mark("team-model")).toBeUndefined();
+  });
+
   it("separates colliding account initials on the same machine", () => {
     const account = (name: string) => ({
       driver: ProviderDriverKind.make("codex"),

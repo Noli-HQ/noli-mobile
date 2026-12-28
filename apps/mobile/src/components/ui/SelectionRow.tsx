@@ -4,7 +4,9 @@ import { Platform, Pressable, View } from "react-native";
 import { cn } from "../../lib/cn";
 import { SymbolView, type AppSymbolName } from "./AppSymbol";
 import { AppText as Text } from "./AppText";
+import { FocusMark, useFocusMark } from "./FocusMark";
 import { NavigationRow } from "./NavigationRow";
+import { SelectionRule } from "./SelectionRule";
 
 /** A picker row in a grouped list; the first and last rows round the group's corners. */
 export function SelectionRow(props: {
@@ -22,6 +24,15 @@ export function SelectionRow(props: {
   readonly title: string;
 }) {
   const role = props.role ?? "radio";
+  const focus = useFocusMark({});
+  const interaction = {
+    accessibilityRole: role,
+    accessibilityState: { checked: props.selected, disabled: props.disabled === true },
+    disabled: props.disabled,
+    onPress: props.onPress,
+    onFocus: focus.onFocus,
+    onBlur: focus.onBlur,
+  };
   const row =
     Platform.OS === "android" ? (
       <NavigationRow
@@ -40,22 +51,16 @@ export function SelectionRow(props: {
             <SymbolView name="checkmark" size={20} tintColorClassName="accent-focus" />
           ) : null
         }
-        accessibilityRole={role}
-        accessibilityState={{ checked: props.selected }}
-        disabled={props.disabled}
-        onPress={props.onPress}
+        {...interaction}
       />
     ) : (
       <Pressable
         accessibilityLabel={[props.title, props.subtitle].filter(Boolean).join(", ")}
-        accessibilityRole={role}
-        accessibilityState={{ checked: props.selected }}
+        {...interaction}
         className={cn(
           "min-h-14 flex-row items-center gap-3 bg-grouped-card px-4 py-3 active:bg-subtle",
           !props.isLast && "border-b border-border-subtle",
         )}
-        disabled={props.disabled}
-        onPress={props.onPress}
         style={{ opacity: props.disabled ? 0.45 : 1 }}
       >
         {props.icon ? (
@@ -89,7 +94,6 @@ export function SelectionRow(props: {
         ) : null}
       </Pressable>
     );
-  if (!props.isFirst && !props.isLast) return row;
   return (
     <View
       className={cn(
@@ -99,6 +103,8 @@ export function SelectionRow(props: {
       )}
     >
       {row}
+      {props.selected ? <SelectionRule /> : null}
+      <FocusMark visible={focus.focused} radius={0} />
     </View>
   );
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { CONTROL_IPV4, formatReport, judge } from "../android-outbound/outbound.mts";
 import { displayFilter, processFilter } from "./analyze.mts";
 import { macNetwork, PKTAP_FIELDS, type Process, pktapPacketsFrom } from "./pktap.mts";
+import { establishedSockets } from "./sockets.mts";
 
 /** tshark's DNS question columns: the names, each one's length, and the header's question count. */
 const asking = (...names: string[]) => ({
@@ -44,6 +45,108 @@ const tcp = (values: Fields): Fields => ({
 });
 const read = (...rows: Fields[]) =>
   pktapPacketsFrom(rows.map(row).join("\n"), processes, network).packets;
+
+describe("established simulator app sockets", () => {
+  const local = `${MAC}:50000`;
+  const remote = "203.0.113.7:443";
+  const output = `p4100\nf3\nn${local}->${remote}\n`;
+  const sockets = establishedSockets(output, 4100, 101, 101.01);
+  const app = { ...processes[0]!, from: 97, to: 104, sockets };
+  const syn = tcp({ "frame.time_epoch": "100", "tcp.stream": "0" });
+  const reply = tcp({
+    "frame.time_epoch": "102",
+    "tcp.stream": "0",
+    "tcp.flags.syn": "0",
+    "ip.src": "203.0.113.7",
+    "ip.dst": MAC,
+    "tcp.srcport": "443",
+    "tcp.dstport": "50000",
+    "tcp.len": "5510",
+  });
+  function capture(owner: Process, ...rows: Fields[]) {
+    return pktapPacketsFrom(rows.map(row).join("\n"), [owner], network).packets;
+  }
+  it("reads only numeric endpoints belonging to the requested PID and limits the capture filter", () => {
+    const extra = "f4\nn*:443\nf5\nnhost:10->other:20\np4000\nn192.0.2.4:42->203.0.113.7:443";
+    expect(establishedSockets(output + extra, 4100, 101, 101.01)).toEqual([
+      { local, remote, from: 101, to: 101.01 },
+    ]);
+    const filter = displayFilter([4100], { tcp: [], udp: [] }, [app]);
+    expect(filter).toContain("ip.src == 192.168.50.10");
+    expect(filter).toContain("ip.dst == 203.0.113.7");
+    expect(filter).toContain("tcp.srcport == 50000");
+    expect(filter).toContain("tcp.dstport == 443");
+  });
+  it("recovers both directions of a PID-less stream without counting the socket sample as data", () => {
+    expect(capture(app, syn, reply).map((p) => [p.party, p.payload])).toEqual([
+      ["app", 0],
+      ["app", 5510],
+    ]);
+    expect(capture(app, syn)).toEqual([]);
+    expect(capture(app, reply)).toEqual([]);
+  });
+  it("matches the numeric IPv6 endpoints regardless of hex case", () => {
+    const v6 = {
+      ...app,
+      sockets: establishedSockets(
+        "p4100\nf3\nn[2001:DB8::1]:50000->[2001:DB8::A]:443",
+        4100,
+        101,
+        101.01,
+      ),
+    };
+    const header = {
+      "ip.src": "",
+      "ip.dst": "",
+      "ip.proto": "",
+      "ip.dsfield.dscp": "",
+      "ipv6.nxt": "6",
+      "ipv6.tclass.dscp": "0",
+    };
+    expect(
+      capture(
+        v6,
+        { ...syn, ...header, "ipv6.src": "2001:db8::1", "ipv6.dst": "2001:db8::a" },
+        { ...reply, ...header, "ipv6.src": "2001:db8::a", "ipv6.dst": "2001:db8::1" },
+      ),
+    ).toHaveLength(2);
+    expect(displayFilter([4100], { tcp: [], udp: [] }, [v6])).toContain("ipv6.src == 2001:db8::1");
+  });
+  it("rejects different endpoints, reused tuples, closed streams and late or unrelated observations", () => {
+    expect(capture(app, syn, { ...reply, "tcp.dstport": "50001" })).toEqual([]);
+    expect(capture(app, syn, { ...reply, "tcp.stream": "2" })).toEqual([]);
+    expect(
+      capture(app, syn, { ...reply, "frame.time_epoch": "100.9", "tcp.flags.fin": "1" }, reply),
+    ).toEqual([]);
+    expect(capture(app, syn, { ...reply, "frame.time_epoch": "101.005" })).toEqual([]);
+    expect(capture({ ...app, to: 100 }, syn, reply)).toEqual([]);
+    expect(capture({ ...app, party: "browser" }, syn, reply)).toEqual([]);
+    expect(capture({ ...app, path: "/Other.app/Noli" }, syn, reply)).toEqual([]);
+  });
+  it("does not credit an observation that overlaps two streams with the same endpoints", () => {
+    const second = { ...syn, "tcp.stream": "1", "frame.time_epoch": "100.5" };
+    const end = { ...reply, "tcp.stream": "1", "tcp.len": "512" };
+    expect(capture(app, syn, second, { ...reply, "tcp.len": "10" }, end)).toEqual([]);
+    expect(
+      capture(app, syn, { ...second, "frame.darwin.process_info.pid": "9900" }, reply, end),
+    ).toEqual([]);
+  });
+  it("checks the earliest close by time even if the capture delivers it before the SYN", () => {
+    const close = { ...reply, "frame.time_epoch": "100.8", "tcp.flags.reset": "1" };
+    expect(capture(app, close, reply, syn)).toEqual([]);
+    expect(capture(app, reply, syn)).toHaveLength(2);
+  });
+  it("keeps reused TCP tuples separate even when one stream has an app PID", () => {
+    const previous = { ...syn, "frame.darwin.process_info.pid": "4100", "tcp.stream": "1" };
+    expect(capture({ ...app, sockets: [] }, previous, syn, reply).map((p) => p.time)).toEqual([
+      100,
+    ]);
+  });
+  it("never reassigns a stream that names another PID or a process it works for", () => {
+    expect(capture(app, { ...syn, "frame.darwin.process_info.pid": "9900" }, reply)).toEqual([]);
+    expect(capture(app, syn, { ...reply, "frame.darwin.process_info.epid": "9900" })).toEqual([]);
+  });
+});
 
 describe("reading a PKTAP capture of the iOS Simulator", () => {
   it("names each packet's party by its process or the process it acts for", () => {

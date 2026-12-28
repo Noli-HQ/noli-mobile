@@ -12,6 +12,7 @@ import * as NodePath from "node:path";
 import { forPlatform, readAllowlist } from "../../../../scripts/lib/outbound-allowlist.ts";
 import { formatReport, judge, type Verdict } from "../android-outbound/outbound.mts";
 import { macNetwork, PKTAP_FIELDS, type Process, pktapPacketsFrom } from "./pktap.mts";
+import { appSockets, socketFilters } from "./sockets.mts";
 
 const ROOT = NodePath.resolve(import.meta.dirname, "../../../..");
 export const ALLOWLIST = NodePath.join(ROOT, ".noli-port/outbound-allowed.json");
@@ -45,10 +46,12 @@ export function processFilter(pids: ReadonlyArray<number>): string {
 export function displayFilter(
   pids: ReadonlyArray<number>,
   streams: { readonly tcp: ReadonlyArray<number>; readonly udp: ReadonlyArray<number> },
+  processes: ReadonlyArray<Process> = [],
 ): string {
   const set = (values: ReadonlyArray<number>) => [...new Set(values)].join(", ");
   return [
     `(${processFilter(pids)})`,
+    ...socketFilters(appSockets(processes)),
     streams.tcp.length === 0 ? null : `tcp.stream in {${set(streams.tcp)}}`,
     streams.udp.length === 0 ? null : `udp.stream in {${set(streams.udp)}}`,
     `frame.darwin.process_info.pname in {"ping", "ping6", "dig"}`,
@@ -116,7 +119,7 @@ export function analyze(
   // Then all of their packets, and the rest the reader needs.
   const rows = tshark(
     pcap,
-    displayFilter(pids, { tcp: [...streams.tcp], udp: [...streams.udp] }),
+    displayFilter(pids, { tcp: [...streams.tcp], udp: [...streams.udp] }, processes),
     PKTAP_FIELDS,
   );
   const second = failed(rows);

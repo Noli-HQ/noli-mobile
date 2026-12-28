@@ -29,6 +29,7 @@ export interface SelectableMarkdownSkill {
 }
 
 export interface SelectableMarkdownModel {
+  readonly slug?: string | undefined;
   readonly source: string;
   readonly label: string;
   readonly providerLabel: string;

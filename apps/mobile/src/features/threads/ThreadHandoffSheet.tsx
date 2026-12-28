@@ -1,3 +1,6 @@
+import { scopeThreadRef } from "@noli/client-runtime/environment";
+import { threadCanMoveNow } from "@noli/client-runtime/state/peerLinks";
+import { useQuietThreadShell } from "../../state/entities";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import {
   isAtomCommandInterrupted,
@@ -47,9 +50,12 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
   const [error, setError] = useState<string | null>(null);
   // A message in the outbox exists only on this device, and a moved thread refuses it.
   const outboxWaiting = useQueuedThreadKeys().has(scopedThreadKey(environmentId, threadId));
+  const thread = useQuietThreadShell(scopeThreadRef(environmentId, threadId));
+  const blocked = !thread || !threadCanMoveNow(thread);
   const close = () => navigation.goBack();
 
   const choose = async (target: EnvironmentId, projectId?: ProjectId) => {
+    if (blocked || outboxWaiting || starting !== null) return;
     void Haptics.selectionAsync();
     setStarting(target);
     setError(null);
@@ -75,7 +81,7 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
     { environmentId, threadId },
     picked,
     needsProject,
-    starting !== null || outboxWaiting,
+    starting !== null || blocked || outboxWaiting,
     chosen?.projectChoices,
   );
   const content = (
@@ -91,6 +97,11 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
           and uncommitted changes. This copy becomes read-only.
         </T>
       </Text>
+      {blocked ? (
+        <Text accessibilityRole="alert" className="pt-2 text-sm text-danger-foreground">
+          {gt`This thread can’t move right now.`}
+        </Text>
+      ) : null}
       {outboxWaiting ? (
         <Text accessibilityRole="alert" className="pt-2 text-sm text-danger-foreground">
           <T>A message is still waiting to send from this device. Send or discard it first.</T>
@@ -109,6 +120,7 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
           const disabled =
             (option.reason !== null && !option.projectSelectionRequired) ||
             starting !== null ||
+            blocked ||
             outboxWaiting;
           return (
             <Pressable
@@ -139,7 +151,7 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
         <Button
           label={project.clone ? gt`Add project and move` : gt`Move`}
           tone="primary"
-          disabled={starting !== null || outboxWaiting}
+          disabled={starting !== null || blocked || outboxWaiting}
           onPress={() => {
             if (project.clone) project.clone();
             else void choose(picked, project.projectId);

@@ -94,10 +94,7 @@ export function SettingsProviderAccountsRouteScreen() {
               </SettingsSection>
               <RoutingSection environment={environment} />
               <PrewalkSection environment={environment} />
-              <AutomaticSelectionSection
-                environment={environment}
-                providers={managedProviders(environment, providersByEnvironment)}
-              />
+              <AutomaticSelectionSection environment={environment} />
             </View>
           ))
         )}
@@ -572,7 +569,13 @@ function ProviderAccount({
         }
       >
         <View className="min-w-0 shrink grow flex-row items-center gap-3">
-          <ProviderIcon provider={provider.driver} iconUrl={provider.iconUrl} size={22} />
+          <ProviderIcon
+            standsFor="account"
+            displayName={name}
+            provider={provider.driver}
+            iconUrl={provider.iconUrl}
+            size={22}
+          />
           <ProviderAccountSummary
             key={email}
             name={name}

@@ -15,7 +15,7 @@ const APP_VARIANT = resolveAppVariant(repoEnv.APP_VARIANT);
 const isIosPersonalTeamBuild = repoEnv.NOLI_IOS_PERSONAL_TEAM === "1";
 
 /** The app's version (CFBundleShortVersionString, Android versionName), matching the desktop's. */
-export const APP_VERSION = "0.2.0";
+export const APP_VERSION = "0.2.1";
 
 /**
  * The store build number for a version: major * 10000 + minor * 100 + patch, so 0.2.0 is 200.
@@ -341,6 +341,7 @@ const config: ExpoConfig = {
     "./plugins/withNoliVaultTests.cjs",
     // noli-radio's hosted unit tests (`NoliRadio-Unit-Tests`); the app target is unchanged.
     "./plugins/withNoliRadioTests.cjs",
+    "./plugins/withNoliQrScannerTests.cjs",
     // Noli's share extension controller replaces expo-sharing's template (it queues each share in
     // Shares-v2/ instead of keeping one under a single key); registered before expo-sharing, since
     // dangerous mods run in reverse order. A Personal Team build has no extension.

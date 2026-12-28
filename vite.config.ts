@@ -2,6 +2,7 @@ import * as NodeURL from "node:url";
 
 import { defineConfig } from "vite-plus";
 
+import legacyMobileTests from "./oxlint-plugin-noli-mobile/legacy-mock-soup-allowlist.json" with { type: "json" };
 import noli from "./noli/vite.config.ts";
 
 // Formatter and lint config, as Noli's and upstream's root configs set them for apps/mobile. The
@@ -132,7 +133,7 @@ const MOBILE_OVERRIDES: NonNullable<NonNullable<typeof NOLI_LINT>["overrides"]> 
       "apps/mobile/src/features/threads/ThreadFeed.tsx",
       "apps/mobile/src/features/threads/ThreadQueueControl.tsx",
       "apps/mobile/src/features/review/ReviewCommentCard.tsx",
-      "apps/mobile/src/features/threads/thread-list-v2-items.tsx",
+      "apps/mobile/src/features/threads/thread-list-items.tsx",
       "apps/mobile/src/components/ui/SecretTextInput.android.tsx",
       "apps/mobile/src/lib/useMobileNavigationTheme.ts",
       "apps/mobile/src/native/NoliComposerEditor.ios.tsx",
@@ -189,6 +190,17 @@ export default defineConfig({
     overrides: [
       ...(NOLI_LINT.overrides ?? []).flatMap((override) => {
         const rules = withoutWebRules(override.rules ?? {});
+        // Keep the upstream phone suites on the same migration path as the desktop tests.
+        // Only the legacy files still using test doubles are excluded. New suites inherit the ban.
+        if ("noli/no-mock-soup-in-tests" in rules) {
+          return [
+            {
+              ...override,
+              rules,
+              excludeFiles: [...(override.excludeFiles ?? []), ...legacyMobileTests],
+            },
+          ];
+        }
         return Object.keys(rules).length === 0 ? [] : [{ ...override, rules }];
       }),
       ...MOBILE_OVERRIDES,

@@ -14,9 +14,9 @@ import {
   matchComposerProjectItems,
   matchComposerThreadItems,
 } from "@noli/client-runtime/composerThreadItems";
-import type { EnvironmentThreadShell } from "@noli/client-runtime/state/models";
+import type { ForkLatest } from "@noli/client-runtime/state/composer-dispatch";
+import { useVisibleThreadShells } from "../../state/entities";
 
-const EMPTY_THREAD_SHELLS: ReadonlyArray<EnvironmentThreadShell> = [];
 const EMPTY_ENVIRONMENTS: ReadonlyArray<ComposerEnvironmentCandidate> = [];
 const EMPTY_PROJECTS: ReadonlyArray<ComposerProjectCandidate> = [];
 const NO_LINKED_ENVIRONMENTS: ReadonlyMap<EnvironmentId, string> = new Map();
@@ -27,16 +27,23 @@ import {
   threadContextRecord,
 } from "@noli/shared/composerContextReferences";
 import { pullRequestComposerContext } from "@noli/client-runtime/pull-request-agent-tasks";
-import { environmentComposerContext } from "../../lib/composerContext";
+import {
+  assistantCitationDraftWithinLimit,
+  environmentComposerContext,
+} from "../../lib/composerContext";
 import { uuidv4 } from "../../lib/uuid";
 import {
+  type ComposerDraftInsertion,
   getComposerDraftSnapshot,
+  composerContextImportsAtom,
+  setComposerContextImporting,
   setComposerDraftContext,
   useComposerDraftSelection,
 } from "../../state/use-composer-drafts";
 import { USAGE_LIMITS_COMMAND } from "@noli/shared/usageLimits";
 import {
   detectComposerTrigger,
+  isTriggerAtPromptStart,
   replaceTextRange,
   serializeComposerFileLink,
   type ComposerTrigger,
@@ -47,6 +54,7 @@ import {
   scoreQueryMatch,
 } from "@noli/shared/searchRanking";
 import {
+  providerSkillInstructions,
   dedupeProviderSkillsByName,
   dedupeSlashMenuItems,
   getProviderSkillsForSlashMenu,
@@ -62,7 +70,7 @@ import {
 } from "@noli/client-runtime/composer-model-mentions";
 import { useAtomRefresh } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { mSource, msg, useGT, useMessages } from "gt-react-native";
 import { useEffect, useState } from "react";
 
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";
@@ -72,10 +80,17 @@ import {
   useComposerPullRequestSearch,
   useThreadSearch,
 } from "../../state/queries";
-import type { ModelOption } from "../../lib/modelOptions";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { threadOpens } from "../../state/threadOpens";
+import { searchableModel, type ModelOption } from "../../lib/modelOptions";
+import type { MessageResolver } from "../../i18n/messages";
 import type { ComposerCommandItem } from "./ComposerCommandPopover";
 import { scoreSlashSkillQuery } from "./composerSlashSkillSearch";
+import { awaitAtomResult, settleAsyncResult } from "@noli/client-runtime/state/runtime";
+import * as Effect from "effect/Effect";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { projectEnvironment } from "../../state/projects";
+import { useStableCallback } from "../../lib/useStableCallback";
+import { startComposerDraftOperation } from "../../state/composerDraftOperations";
 
 const idleWorkspaceSnapshotRefreshAtom: Atom.Atom<unknown> = Atom.make<void>(undefined).pipe(
   Atom.withLabel("mobile:provider-workspace-snapshot-refresh:idle"),
@@ -117,6 +132,11 @@ const PULL_REQUEST_STATE_LABELS = {
   merged: msg({ context: "pull request state" })`merged`,
 } as const;
 
+function matchesCommand(name: string, query: string) {
+  const lower = name.toLowerCase();
+  return lower.includes(query) || lower.normalize("NFC").includes(query.normalize("NFC"));
+}
+
 export function buildComposerSlashCommandItems(
   input: {
     readonly query: string;
@@ -126,10 +146,11 @@ export function buildComposerSlashCommandItems(
     readonly offersUsageLimits?: boolean;
     /** Noli's `/clear` replaces the provider's, which would clear a session Noli still treats as live. */
     readonly offersFreshSession?: boolean;
+    readonly offersFork?: boolean;
     readonly offersSideChat?: boolean;
     readonly selectedProviderStatus: Pick<ServerProvider, "driver" | "slashCommands"> | null;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerCommandItem[] {
   const query = input.query.toLowerCase();
   const items: ComposerCommandItem[] = "model".includes(query)
@@ -144,8 +165,7 @@ export function buildComposerSlashCommandItems(
       ]
     : [];
 
-  // Providers expand commands only at the start of a message. Noli commands
-  // change local state and do not have this restriction, except `/clear`.
+  // Only the model picker works inside a message.
   if (!input.atMessageStart) return items;
   if (input.offersSideChat) {
     for (const [command, description] of [
@@ -162,6 +182,15 @@ export function buildComposerSlashCommandItems(
       });
     }
   }
+  if (input.offersFork && "fork".includes(query)) {
+    items.push({
+      id: "cmd:fork",
+      type: "slash-command",
+      command: "fork",
+      label: "/fork",
+      description: resolve(msg("Fork from the last response")),
+    });
+  }
   if (input.offersFreshSession && "clear".includes(query)) {
     items.push({
       id: "cmd:clear",
@@ -172,7 +201,9 @@ export function buildComposerSlashCommandItems(
     });
   }
   for (const command of input.selectedProviderStatus?.slashCommands ?? []) {
-    if (!command.name.toLowerCase().includes(query)) continue;
+    const name = command.name.toLowerCase();
+    if (!matchesCommand(name, query)) continue;
+    if (name === "fork") continue;
     if (command.name === "clear" && input.offersFreshSession) continue;
     if (command.name === "compact" && !input.hasCompactableConversation) continue;
     if (command.name === USAGE_LIMITS_COMMAND.name && input.offersUsageLimits && !input.hasThread) {
@@ -222,12 +253,7 @@ export function buildComposerModelItems(
         !option.isLegacy,
     ),
     query,
-    (option) => ({
-      name: option.label,
-      ...(option.subtitle ? { subProvider: option.subtitle } : {}),
-      driverKind: option.providerDriver,
-      providerDisplayName: option.providerLabel,
-    }),
+    searchableModel,
   ).map((option) => ({
     id: `model:${option.key}`,
     type: "model",
@@ -264,7 +290,7 @@ export function useComposerCommandMenu({
   draftMessage,
   ownerKey,
   environmentId,
-  threadShells = EMPTY_THREAD_SHELLS,
+  readLiveDraft,
   projects = EMPTY_PROJECTS,
   environments = EMPTY_ENVIRONMENTS,
   linkedEnvironments = NO_LINKED_ENVIRONMENTS,
@@ -285,12 +311,13 @@ export function useComposerCommandMenu({
   modelOptions,
   modelProviders,
   onFreshSession,
+  onForkLatest,
   offersSideChat = false,
 }: {
   readonly draftMessage: string;
   readonly ownerKey: string | null;
   readonly environmentId: EnvironmentId | null;
-  readonly threadShells?: ReadonlyArray<EnvironmentThreadShell>;
+  readonly readLiveDraft?: () => Promise<ComposerDraftInsertion | null>;
   readonly projects?: ReadonlyArray<ComposerProjectCandidate>;
   readonly environments?: ReadonlyArray<ComposerEnvironmentCandidate>;
   /** The machines `environmentId` links to, by name, whose threads the picker also offers. */
@@ -315,10 +342,13 @@ export function useComposerCommandMenu({
   readonly modelProviders?: ReadonlyArray<ServerProvider>;
   /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
   readonly onFreshSession?: () => void;
+  readonly onForkLatest?: ForkLatest | undefined;
   readonly offersSideChat?: boolean;
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const threadShells = useVisibleThreadShells(draftMessage.includes("@"));
+  const stillOwnsDraft = useStableCallback((key: string | null) => ownerKey === key);
   const [localSelection, setLocalSelection] = useState(() => ({
     ownerKey,
     ...composerSelectionAtEnd(draftMessage),
@@ -428,10 +458,11 @@ export function useComposerCommandMenu({
       const commandItems = buildComposerSlashCommandItems(
         {
           query: q,
-          atMessageStart: trigger.rangeStart === 0,
+          atMessageStart: isTriggerAtPromptStart(draftMessage, trigger),
           hasThread,
           hasCompactableConversation,
           offersUsageLimits,
+          offersFork: onForkLatest !== undefined,
           offersFreshSession: onFreshSession !== undefined,
           offersSideChat,
           selectedProviderStatus: selectedProviderStatus
@@ -466,7 +497,11 @@ export function useComposerCommandMenu({
     }
 
     if (trigger.kind === "skill") {
-      const enabledSkills = dedupeProviderSkillsByName(skills.filter(isProviderSkillUserInvocable));
+      const enabledSkills = dedupeProviderSkillsByName(
+        skills.filter(isProviderSkillUserInvocable),
+      ).filter(
+        (skill) => draftMessage[trigger.rangeStart] !== ":" || !skill.path.startsWith("acp://"),
+      );
       const normalizedQuery = providerSkillSearchText(
         normalizeSearchQuery(trigger.query, { trimLeadingPattern: /^\p{Sc}+/u }),
       );
@@ -559,6 +594,7 @@ export function useComposerCommandMenu({
               excludeThreadId: currentThreadId,
               query: trigger.query,
               now,
+              threadOpens,
             },
             messages,
           )
@@ -599,10 +635,122 @@ export function useComposerCommandMenu({
     return [];
   })();
 
-  const onSelect = (item: ComposerCommandItem) => {
+  const insertSkillText = useStableCallback(
+    (input: {
+      ownerKey: string;
+      workspaceKey: string;
+      prompt: string;
+      trigger: ComposerTrigger;
+      instructions: string | null;
+    }) => {
+      if (
+        ownerKey !== input.ownerKey ||
+        input.workspaceKey !== `${environmentId}:${projectCwd}` ||
+        draftMessage !== input.prompt ||
+        getComposerDraftSnapshot(input.ownerKey).text !== input.prompt ||
+        selection.start !== input.trigger.rangeEnd ||
+        selection.end !== input.trigger.rangeEnd
+      )
+        return;
+      if (input.instructions === null) {
+        Dialog.alert(
+          gt`Couldn't insert skill instructions. Choose a complete, readable local skill file.`,
+        );
+        return;
+      }
+      const next = replaceTextRange(
+        input.prompt,
+        input.trigger.rangeStart,
+        input.trigger.rangeEnd,
+        `${input.instructions}\n`,
+      );
+      if (!assistantCitationDraftWithinLimit(next.text)) {
+        Dialog.alert(
+          gt`These skill instructions would make the message too long to send. Shorten the draft or choose a shorter skill.`,
+        );
+        return;
+      }
+      setSelection({ start: next.cursor, end: next.cursor });
+      onChangeDraftMessage(next.text);
+    },
+  );
+  const onSelect = async (item: ComposerCommandItem) => {
     if (!trigger) return;
+    const live = await readLiveDraft?.();
+    if (live === null || !stillOwnsDraft(ownerKey)) return;
+    const text = live?.text ?? draftMessage;
+    let active = trigger;
+    if (live && text !== draftMessage) {
+      // A native flush can move the caret to another command. Follow the original token only.
+      const { rangeStart, rangeEnd } = trigger;
+      const prefix = text.startsWith(draftMessage.slice(0, rangeEnd));
+      const suffix = text.endsWith(draftMessage.slice(rangeStart));
+      // Repeated text can leave two plausible copies. Don't run a command on a guess.
+      if (prefix === suffix) return;
+      const offset = prefix ? 0 : text.length - draftMessage.length;
+      const end = rangeEnd + offset;
+      const extended = /\S/u.test(text[end] ?? "") && text[end] !== draftMessage[rangeEnd];
+      if (extended && live.end <= end) return;
+      const mapped = detectComposerMenuTrigger(text, extended ? live.end : end);
+      if (!mapped || mapped.kind !== trigger.kind || mapped.rangeStart !== rangeStart + offset)
+        return;
+      // The native editor may already have extended /c to /compact before the /clear tap.
+      // A changed token must still offer the selected item. Other menus can refresh first.
+      if (mapped.query !== trigger.query) {
+        const command =
+          item.type === "slash-command"
+            ? item.command
+            : item.type === "provider-slash-command"
+              ? item.command.name
+              : null;
+        if (!command || !matchesCommand(command, mapped.query.toLowerCase())) return;
+      }
+      active = mapped;
+      if (
+        (item.type === "provider-slash-command" ||
+          (item.type === "slash-command" && item.command !== "model")) &&
+        !isTriggerAtPromptStart(text, active)
+      )
+        return;
+    }
+    if (item.type === "skill" && text[active.rangeStart] === ":") {
+      if (!environmentId || !projectCwd || !ownerKey) return;
+      if (appAtomRegistry.get(composerContextImportsAtom)[ownerKey]) return;
+      const operation = startComposerDraftOperation(ownerKey);
+      const skillTrigger = active;
+      setComposerContextImporting(ownerKey, true);
+      void settleAsyncResult(() =>
+        Effect.runPromiseExit(
+          awaitAtomResult(
+            appAtomRegistry,
+            projectEnvironment.readFile({
+              environmentId,
+              input: { cwd: projectCwd, relativePath: item.skill.path },
+            }),
+            { refresh: true },
+          ).pipe(Effect.timeout("15 seconds")),
+          { signal: operation.signal },
+        ),
+      )
+        .then((result) => {
+          if (operation.signal.aborted) return;
+          insertSkillText({
+            ownerKey,
+            workspaceKey: `${environmentId}:${projectCwd}`,
+            prompt: text,
+            trigger: skillTrigger,
+            instructions:
+              result._tag === "Success" ? providerSkillInstructions(result.value) : null,
+          });
+        })
+        .finally(() => {
+          operation.finish();
+          setComposerContextImporting(ownerKey, false);
+        });
+      return;
+    }
     if (item.type === "environment") {
-      if (!ownerKey || trigger.kind !== "path") return;
+      if (!ownerKey || active.kind !== "path") return;
       const record = environmentComposerContext(item.environmentId, item.label);
       const existing = getComposerDraftSnapshot(ownerKey).context?.records ?? [];
       const alreadyAttached = existing.some((entry) => entry.contextId === record.contextId);
@@ -614,9 +762,9 @@ export function useComposerCommandMenu({
         return;
       }
       const result = replaceTextRange(
-        draftMessage,
-        trigger.rangeStart,
-        trigger.rangeEnd,
+        text,
+        active.rangeStart,
+        active.rangeEnd,
         `${formatComposerContextReference(record)} `,
       );
       onChangeDraftMessage(result.text);
@@ -631,7 +779,7 @@ export function useComposerCommandMenu({
       return;
     }
     if (item.type === "thread") {
-      if (!ownerKey || trigger.kind !== "path") return;
+      if (!ownerKey || active.kind !== "path") return;
       const shell = threadShells.find(
         (candidate) =>
           candidate.environmentId === item.thread.environmentId &&
@@ -649,9 +797,9 @@ export function useComposerCommandMenu({
         return;
       }
       const result = replaceTextRange(
-        draftMessage,
-        trigger.rangeStart,
-        trigger.rangeEnd,
+        text,
+        active.rangeStart,
+        active.rangeEnd,
         `${formatComposerContextReference(record)} `,
       );
       onChangeDraftMessage(result.text);
@@ -668,7 +816,7 @@ export function useComposerCommandMenu({
     if (item.type === "pull-request") {
       if (
         !ownerKey ||
-        trigger.kind !== "pull-request" ||
+        active.kind !== "pull-request" ||
         !items.some((candidate) => candidate.id === item.id)
       )
         return;
@@ -684,9 +832,9 @@ export function useComposerCommandMenu({
         return;
       }
       const result = replaceTextRange(
-        draftMessage,
-        trigger.rangeStart,
-        trigger.rangeEnd,
+        text,
+        active.rangeStart,
+        active.rangeEnd,
         `${formatComposerContextReference(record)} `,
       );
       onChangeDraftMessage(result.text);
@@ -699,18 +847,26 @@ export function useComposerCommandMenu({
       return;
     }
 
-    const clearTriggerThen = (action: () => void) => {
-      const cleared = replaceTextRange(draftMessage, trigger.rangeStart, trigger.rangeEnd, "");
+    const clearTrigger = () => {
+      const cleared = replaceTextRange(text, active.rangeStart, active.rangeEnd, "");
       setSelection({ start: cleared.cursor, end: cleared.cursor });
       onChangeDraftMessage(cleared.text);
-      action();
+      return true;
     };
     if (item.type === "slash-command" && item.command === "model") {
-      clearTriggerThen(onOpenModelPicker);
+      clearTrigger();
+      onOpenModelPicker();
+      return;
+    }
+    if (item.type === "slash-command" && item.command === "fork" && onForkLatest) {
+      void onForkLatest(
+        () => !!ownerKey && getComposerDraftSnapshot(ownerKey).text === text && clearTrigger(),
+      );
       return;
     }
     if (item.type === "slash-command" && item.command === "clear" && onFreshSession) {
-      clearTriggerThen(onFreshSession);
+      clearTrigger();
+      onFreshSession();
       return;
     }
     if (
@@ -718,11 +874,12 @@ export function useComposerCommandMenu({
       item.command.name === USAGE_LIMITS_COMMAND.name &&
       onUsageLimits
     ) {
-      clearTriggerThen(onUsageLimits);
+      clearTrigger();
+      onUsageLimits();
       return;
     }
 
-    const result = resolveComposerCommandSelection({ draftMessage, trigger, item });
+    const result = resolveComposerCommandSelection({ draftMessage: text, trigger: active, item });
     setSelection({ start: result.cursor, end: result.cursor });
     onChangeDraftMessage(result.text);
   };

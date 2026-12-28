@@ -3,7 +3,6 @@ import { errorDisplayMessage } from "@noli/client-runtime/errors";
 import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
 import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMarker";
 import { DraftThreadHeader } from "./DraftThreadHeader";
-import { setAutoModelChoice } from "../../state/auto-model-picks";
 import { disarmPlanFirst, readPlanFirstArm } from "../../state/plan-first-arms";
 import { useComposerAttachmentActions } from "../../state/use-composer-attachment-actions";
 import { useWorkspaceBackNavigation } from "../layout/workspace/useAndroidWorkspaceNavigation";
@@ -661,10 +660,8 @@ export function NewTaskDraftScreen(props: {
     ) {
       return null;
     }
-    // On Auto, the server chooses the model: the fallback's availability does not hold the send.
     if (
       environmentConnected &&
-      !flow.autoModel.picked &&
       isModelSelectionUnavailable(
         selectedEnvironmentServerConfig,
         modelSelection,
@@ -732,8 +729,6 @@ export function NewTaskDraftScreen(props: {
       );
       return null;
     }
-    // Auto was this draft's; the next draft here follows "Auto for new threads" again.
-    setAutoModelChoice(draftKey, undefined);
     if (planFirstArm !== undefined) disarmPlanFirst(draftKey, planFirstArm);
     promptInputRef.current?.blur();
     navigation.dispatch(

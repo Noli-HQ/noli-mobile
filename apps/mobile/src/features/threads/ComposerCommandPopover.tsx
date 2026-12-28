@@ -18,10 +18,11 @@ import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-n
 
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { FocusMark, useFocusMark } from "../../components/ui/FocusMark";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
-import { ProviderIcon } from "../../components/ProviderIcon";
+import { ProviderInstanceIcon } from "../../components/ProviderIcon";
 import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/cn";
 import type { ModelOption } from "../../lib/modelOptions";
@@ -183,20 +184,38 @@ const CommandRow = memo(function CommandRow(props: {
   readonly isSlashSkill: boolean;
 }) {
   const iconName = itemIcon(props.item);
+  const focus = useFocusMark({});
+  const command =
+    props.item.type === "slash-command" ||
+    props.item.type === "provider-slash-command" ||
+    props.isSlashSkill;
+  const mutedInk = focus.focused ? "text-instrument-lit-foreground" : "text-foreground-muted";
 
   return (
     <Pressable
       accessibilityRole="button"
       onPress={props.onPress}
-      className="flex-row items-center gap-2.5 border-border px-3.5 py-2.5 active:opacity-60"
+      onFocus={focus.onFocus}
+      onBlur={focus.onBlur}
+      className={cn(
+        "min-h-11 flex-row items-center gap-2.5 border-border px-3.5 py-2.5",
+        focus.focused ? "bg-instrument-lit" : "active:bg-row-hover",
+      )}
       style={{ borderBottomWidth: props.isLast ? 0 : StyleSheet.hairlineWidth }}
     >
       {props.item.type === "path" ? (
         <PierreEntryIcon path={props.item.path} kind={props.item.kind} size={16} />
       ) : props.item.type === "model" ? (
-        <ProviderIcon
+        <ProviderInstanceIcon
           iconUrl={props.item.option.providerIconUrl}
           provider={props.item.option.providerDriver}
+          displayName={
+            props.item.option.providerBadge?.displayName ?? props.item.option.providerLabel
+          }
+          badgeText={props.item.option.providerBadge?.badgeText}
+          showBadge={props.item.option.providerBadge?.showBadge}
+          accentColor={props.item.option.providerBadge?.accentColor}
+          model={props.item.option.slug}
           size={16}
         />
       ) : iconName ? (
@@ -204,23 +223,27 @@ const CommandRow = memo(function CommandRow(props: {
           name={iconName}
           size={14}
           tintColorClassName={
-            props.item.type === "pull-request"
-              ? pullRequestStatus(props.item.pullRequest).tint
-              : "accent-icon-subtle"
+            focus.focused
+              ? "accent-instrument-lit-foreground"
+              : props.item.type === "pull-request"
+                ? pullRequestStatus(props.item.pullRequest).tint
+                : "accent-icon-subtle"
           }
           type="monochrome"
         />
       ) : null}
       <Text
         className={cn(
-          "shrink-0 text-base font-noli-medium text-foreground",
+          "min-w-0 shrink",
+          command ? "font-chrome-medium text-chrome" : "text-base font-noli-medium",
+          focus.focused ? "text-instrument-lit-foreground" : "text-foreground",
           props.item.type === "thread" && "max-w-[45%]",
         )}
         numberOfLines={1}
       >
         {props.isSlashSkill && props.item.type === "skill" ? (
           <>
-            <Text className="text-foreground-muted">skill:</Text>
+            <Text className={cn("font-chrome text-chrome", mutedInk)}>skill:</Text>
             {formatProviderSkillDisplayName(props.item.skill)}
           </>
         ) : (
@@ -228,10 +251,19 @@ const CommandRow = memo(function CommandRow(props: {
         )}
       </Text>
       {props.item.description ? (
-        <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
+        <Text
+          className={cn(
+            "min-w-0 flex-1",
+            props.item.type === "path" ? "font-chrome text-chrome-sm" : "text-xs",
+            mutedInk,
+          )}
+          numberOfLines={1}
+          ellipsizeMode={props.item.type === "path" ? "middle" : "tail"}
+        >
           {props.item.description}
         </Text>
       ) : null}
+      <FocusMark visible={focus.focused} radius={0} className="border-instrument-lit-foreground" />
     </Pressable>
   );
 });
@@ -246,9 +278,7 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
     <PopoverSurface>
       {label ? (
         <View className="px-3.5 pt-2.5 pb-1">
-          <Text className="font-chrome-bold text-chrome-xs tracking-[0.8px] uppercase text-foreground-muted">
-            {label}
-          </Text>
+          <Text className="font-chrome-medium text-chrome text-foreground-muted">{label}</Text>
         </View>
       ) : null}
       {props.items.length > 0 ? (

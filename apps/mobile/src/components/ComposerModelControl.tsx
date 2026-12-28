@@ -1,13 +1,17 @@
+import { formatModelSlugName } from "@noli/shared/model";
 import type { ModelSelection, ProviderDriverKind } from "@noli/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import {
   buildTraitsTriggerDisplay,
   getPromptControlledTraits,
+  getDescriptorStringValue,
+  isReasoningSelect,
 } from "@noli/client-runtime/model-traits";
 import { View } from "react-native";
 import type { ModelOption } from "../lib/modelOptions";
 import { resolveProviderOptionDescriptors } from "../lib/providerOptions";
 import { AppText as Text } from "./ui/AppText";
+import { EffortGlyph } from "./brand/EffortMeter";
 import { ComposerInlineControl } from "./ComposerToolbar";
 import { ProviderIcon, ProviderInstanceIcon, providerInstanceNameLabel } from "./ProviderIcon";
 import { SymbolView } from "./ui/AppSymbol";
@@ -53,6 +57,17 @@ export function ComposerModelControl(props: {
     selections: props.selection?.options,
   });
   const promptTraits = getPromptControlledTraits(descriptors, props.prompt);
+  const reasoning = descriptors.find(isReasoningSelect);
+  const level =
+    reasoning &&
+    promptTraits.ultrathinkPromptControlled &&
+    promptTraits.primarySelectDescriptor === reasoning
+      ? "ultrathink"
+      : getDescriptorStringValue(reasoning ?? null, props.selection, props.reportedSelection);
+  const effort =
+    reasoning && level ? (
+      <EffortGlyph descriptor={reasoning} level={level} size={props.size === "large" ? 18 : 16} />
+    ) : null;
   const traitsSummary = props.provider
     ? buildTraitsTriggerDisplay(
         {
@@ -69,7 +84,9 @@ export function ComposerModelControl(props: {
     .filter(Boolean)
     .join(", ");
   const badge = props.modelOption?.providerBadge;
-  const label = props.modelOption?.label ?? props.selection?.model ?? gt`Choose model`;
+  const label =
+    props.modelOption?.label ??
+    (props.selection ? formatModelSlugName(props.selection.model) : gt`Choose model`);
   const providerNameLabel = badge
     ? providerInstanceNameLabel({
         provider: props.modelOption?.providerDriver,
@@ -110,8 +127,10 @@ export function ComposerModelControl(props: {
         badge?.showBadge ? (
           <ProviderInstanceIcon
             iconUrl={props.modelOption?.providerIconUrl}
-            provider={props.modelOption?.providerDriver}
+            provider={props.modelOption?.providerDriver ?? props.provider}
+            model={props.modelOption?.slug ?? props.selection?.model}
             displayName={badge.displayName}
+            badgeText={badge.badgeText}
             accentColor={badge.accentColor}
             showBadge
             surfaceColor={props.surfaceColor}
@@ -119,8 +138,10 @@ export function ComposerModelControl(props: {
           />
         ) : (
           <ProviderIcon
+            displayName={props.modelOption?.providerLabel}
             iconUrl={props.modelOption?.providerIconUrl}
-            provider={props.modelOption?.providerDriver}
+            provider={props.modelOption?.providerDriver ?? props.provider}
+            model={props.modelOption?.slug ?? props.selection?.model}
             size={size}
           />
         )
@@ -135,18 +156,25 @@ export function ComposerModelControl(props: {
             size={props.size === "large" ? 14 : 12}
             tintColorClassName="accent-icon"
           />
-        ) : undefined
+        ) : (
+          effort
+        )
       }
       suffixWidth={providerNameLabel ? 96 : undefined}
       suffix={
-        suffixText === null ? undefined : props.planFirst ? (
+        suffixText === null ? (
+          effort
+        ) : props.planFirst || effort ? (
           // The mark leads, so a cut-off line still shows the next message plans first.
           <View className="min-w-0 flex-row items-center gap-1">
-            <SymbolView
-              name="checklist"
-              size={props.size === "large" ? 14 : 12}
-              tintColorClassName="accent-icon"
-            />
+            {props.planFirst ? (
+              <SymbolView
+                name="checklist"
+                size={props.size === "large" ? 14 : 12}
+                tintColorClassName="accent-icon"
+              />
+            ) : null}
+            {effort}
             <View className="min-w-0 shrink">{suffixText}</View>
           </View>
         ) : (

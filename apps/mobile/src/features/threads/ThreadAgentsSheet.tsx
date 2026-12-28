@@ -440,7 +440,7 @@ function AgentRow(props: {
       level={props.level}
       branch={props.branch}
       stem={props.stem}
-      leading={<SubagentStatusDot tone={presentation.tone} placement="sheet" halo />}
+      leading={<SubagentStatusDot tone={presentation.tone} placement="sheet" />}
       title={presentation.title}
       meta={
         <>

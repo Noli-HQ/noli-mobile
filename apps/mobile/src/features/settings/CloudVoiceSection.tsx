@@ -277,9 +277,7 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
                 <ListChoiceRow
                   key={provider}
                   label={label}
-                  leading={
-                    <ProviderIcon provider={provider === "openai" ? "codex" : provider} size={20} />
-                  }
+                  leading={<ProviderIcon standsFor="account" provider={provider} size={20} />}
                   selected={isActive}
                   separated={index > 0}
                   disabled={key === undefined || (!key && !canManage) || saving}

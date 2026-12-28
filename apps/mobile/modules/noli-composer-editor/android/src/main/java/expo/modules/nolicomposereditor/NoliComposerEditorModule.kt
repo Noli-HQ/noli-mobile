@@ -236,6 +236,9 @@ class NoliComposerEditorModule : Module() {
       AsyncFunction("blur") { view: NoliComposerEditorView ->
         view.blurEditor()
       }
+      AsyncFunction("readState") { view: NoliComposerEditorView ->
+        view.readState()
+      }
       AsyncFunction("setSelection") { view: NoliComposerEditorView, start: Int, end: Int ->
         view.setSelection(start, end)
       }

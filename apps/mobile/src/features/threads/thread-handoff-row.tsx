@@ -6,7 +6,8 @@ import {
   resolveModelSwitchChange,
   type HandoffEndpoints,
 } from "@noli/client-runtime/handoff";
-import { resolveModelShortName } from "@noli/client-runtime/provider-clients";
+import { selectionLabel } from "../../lib/modelIdentity";
+import { instanceBadgeText } from "../../lib/providerIdentity";
 import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
@@ -120,11 +121,7 @@ export function ThreadModelSwitchDivider(props: {
   if (change === null) return null;
   const describe = (selection: ModelSelection, effort: string | undefined) => {
     const provider = providers.find((candidate) => candidate.instanceId === selection.instanceId);
-    const model = provider?.models.find((candidate) => candidate.slug === selection.model);
-    const modelName =
-      (model ? resolveModelShortName(model, provider?.driver) : undefined) ??
-      model?.name ??
-      selection.model;
+    const modelName = selectionLabel(provider, selection.model);
     return [change.modelChanged ? modelName : null, effort].filter(Boolean).join(" ");
   };
   const { from, to } = props.modelSwitch;
@@ -228,12 +225,11 @@ function HandoffEndpoint(props: {
 }) {
   const gt = useGT();
   const provider = props.providers.find((candidate) => candidate.instanceId === props.instanceId);
-  const model = provider?.models.find((candidate) => candidate.slug === props.model);
-  const label =
-    (model ? resolveModelShortName(model, provider?.driver) : undefined) ??
-    model?.name ??
-    props.model ??
-    (provider ? resolveProviderInstanceDisplayName(provider) : props.instanceId);
+  const label = props.model
+    ? selectionLabel(provider, props.model)
+    : provider
+      ? resolveProviderInstanceDisplayName(provider)
+      : props.instanceId;
   const showBadge = provider !== undefined && shouldShowInstanceBadge(provider, props.providers);
   return (
     <Pressable
@@ -252,6 +248,8 @@ function HandoffEndpoint(props: {
       {showBadge && provider !== undefined ? (
         <ProviderInstanceIcon
           provider={provider.driver}
+          model={props.model}
+          badgeText={instanceBadgeText(provider, props.providers)}
           iconUrl={provider.iconUrl}
           size={14}
           displayName={resolveProviderInstanceDisplayName(provider)}
@@ -262,6 +260,8 @@ function HandoffEndpoint(props: {
       ) : (
         <ProviderIcon
           provider={provider?.driver ?? props.instanceId}
+          model={props.model}
+          displayName={provider?.displayName}
           iconUrl={provider?.iconUrl}
           size={12}
         />

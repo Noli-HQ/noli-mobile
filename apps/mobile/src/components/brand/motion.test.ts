@@ -93,6 +93,7 @@ function countedClock() {
     spinner: countedFrame(0),
     runningSpinner: countedFrame(0),
     held: countedFrame(1),
+    effort: countedFrame(0),
     ghost: countedFrame(ghostBobFrame(0)),
   };
 }
@@ -105,6 +106,17 @@ function runUntil(clock: ReturnType<typeof countedClock>, untilMs: number) {
 }
 
 describe("a brand clock step", () => {
+  it("advances the top effort meter through four colours in six seconds, only on steps", () => {
+    const clock = countedClock();
+    runUntil(clock, 249);
+    expect(clock.effort.writes).toBe(0);
+    for (const [index, expected] of [1, 2, 3, 0].entries()) {
+      runUntil(clock, (index + 1) * 1500);
+      expect(clock.effort.value).toBe(expected);
+      expect(clock.effort.writes).toBe((index + 1) * 6);
+    }
+  });
+
   it("advances at most 100ms a frame and never backwards, so a stall does not skip motion", () => {
     const clock = countedClock();
     stepBrandClock(clock, 16);

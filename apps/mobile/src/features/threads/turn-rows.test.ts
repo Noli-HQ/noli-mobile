@@ -10,7 +10,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   accountSwitchLine,
-  autoModelLine,
   fallbackLine,
   fallbackTargetLabel,
   limitResetDescription,
@@ -116,24 +115,6 @@ describe("the rows' words, as the desktop has them", () => {
     expect(accountSwitchLine(accountB, providers).label).toBe("Now on Personal");
     const unknown = ProviderInstanceId.make("account-00000000-0000-4000-8000-0000000000ff");
     expect(accountSwitchLine(unknown, providers).label).toBe(`Now on ${unknown}`);
-  });
-
-  it("gives Auto's own reason, or why it used the default", () => {
-    const selection = { instanceId: codex, model: "gpt-big" };
-    expect(
-      autoModelLine({ selection, outcome: "selected", reason: "Fast and cheap" }, providers),
-    ).toEqual({ icon: "wand.and.stars", label: "Auto chose Big", detail: "Fast and cheap" });
-    expect(
-      autoModelLine(
-        { selection, outcome: "default", fallbackReason: "no_benchmark_data" },
-        providers,
-      ),
-    ).toEqual({
-      icon: "wand.and.stars",
-      label: "Auto used the default, Big",
-      detail: "No benchmark data in this build",
-    });
-    expect(autoModelLine({ selection, outcome: "default" }, providers).detail).toBeNull();
   });
 
   it("says where Plan first implements next, why it never did, or both models", () => {

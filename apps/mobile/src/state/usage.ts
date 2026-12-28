@@ -4,25 +4,35 @@ import {
   USAGE_CONTRACT_VERSION,
   type EnvironmentId,
   type UsageAccessRequest,
+  type UsageModelFilter,
+  type UsageProviderKind,
   type UsageSummary,
   type UsageSummaryInput,
 } from "@noli/contracts";
-import { refreshUsage, usageSummaryInput } from "@noli/client-runtime/state/usage";
+import { environmentConnectionAtom } from "@noli/client-runtime/state/runtime";
+import {
+  refreshUsage,
+  usageSummaryInput,
+  withoutUsageProviders,
+} from "@noli/client-runtime/state/usage";
 import {
   resolveUsageAccess,
   unansweredUsageAccessRequests,
 } from "@noli/client-runtime/state/usage-access";
 import { mergeUsage, type EnvironmentUsage, type MergedUsage } from "@noli/shared/usageMerge";
+import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { mFallback, msg, useMessages } from "gt-react-native";
+import { mSource, msg, useMessages } from "gt-react-native";
 import { use, useCallback, useMemo } from "react";
 
+import { connectionAtomRuntime } from "../connection/runtime";
 import { useAtomValueWhileVisible } from "../features/home/home-route-visibility";
 import { NativeWorkspaceTabActivityContext } from "../native/v5-workspace-context";
 import { appAtomRegistry } from "./atom-registry";
 import { environmentPresentations } from "./presentation";
 import { serverEnvironment } from "./server";
 import { environmentSession, readEnvironmentScope, sessionHasScope } from "./session";
+import { previousTranscript, transcriptAnswer, usageAnswer } from "./usage-answer";
 
 export interface EnvironmentUsageStatus {
   readonly environmentId: EnvironmentId;
@@ -33,6 +43,7 @@ export interface EnvironmentUsageStatus {
   /** Agents still waiting for a usage access answer that this session may save. */
   readonly accessRequests: readonly UsageAccessRequest[];
   readonly error: string | null;
+  readonly requestedFilter?: UsageModelFilter | undefined;
   readonly summary: UsageSummary | null;
 }
 
@@ -40,6 +51,7 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
   Atom.make((get): readonly EnvironmentUsageStatus[] => {
     const input = JSON.parse(windowKey) as UsageSummaryInput;
     const presentations = get(environmentPresentations.presentationsAtom);
+    const previous = Option.getOrUndefined(get.self<readonly EnvironmentUsageStatus[]>());
 
     const statuses: EnvironmentUsageStatus[] = [];
     for (const [environmentId, presentation] of presentations) {
@@ -51,7 +63,7 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
           hasSessionError: sessionResult._tag === "Failure",
         },
         // English: the screen resolves it, and this atom outlives a language switch.
-        mFallback,
+        mSource,
       );
       if (!access.canReadDiagnostics) {
         statuses.push({
@@ -64,21 +76,34 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
         });
         continue;
       }
+      const modelFilter = get(serverEnvironment.usageModelFilterAtom(environmentId));
+      const prior = previous?.find((status) => status.environmentId === environmentId);
       const result = get(
         serverEnvironment.usageSummary({
           environmentId,
-          input: usageSummaryInput(
-            input,
-            get(serverEnvironment.usageModelFilterAtom(environmentId)),
-          ),
+          input: usageSummaryInput(input, modelFilter),
         }),
       );
-      const summary = AsyncResult.getOrElse(result, () => null);
+      // Use the same connection atom as the persisted query. Presentation can
+      // still say connected for a frame when the query falls back to disk.
+      const connected = presentation.connection.phase === "connected";
+      const connection = usageAnswer(
+        get(environmentConnectionAtom(connectionAtomRuntime, environmentId)),
+      );
+      const summary = transcriptAnswer(
+        result,
+        connected &&
+          connection?.[0].phase === "connected" &&
+          sessionResult._tag === "Success" &&
+          !sessionResult.waiting,
+        previousTranscript(prior, modelFilter),
+      );
       statuses.push({
         environmentId,
         label: presentation.entry.target.label,
         isPending: result.waiting,
-        isConnected: presentation.connection.phase === "connected",
+        isConnected: connected,
+        requestedFilter: modelFilter,
         canReadDiagnostics: true,
         accessRequests:
           (summary?.accessRequests?.length ?? 0) === 0
@@ -88,7 +113,12 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
                 summary,
                 config: get(serverEnvironment.configValueAtom(environmentId)),
               }),
-        error: result._tag === "Failure" ? msg("This environment could not report usage.") : null,
+        error:
+          result._tag === "Failure"
+            ? msg("This environment could not report usage.")
+            : !connected && summary === null
+              ? msg("This environment is not connected.")
+              : null,
         summary,
       });
     }
@@ -117,13 +147,14 @@ export interface UsageView {
 
   readonly isPending: boolean;
 
-  readonly isPartial: boolean;
+  readonly hasSummary: boolean;
   readonly refresh: (input?: UsageSummaryInput) => Promise<void>;
 }
 
 export function useUsage(
   input: UsageSummaryInput,
-  selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null = null,
+  selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null,
+  hiddenProviders: ReadonlySet<UsageProviderKind>,
   /** Off, it lists the environments without loading their usage. */
   load = true,
 ): UsageView {
@@ -164,10 +195,13 @@ export function useUsage(
   );
   const selectedEnvironments = useMemo(
     () =>
-      selectedEnvironmentIds === null
-        ? environments
-        : environments.filter(({ environmentId }) => selectedEnvironmentIds.has(environmentId)),
-    [environments, selectedEnvironmentIds],
+      withoutUsageProviders(
+        selectedEnvironmentIds === null
+          ? environments
+          : environments.filter(({ environmentId }) => selectedEnvironmentIds.has(environmentId)),
+        hiddenProviders,
+      ),
+    [environments, selectedEnvironmentIds, hiddenProviders],
   );
 
   const refresh = useCallback(
@@ -216,7 +250,7 @@ export function useUsage(
     environments,
     selectedEnvironments,
     isPending: answeredCount === 0 && stillReporting > 0,
-    isPartial: answeredCount > 0 && stillReporting > 0,
+    hasSummary: answeredCount > 0,
     refresh,
   };
 }

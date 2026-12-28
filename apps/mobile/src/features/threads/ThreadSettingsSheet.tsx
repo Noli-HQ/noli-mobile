@@ -1,12 +1,13 @@
+import { isRetiredAutoModel } from "../../lib/retiredAutoModel";
 import { getPromptControlledTraits, getTraitSelectChange } from "@noli/client-runtime/model-traits";
 import { T, useGT, useLocale, useMessages, plural, part } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { createV5StackNavigator as createNativeStackNavigator } from "../../native/createV5StackNavigator";
 import { useSheetStackOptions } from "../layout/nested-stacks";
 import {
+  AUTO_EFFORT_CHOICE_ID,
   AuthSettingsWriteScope,
   DEFAULT_SERVER_SETTINGS,
-  isAutoModelSelection,
   ProviderInstanceId,
 } from "@noli/contracts";
 import {
@@ -43,6 +44,7 @@ import {
   use,
   useEffect,
   useEffectEvent,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -124,6 +126,7 @@ import {
 } from "./provider-catalog-refresh";
 import { useSearchToolbarInset } from "../../components/ui/useBarInset";
 import type { AppBarSearch } from "../../components/ui/AppBar";
+import { EffortGlyph } from "../../components/brand/EffortMeter";
 import { ModelRow, ChoiceRow } from "./ThreadSettingsRows";
 import {
   compatibleRuntimeModeForChoices,
@@ -136,13 +139,14 @@ import {
 } from "./thread-settings-options";
 import {
   canCommitPendingModel,
-  modelPressIsApplied,
   favoriteCatalogModels,
   modelFavoriteKey,
+  migratableFavorites,
   pendingModelAfterPress,
   planFirstRow,
   providerSectionIsCollapsed,
   visibleCatalogModels,
+  rankCatalogModels,
 } from "./thread-settings-sheet-state";
 import { formatProviderUpdateRequiredNotice } from "@noli/client-runtime/providerUpdateRequiredModels";
 import type { MessageResolver } from "../../i18n/messages";
@@ -188,7 +192,12 @@ function ProviderHeader(props: {
       {props.nested ? null : props.icon !== undefined ? (
         props.icon
       ) : (
-        <ProviderIcon iconUrl={props.iconUrl} provider={props.driver} size={15} />
+        <ProviderIcon
+          iconUrl={props.iconUrl}
+          provider={props.driver}
+          displayName={props.label}
+          size={15}
+        />
       )}
       {props.detail ? (
         <View className="min-w-0 flex-1 py-1">
@@ -328,6 +337,8 @@ type ThreadSettingsSubmenuPage =
   | { readonly kind: "descriptor"; readonly id: string }
   | { readonly kind: "runtime" };
 
+type StagedModel = ModelOption & { readonly effortEdited?: boolean };
+
 type ThreadSettingsSessionProps = {
   readonly environmentId: EnvironmentId | null;
   readonly projectId: ProjectId | null;
@@ -339,14 +350,15 @@ type ThreadSettingsSessionProps = {
   readonly prompt: string;
   readonly onPromptChange: (prompt: string) => void;
   readonly reportedModelSelection?: ModelSelection | null;
-  readonly onSelectModel: (option: ModelOption) => void;
+  readonly onSelectModel: (option: StagedModel) => void;
   readonly restoreSelection?: (selection: ModelSelection) => ModelSelection;
   readonly optionDescriptors: ReadonlyArray<ProviderOptionDescriptor>;
-  readonly onUpdateOptionSelections: (selections: ReadonlyArray<ProviderOptionSelection>) => void;
+  readonly onUpdateOptionSelections: (
+    selections: ReadonlyArray<ProviderOptionSelection>,
+    effortEdited: boolean,
+  ) => void;
   readonly runtimeMode: RuntimeMode;
   readonly onUpdateRuntimeMode: (mode: RuntimeMode) => void;
-  /** Offers Auto above the models (a new thread only, where its machine offers it). */
-  readonly autoModel?: AutoModelChoice;
   /** Offers Plan first for the next message, where the composer offers it. */
   readonly planFirst?: PlanFirstChoice;
   /** A pick for a setting rather than a turn: the model only, with no options or runtime. */
@@ -357,9 +369,6 @@ type ThreadSettingsSessionProps = {
     readonly onPick: (instanceId: ProviderInstanceId) => void;
   };
 };
-
-/** Auto: it chooses a model and effort for a new thread's first message. */
-type AutoModelChoice = { readonly picked: boolean; readonly onPick: () => void };
 
 /** Plan first: the next message plans in plan mode, then another turn carries the plan out. */
 type PlanFirstChoice = {
@@ -415,7 +424,6 @@ type ThreadSettingsSessionValue = {
   readonly toggleProvider: (providerKey: string) => void;
   /** The provider whose catalog for this folder the picker keeps fresh. */
   readonly workspaceScan: { readonly instanceId: ProviderInstanceId; readonly cwd: string } | null;
-  readonly autoModel: AutoModelChoice | undefined;
   /** Null where the sheet offers no Plan first: none was given, or Auto holds the model. */
   readonly planFirst: { readonly armed: boolean; readonly disabled: boolean } | null;
   readonly setPlanFirst: (armed: boolean) => void;
@@ -459,9 +467,10 @@ function ThreadSettingsSessionProvider(
           ),
         )
       : props.providerGroups;
-  const legacyFavorites = AsyncResult.isSuccess(preferences)
+  const storedFavorites = AsyncResult.isSuccess(preferences)
     ? (preferences.value.modelFavorites ?? EMPTY_MODEL_FAVORITES)
     : EMPTY_MODEL_FAVORITES;
+  const legacyFavorites = useMemo(() => migratableFavorites(storedFavorites), [storedFavorites]);
   const favoritesLoaded =
     settings !== undefined && (settings.favorites !== null || AsyncResult.isSuccess(preferences));
   const modelFavorites = resolveModelPreferences(settings ?? DEFAULT_SERVER_SETTINGS, {
@@ -595,7 +604,7 @@ function ThreadSettingsSessionProvider(
   const [providerExpansionOverrides, setProviderExpansionOverrides] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const [pendingModel, setPendingModel] = useState<ModelOption | null>(null);
+  const [pendingModel, setPendingModel] = useState<StagedModel | null>(null);
   // Turned on while a model is pressed, Plan first arms again once that model is saved.
   const [stagedPlanFirst, setStagedPlanFirst] = useState(false);
   // A staged prompt rewrites the draft text it was made from; if that text changes while the
@@ -611,9 +620,8 @@ function ThreadSettingsSessionProvider(
   const isApplied = (option: ModelOption) =>
     option.selection.instanceId === props.selectedModel?.instanceId &&
     option.selection.model === props.selectedModel.model;
-  // On Auto, no model reads as chosen until one is pressed.
   const isDisplayed = (option: ModelOption) =>
-    pendingModel ? option.key === pendingModel.key : !props.autoModel?.picked && isApplied(option);
+    pendingModel ? option.key === pendingModel.key : isApplied(option);
 
   const displayedDescriptors = props.modelOnly
     ? []
@@ -719,13 +727,17 @@ function ThreadSettingsSessionProvider(
     if (!next) {
       return;
     }
+    const effortEdited =
+      descriptor?.type === "select" &&
+      descriptor.options.some((option) => option.id === AUTO_EFFORT_CHOICE_ID);
     if (pendingModel) {
       setPendingModel({
         ...pendingModel,
+        effortEdited: pendingModel.effortEdited || effortEdited,
         selection: { ...pendingModel.selection, options: next },
       });
     } else {
-      props.onUpdateOptionSelections(next);
+      props.onUpdateOptionSelections(next, effortEdited);
     }
   };
 
@@ -741,10 +753,7 @@ function ThreadSettingsSessionProvider(
 
   const pressModel = (option: ModelOption) => {
     void Haptics.selectionAsync();
-    const pressedIsApplied = modelPressIsApplied({
-      applied: isApplied(option),
-      autoPicked: props.autoModel?.picked === true,
-    });
+    const pressedIsApplied = isApplied(option);
     if (pressedIsApplied || option.key !== pendingModel?.key) {
       setStagedPrompt(null);
       setStagedPlanFirst(false);
@@ -763,7 +772,6 @@ function ThreadSettingsSessionProvider(
     choice: props.planFirst ?? null,
     pendingModel: pendingModel?.selection ?? null,
     selectedModel: props.selectedModel,
-    autoPicked: props.autoModel?.picked === true,
     staged: stagedPlanFirst,
   });
   const setPlanFirst = (armed: boolean) => {
@@ -816,7 +824,6 @@ function ThreadSettingsSessionProvider(
     toggleProvider,
     toggleFavorite,
     workspaceScan,
-    autoModel: props.autoModel,
     planFirst,
     setPlanFirst,
     modelOnly: props.modelOnly === true,
@@ -906,10 +913,6 @@ type ThreadSettingsCatalogItem =
   | {
       readonly kind: "empty";
       readonly key: "empty";
-    }
-  | {
-      readonly kind: "auto";
-      readonly key: "auto";
     }
   | {
       readonly kind: "options";
@@ -1081,10 +1084,37 @@ function buildThreadSettingsCatalogItems(
   resolve: MessageResolver,
   locale: string,
 ): ReadonlyArray<ThreadSettingsCatalogItem> {
-  const isUnfiltered =
-    !session.favoritesOnly &&
-    session.providerFilter === null &&
-    session.searchQuery.trim().length === 0;
+  if (session.searchQuery.trim()) {
+    // Searching spans all matching groups. An exact result always precedes a weaker
+    // match on an earlier provider. Keep provider and favorite filters in effect.
+    const groups = session.providerGroups.filter(
+      (group) => session.providerFilter === null || group.providerKey === session.providerFilter,
+    );
+    const candidates = groups.flatMap((group) =>
+      group.models.filter(
+        (model) =>
+          (!session.favoritesOnly || session.favoriteKeys.has(model.key)) &&
+          !group.subProviders?.some(
+            (backend) => backend.name === model.subtitle && backend.unavailableReason !== undefined,
+          ),
+      ),
+    );
+    const matches = rankCatalogModels(candidates, session.searchQuery, session.favoriteKeys);
+    return [
+      ...modelItems(matches, { showProvider: true }),
+      ...groups.flatMap((group) => {
+        if (!group.updateRequired || session.favoritesOnly) return [];
+        const text = formatProviderUpdateRequiredNotice(
+          group.updateRequired,
+          session.searchQuery,
+          resolve,
+          locale,
+        );
+        return text ? [{ kind: "notice" as const, key: `notice:${group.providerKey}`, text }] : [];
+      }),
+    ];
+  }
+  const isUnfiltered = !session.favoritesOnly && session.providerFilter === null;
   const favoriteModels = isUnfiltered
     ? favoriteCatalogModels(session.providerGroups, session.favoriteKeys)
     : [];
@@ -1110,9 +1140,6 @@ function buildThreadSettingsCatalogItems(
         ];
 
   return [
-    ...(session.autoModel !== undefined && isUnfiltered
-      ? [{ kind: "auto" as const, key: "auto" as const }]
-      : []),
     ...favoritesItems,
     ...session.providerGroups.flatMap((group) => {
       if (session.providerFilter !== null && group.providerKey !== session.providerFilter) {
@@ -1121,8 +1148,7 @@ function buildThreadSettingsCatalogItems(
       const driver = group.models[0]?.providerDriver ?? group.providerKey;
       const visibleModels = visibleCatalogModels({
         models: group.models,
-        providerLabel: group.providerLabel,
-        query: session.searchQuery,
+
         favoriteKeys: session.favoriteKeys,
         favoritesOnly: session.favoritesOnly,
         showLegacy: session.manageHidden || session.showLegacy,
@@ -1142,10 +1168,7 @@ function buildThreadSettingsCatalogItems(
       }
       const isPrimary = driver !== undefined && PRIMARY_PROVIDER_DRIVERS.has(driver);
       const containsAppliedSelection = group.models.some(session.isApplied);
-      const isNarrowed =
-        session.favoritesOnly ||
-        session.providerFilter !== null ||
-        session.searchQuery.trim().length > 0;
+      const isNarrowed = session.favoritesOnly || session.providerFilter !== null;
       const collapsible = !isNarrowed;
       const collapsed = providerSectionIsCollapsed({
         defaultExpanded: isPrimary || containsAppliedSelection,
@@ -1382,7 +1405,6 @@ function ThreadSettingsMainContent(props: {
   const m = useMessages();
   const locale = useLocale();
   const session = useThreadSettingsSession();
-  const presentation = useThreadSettingsPickerPresentation();
   const refreshProvidersCommand = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
   });
@@ -1450,24 +1472,6 @@ function ThreadSettingsMainContent(props: {
     }
     if (item.kind === "notice") {
       return <Text className="mx-8 mt-2 text-xs text-foreground-muted">{item.text}</Text>;
-    }
-    if (item.kind === "auto") {
-      if (session.autoModel === undefined) return null;
-      const auto = session.autoModel;
-      return (
-        <View className="mx-4 mb-4 overflow-hidden rounded-2xl">
-          <ChoiceRow
-            label={gt({ context: "model picker choice where the server chooses the model" })`Auto`}
-            description={gt`Chooses a model and effort for this task`}
-            selected={auto.picked && session.pendingModel === null}
-            onPress={() => {
-              auto.onPick();
-              presentation.onClose();
-            }}
-            isLast
-          />
-        </View>
-      );
     }
     if (item.kind === "empty") {
       return (
@@ -1618,6 +1622,11 @@ function ThreadSettingsChoiceContent(props: {
             description={row.description}
             isLast={index === submenuContent.rows.length - 1}
             label={row.label}
+            leading={
+              activeDescriptor ? (
+                <EffortGlyph descriptor={activeDescriptor} level={row.id} size={18} />
+              ) : null
+            }
             selected={row.selected}
             disabled={row.disabled}
             onPress={row.onPress}
@@ -1847,7 +1856,7 @@ export function ExistingThreadSettingsRouteScreen({
   );
   const modelSelection = draftSettings.modelSelection ?? selectedThread.modelSelection;
   // Auto still holds the thread's first message: it is no model, and any model may replace it.
-  const onAuto = isAutoModelSelection(modelSelection);
+  const onAuto = isRetiredAutoModel(modelSelection);
   const lockedProviderInstanceId =
     onAuto ||
     threadAllowsProviderSwitch({
@@ -1979,15 +1988,14 @@ export function NewTaskThreadSettingsRouteScreen() {
       selectedModel={flow.selectedModel}
       prompt={flow.prompt}
       onPromptChange={flow.setPrompt}
-      onSelectModel={(option) => flow.setSelectedModelKey(option.key, option.selection.options)}
-      restoreSelection={withRememberedModelOptions}
+      onSelectModel={(option) =>
+        flow.setSelectedModelKey(option.key, option.selection.options, option.effortEdited)
+      }
+      restoreSelection={flow.restoreModelSelection}
       optionDescriptors={optionDescriptors}
       onUpdateOptionSelections={flow.setSelectedModelOptions}
       runtimeMode={flow.runtimeMode}
       onUpdateRuntimeMode={flow.setRuntimeMode}
-      {...(flow.autoModel.offered
-        ? { autoModel: { picked: flow.autoModel.picked, onPick: flow.autoModel.pick } }
-        : {})}
       {...(flow.planFirst ? { planFirst: flow.planFirst } : {})}
       {...(flow.accountChoice ? { accountChoice: flow.accountChoice } : {})}
       onClose={() => navigation.goBack()}

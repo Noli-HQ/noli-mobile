@@ -1,8 +1,9 @@
+import { isRetiredAutoModel } from "../lib/retiredAutoModel";
 import { useComposerAttachmentActions } from "./use-composer-attachment-actions";
 import { errorDisplayMessage } from "@noli/client-runtime/errors";
 import * as Effect from "effect/Effect";
 import * as Dialog from "../components/ui/Dialog";
-import { AuthOrchestrationOperateScope, isAutoModelSelection } from "@noli/contracts";
+import { AuthOrchestrationOperateScope } from "@noli/contracts";
 import { readEnvironmentScope } from "./session";
 import { useAtomValue } from "@effect/atom-react";
 import { compactBeforeSendTokens } from "@noli/client-runtime/state/context-window";
@@ -946,7 +947,7 @@ export function useThreadComposerState(input: {
     // A thread Auto still holds does not plan first, as on the desktop.
     const planFirstArm =
       arm !== undefined &&
-      !isAutoModelSelection(modelSelection) &&
+      !isRetiredAutoModel(modelSelection) &&
       canSendPlanFirstOn(modelSelection.instanceId, serverConfig)
         ? arm
         : undefined;
@@ -956,7 +957,7 @@ export function useThreadComposerState(input: {
       arm !== undefined &&
       planFirstArm === undefined &&
       serverConfig != null &&
-      (isAutoModelSelection(modelSelection) ||
+      (isRetiredAutoModel(modelSelection) ||
         planFirstRuledOut(modelSelection.instanceId, serverConfig))
     )
       disarmPlanFirst(threadKey, arm);

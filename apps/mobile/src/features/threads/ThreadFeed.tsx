@@ -1,3 +1,5 @@
+import { useThreadChipIcons } from "./useThreadChipIcons";
+import { SentPromptMark } from "./SentPromptMark";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
 import { msg, T, useGT, useLocale, useMessages } from "gt-react-native";
 import { m } from "../../i18n/messages";
@@ -49,6 +51,7 @@ import {
 import { ThreadHandoffDivider, ThreadMovedDivider, ThreadHandoffRow } from "./thread-handoff-row";
 import { ThreadTurnRows } from "./thread-turn-rows";
 import { isFallbackMessage } from "./turn-rows";
+import { ReviewSuggestion } from "../friends/ReviewSuggestion";
 import { GuestBubbleTint, GuestMessageName } from "./guestMessageStyle";
 import { LinkRequestCard } from "./LinkRequestCard";
 import { HandoffRequestCard } from "./HandoffRequestCard";
@@ -88,6 +91,7 @@ import {
   type ChatAttachment,
   type ChatFileAttachment,
   type ChatImageAttachment,
+  type ThreadGuestShare,
   type EnvironmentId,
   isThreadMoveMessage,
   type MessageId,
@@ -306,6 +310,7 @@ import {
 import {
   collapsedWorkLogHeight,
   ThreadDisclosureChevron,
+  FinishedWorkGlyph,
   THREAD_DISCLOSURE_TRANSITION_MS,
   ThreadWorkGroupToggle,
   ThreadThinkingRow,
@@ -348,7 +353,6 @@ import {
   useEnvironmentPreviewTunnelOff,
   useLiveThreadLinkLabels,
   useQuietThreadShell,
-  useThreadChipIcons,
 } from "../../state/entities";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useThreadSelection } from "../../state/use-thread-selection";
@@ -448,6 +452,7 @@ export interface ThreadFeedHistoryControls {
 }
 
 export interface ThreadFeedProps {
+  readonly friendShare?: ThreadGuestShare | null | undefined;
   /** The cached messages can be out of date while the thread checks in; they dim until it is current. */
   readonly syncing?: boolean;
   readonly toolCallVisibility?: ToolCallVisibility;
@@ -2031,7 +2036,7 @@ function RunFoldWorking(props: {
       <Text
         key={props.rowSizing.textSizeKey}
         numberOfLines={1}
-        className="shrink font-noli-medium text-sm tabular-nums text-foreground-muted"
+        className="shrink font-chrome text-chrome tabular-nums text-foreground-muted"
       >
         {gt`Working for ${{
           duration:
@@ -2096,10 +2101,11 @@ function RunFoldButton({
         className="min-h-11 min-w-0 flex-1 flex-row items-center gap-2"
         style={{ minHeight: Math.max(TURN_FOLD_HEIGHT - 3.5, rowSizing.estimatedRowHeight) }}
       >
+        {!entry.agentsOnly ? <FinishedWorkGlyph /> : null}
         <Text
           key={rowSizing.textSizeKey}
           numberOfLines={1}
-          className="shrink font-noli-medium text-sm tabular-nums text-foreground-muted"
+          className="shrink font-chrome text-chrome tabular-nums text-foreground-muted"
         >
           {entry.label}
           {error ? ` · ${error}` : ""}
@@ -2191,8 +2197,27 @@ function renderFeedEntry(
   const entry = info.item;
   const { markdownStyles, iconSubtleColor, userBubbleColor, m } = props;
 
-  // Guest links are not carried (Noli removed them), so no guest message ever waits.
-  if (entry.type === "guest-pending") return null;
+  if (entry.type === "guest-pending") {
+    return (
+      <ReviewSuggestion
+        key={entry.id}
+        environmentId={props.environmentId}
+        threadId={props.threadId}
+        shareId={entry.shareId}
+        name={entry.guestName}
+        message={entry.message}
+      >
+        {entry.message.attachments?.length ? (
+          <MessageAttachmentList
+            environmentId={props.environmentId}
+            attachments={entry.message.attachments}
+            onPressPreview={props.onPressPreview}
+            onPlaybackStart={props.onPlaybackStart}
+          />
+        ) : null}
+      </ReviewSuggestion>
+    );
+  }
 
   if (entry.type === "pending-fold") {
     return (
@@ -2206,7 +2231,7 @@ function renderFeedEntry(
           <Text
             key={props.workRowSizing.textSizeKey}
             numberOfLines={1}
-            className="shrink font-noli-medium text-sm text-foreground-muted"
+            className="shrink font-chrome text-chrome text-foreground-muted"
           >
             {m(msg({ context: "message not yet sent" })`Pending`)}
           </Text>
@@ -2249,6 +2274,9 @@ function renderFeedEntry(
   if (entry.type === "thinking") {
     return (
       <ThreadThinkingRow
+        environmentId={props.environmentId}
+        threadId={props.threadId}
+        runId={entry.runId ?? props.unsettledTurnId}
         rowSizing={props.workRowSizing}
         iconSubtleColor={iconSubtleColor}
         label={entry.label}
@@ -2330,6 +2358,8 @@ function renderFeedEntry(
   if (entry.type === "work-toggle") {
     return (
       <ThreadWorkGroupToggle
+        threadId={props.threadId}
+        runId={entry.runId}
         environmentId={props.environmentId}
         rowSizing={props.workRowSizing}
         expanded={entry.expanded}
@@ -2633,6 +2663,7 @@ function renderFeedEntry(
               }}
             >
               {presentation.attribution === "guest" ? <GuestBubbleTint /> : null}
+              {!entry.pendingMessage && foldRowId === null ? <SentPromptMark /> : null}
               {foldRowId !== null ? (
                 <AgentMessageFoldHeader
                   environmentId={senderRef?.environmentId ?? props.environmentId}
@@ -2909,6 +2940,7 @@ function renderFeedEntry(
 
   return (
     <ThreadWorkLog
+      threadId={props.threadId}
       activities={entry.activities}
       continuesWorkLog={entry.continuesWorkLog}
       environmentId={props.environmentId}
@@ -3695,6 +3727,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             ),
           )?.projection.visibleTurnItems ?? [],
           reply,
+          workspaceRoot,
         ).filter((root) => root !== workspaceRoot);
         const agentPaths = agentRoots.map((root) => resolveWorkspaceFilePath(root, relativePath));
         if (agentPaths.length === 0) return relativePath;
@@ -4225,7 +4258,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       { zen: props.toolCallVisibility === "zen" },
       m,
     ),
-    null,
+    props.friendShare ?? null,
     m,
   );
   const pendingFoldMessageId =

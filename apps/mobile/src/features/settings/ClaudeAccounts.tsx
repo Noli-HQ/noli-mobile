@@ -127,7 +127,7 @@ export function ClaudeAccount({
   return (
     <View className={divider ? "border-t border-border-subtle" : undefined}>
       <View className="min-h-16 flex-row items-center gap-3 px-4 py-3">
-        <ProviderIcon provider={provider.driver} size={22} />
+        <ProviderIcon standsFor="account" provider={provider.driver} size={22} />
         <View className="min-w-0 shrink grow gap-0.5">
           <Text textRole="body" className="text-foreground" numberOfLines={1}>
             {name}

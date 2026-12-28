@@ -2,7 +2,7 @@
 
 The [Noli](https://github.com/Noli-HQ/noli) app for iPhone, iPad and Android: follow and steer the coding agents on your own Noli machines from your phone. The phone only controls your machines; it reaches them over Noli Mesh, a Tailscale node inside the app, with no system VPN.
 
-Noli Mobile 0.2 is being rebuilt on the mobile app of Noli 0.2's upstream, renamed, as [`.noli-port/PORT-PLAN.md`](.noli-port/PORT-PLAN.md) describes. Version 0.1.x lives on `main` until the cut-over. Noli Mobile is based on the MIT-licensed source of T3 Code. It is unofficial and is not affiliated with, endorsed by or maintained by T3 Tools, Inc. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Noli Mobile 0.2 uses Noli’s shared client packages and selected changes from upstream. See the [mobile comparison](.noli-port/upstream/decisions.md) and [version ledger](.noli-port/upstream/LEDGER.md). Noli Mobile is based on the MIT-licensed source of T3 Code. It is unofficial and is not affiliated with, endorsed by or maintained by T3 Tools, Inc. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 ## Layout
 

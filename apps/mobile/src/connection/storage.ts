@@ -58,6 +58,8 @@ export const layer = Layer.effectContext(
         Effect.map((document) => document.targets),
         Effect.mapError((error) => targetPersistenceError("list-targets", error)),
       ),
+      // The only route is the current Mesh forward. Never persist a loopback port between sessions.
+      listLastConnectedRoutes: Effect.succeed(new Map()),
       listDisabled: catalog.read.pipe(
         Effect.map((document) => document.disabledEnvironmentIds),
         Effect.mapError((error) => targetPersistenceError("list-disabled-targets", error)),
@@ -78,6 +80,9 @@ export const layer = Layer.effectContext(
             .update((document) => registerConnectionInCatalog(document, registration, routes))
             .pipe(Effect.mapError((error) => targetPersistenceError("register-connection", error))),
       ),
+      setLastConnectedRoute: Effect.fn(
+        "Persistence.ConnectionRegistrationStore.setLastConnectedRoute",
+      )(() => Effect.void),
       setRoutes: Effect.fn("Persistence.ConnectionRegistrationStore.setRoutes")(
         (environmentId, routes) =>
           catalog

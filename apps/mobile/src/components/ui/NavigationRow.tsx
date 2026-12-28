@@ -11,6 +11,7 @@ export function NavigationRow({
   title,
   titleClassName,
   subtitle,
+  subtitleClassName,
   subtitleNumberOfLines,
   subtitleEllipsizeMode,
   leading,
@@ -21,6 +22,7 @@ export function NavigationRow({
   readonly title: string;
   readonly titleClassName?: string;
   readonly subtitle?: string | null;
+  readonly subtitleClassName?: string;
   readonly subtitleNumberOfLines?: ComponentProps<typeof AppText>["numberOfLines"];
   readonly subtitleEllipsizeMode?: ComponentProps<typeof AppText>["ellipsizeMode"];
   readonly leading?: ReactNode;
@@ -49,7 +51,7 @@ export function NavigationRow({
         </AppText>
         {subtitle ? (
           <AppText
-            className="text-sm text-foreground-muted"
+            className={cn("text-sm text-foreground-muted", subtitleClassName)}
             ellipsizeMode={subtitleEllipsizeMode}
             numberOfLines={subtitleNumberOfLines ?? 2}
           >

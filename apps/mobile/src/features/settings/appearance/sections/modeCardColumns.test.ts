@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { DEFAULT_BASE_FONT_SIZE } from "../../../../lib/appearancePreferences";
-import { modeCardColumns } from "./modeCardColumns";
+import { modeCardColumns, themeCardColumns } from "./modeCardColumns";
 
 const BODY = DEFAULT_BASE_FONT_SIZE;
 
@@ -18,5 +18,19 @@ describe("the appearance mode cards", () => {
     expect(modeCardColumns(371, 22, 1)).toBe(2);
     // Smaller text never squeezes the cards below their least width.
     expect(modeCardColumns(343.5, BODY, 0.85)).toBe(2);
+  });
+});
+
+describe("the built-in theme cards", () => {
+  it("keeps each pair of swatches together even with smaller text", () => {
+    expect(themeCardColumns(300, BODY, 1)).toBe(2);
+    expect(themeCardColumns(299, BODY, 0.85)).toBe(1);
+  });
+
+  it("uses a full row when app or OS text sizing crowds the theme names", () => {
+    expect(themeCardColumns(354, BODY, 1.3)).toBe(2);
+    expect(themeCardColumns(354, 22, 1)).toBe(1);
+    expect(themeCardColumns(354, BODY, 2)).toBe(1);
+    expect(themeCardColumns(600, BODY, 2)).toBe(2);
   });
 });

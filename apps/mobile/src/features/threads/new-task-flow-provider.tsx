@@ -1,3 +1,4 @@
+import { autoEffortOptionId, onAutoEffort, withDefaultAutoEffort } from "@noli/shared/autoEffort";
 import { ActiveNewTaskContext } from "../../state/active-new-task";
 import { orderPinnedEnvironmentsFirst } from "@noli/client-runtime/state/presentation";
 import { errorDisplayMessage } from "@noli/client-runtime/errors";
@@ -19,7 +20,6 @@ import type {
   ServerProvider,
 } from "@noli/contracts";
 import {
-  AUTO_MODEL_SELECTION,
   CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
   MessageId,
@@ -59,8 +59,6 @@ import {
   usePlanFirstArmed,
 } from "../../state/plan-first-arms";
 import type { AccountChoice } from "../../lib/any-account-picker";
-import { setAutoModelChoice, useAutoModelChoice } from "../../state/auto-model-picks";
-import { draftOnAutoFor } from "../../state/use-draft-auto-model";
 import { projectEnvironment } from "../../state/projects";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentQuery } from "../../state/query";
@@ -229,19 +227,12 @@ type NewTaskFlowContextValue = {
   readonly selectEnvironment: (environmentId: EnvironmentId) => void;
   readonly switchEnvironment: (environmentId: EnvironmentId) => Promise<boolean>;
   readonly switchingToEnvironmentId: EnvironmentId | null;
+  readonly restoreModelSelection: (selection: ModelSelection) => ModelSelection;
   readonly setSelectedModelKey: (
     key: string | null,
     options?: ReadonlyArray<ProviderOptionSelection>,
+    effortEdited?: boolean,
   ) => void;
-  /**
-   * Auto for this draft, where the machine offers it: it chooses a model and effort for the first
-   * message. `selectedModel` stays the fallback; picking a model or an option leaves Auto.
-   */
-  readonly autoModel: {
-    readonly offered: boolean;
-    readonly picked: boolean;
-    readonly pick: () => void;
-  };
   /** Automatic or one account, on a harness routed across accounts; null otherwise. */
   readonly accountChoice: {
     readonly choice: AccountChoice;
@@ -276,6 +267,7 @@ type NewTaskFlowContextValue = {
   readonly setRuntimeMode: (value: RuntimeMode) => void;
   readonly setSelectedModelOptions: (
     value: ReadonlyArray<ProviderOptionSelection> | undefined,
+    effortEdited?: boolean,
   ) => void;
   readonly setExpandedProvider: (value: string | null) => void;
 };
@@ -429,7 +421,6 @@ export function NewTaskFlowProvider(
   const selectedProjectDraft = useComposerDraft(selectedProjectDraftKey);
   // These hooks stay above `buildModelOptions`: the compiler drops the model options' cache when a
   // hook runs between it and `groupByProvider(modelOptions)`, their last use it can't prove reads.
-  const autoModelChoice = useAutoModelChoice(selectedProjectDraftKey);
   const planFirstArmed = usePlanFirstArmed(selectedProjectDraftKey);
   const prompt = selectedProjectDraft.text;
   const attachments = selectedProjectDraft.attachments;
@@ -547,7 +538,16 @@ export function NewTaskFlowProvider(
   const selectedDefaultModel =
     pickedModelSelection ??
     implicitNewTaskModelSelection(selectedEnvironmentServerConfig, selectedProject?.id ?? null);
-  const selectedModel = selectNewThreadModel(selectedDefaultModel);
+  const resolvedModel = selectNewThreadModel(selectedDefaultModel);
+  const selectedModel =
+    resolvedModel && !draftModelSelection && selectedEnvironmentServerConfig
+      ? withDefaultAutoEffort(
+          resolvedModel,
+          selectedEnvironmentServerConfig.settings,
+          selectedEnvironmentServerConfig.providers,
+          workspaceCwd,
+        )
+      : resolvedModel;
   // The model the task runs on, where the usage fallback may have moved it, keeps a row and so its
   // controls, even where it is hidden; the default's row keeps its harness listed beside it.
   const modelOptions = buildModelOptions(
@@ -573,13 +573,6 @@ export function NewTaskFlowProvider(
     selectedEnvironmentServerConfig?.providers.find(
       (provider) => provider.instanceId === selectedModel?.instanceId,
     ) ?? null;
-  const autoModelOffered = selectedEnvironmentServerConfig?.autoModel === true;
-  const autoModelPicked = draftOnAutoFor({
-    draftKey: selectedProjectDraftKey,
-    serverConfig: selectedEnvironmentServerConfig,
-    choice: autoModelChoice,
-    draftModelSelection: selectedProjectDraft.modelSelection,
-  });
   const prewalkFrom = selectedEnvironmentServerConfig?.settings.accountRouting.prewalk.from;
   const prewalkProviders = selectedEnvironmentServerConfig?.providers ?? [];
   const planFirst =
@@ -596,15 +589,45 @@ export function NewTaskFlowProvider(
           }
         : null
       : null;
-  const pickAutoModel = () => {
-    if (!selectedProjectDraftKey) return;
-    setAutoModelChoice(selectedProjectDraftKey, true);
-    // As on the desktop, a thread on Auto does not plan first.
-    disarmPlanFirst(selectedProjectDraftKey);
+  // As on desktop, Auto follows a new draft across models until a level is chosen.
+  const defaultEffortForPick = (picked: ModelSelection) => {
+    const config = selectedEnvironmentServerConfig;
+    if (
+      !config ||
+      (selectedModel &&
+        !onAutoEffort(selectedModel) &&
+        autoEffortOptionId(config.providers, selectedModel, workspaceCwd) !== undefined)
+    ) {
+      return picked;
+    }
+    return withDefaultAutoEffort(picked, config.settings, config.providers, workspaceCwd);
+  };
+  const restoreModelSelection = (selection: ModelSelection) =>
+    defaultEffortForPick(withRememberedModelOptions(selection));
+  // Auto can come from the new-thread default. Editing the tier must not save
+  // that default over a remembered effort, even after reopening the sheet.
+  const modelPreference = (picked: ModelSelection, effortEdited: boolean) => {
+    if (effortEdited || !onAutoEffort(picked) || !selectedEnvironmentServerConfig) return picked;
+    const { instanceId, model } = picked;
+    const remembered = withRememberedModelOptions<ModelSelection>({ instanceId, model });
+    if (defaultEffortForPick(remembered) === remembered) return picked;
+    const effortId = autoEffortOptionId(
+      selectedEnvironmentServerConfig.providers,
+      picked,
+      workspaceCwd,
+    );
+    return {
+      ...picked,
+      options: [
+        ...(picked.options ?? []).filter((o) => o.id !== effortId),
+        ...(remembered.options ?? []).filter((o) => o.id === effortId),
+      ],
+    };
   };
   const setSelectedModelKey = (
     key: string | null,
     options?: ReadonlyArray<ProviderOptionSelection>,
+    effortEdited = false,
   ) => {
     if (!key || !selectedProjectDraftKey) {
       return;
@@ -614,28 +637,28 @@ export function NewTaskFlowProvider(
       return;
     }
     applyModelSelection(
-      options ? { ...option.selection, options } : withRememberedModelOptions(option.selection),
+      options ? { ...option.selection, options } : restoreModelSelection(option.selection),
+      effortEdited,
     );
   };
-  const applyModelSelection = (selection: ModelSelection) => {
+  const applyModelSelection = (selection: ModelSelection, effortEdited = false) => {
     if (!selectedProjectDraftKey) return;
-    rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
+    const preference = modelPreference(selection, effortEdited);
+    rememberModelOptions(preference.instanceId, preference.model, preference.options ?? []);
     updateComposerDraftSettings(selectedProjectDraftKey, { modelSelection: selection });
-    setStickyComposerModelSelection(selection);
-    setAutoModelChoice(selectedProjectDraftKey, false);
+    setStickyComposerModelSelection(preference);
     // A manual pick wins over Plan first, as on the desktop.
     disarmPlanFirst(selectedProjectDraftKey);
   };
   // The desktop picker's Account choice: Automatic, or one account of a routed harness.
-  const accountChoice =
-    selectedModel && !autoModelPicked
-      ? buildAccountChoice(
-          selectedEnvironmentServerConfig,
-          selectedModel,
-          undefined,
-          selectedProject?.id ?? null,
-        )
-      : null;
+  const accountChoice = selectedModel
+    ? buildAccountChoice(
+        selectedEnvironmentServerConfig,
+        selectedModel,
+        undefined,
+        selectedProject?.id ?? null,
+      )
+    : null;
   const pickAccount = (instanceId: ProviderInstanceId) => {
     if (!selectedModel) return;
     const selection = selectionOnAccount(
@@ -645,17 +668,16 @@ export function NewTaskFlowProvider(
     );
     if (selection === null) return;
     // A pick that lands on another model brings back that model's options, as a model pick does.
-    applyModelSelection(
-      selection.model === selectedModel.model ? selection : withRememberedModelOptions(selection),
-    );
+    if (selection.model === selectedModel.model) applyModelSelection(selection);
+    else applyModelSelection(restoreModelSelection(selection));
   };
-  const setSelectedModelOptions = (options: ReadonlyArray<ProviderOptionSelection> | undefined) => {
+  const setSelectedModelOptions = (
+    options: ReadonlyArray<ProviderOptionSelection> | undefined,
+    effortEdited = false,
+  ) => {
     if (!selectedModel || !selectedProjectDraftKey) {
       return;
     }
-    // As on the desktop, choosing an option of the model is choosing that model over Auto.
-    setAutoModelChoice(selectedProjectDraftKey, false);
-    rememberModelOptions(selectedModel.instanceId, selectedModel.model, options ?? []);
     const nextSelection: ModelSelection = options
       ? { ...selectedModel, options }
       : {
@@ -665,7 +687,9 @@ export function NewTaskFlowProvider(
     updateComposerDraftSettings(selectedProjectDraftKey, {
       modelSelection: nextSelection,
     });
-    setStickyComposerModelSelection(nextSelection);
+    const preference = modelPreference(nextSelection, effortEdited);
+    rememberModelOptions(preference.instanceId, preference.model, preference.options ?? []);
+    setStickyComposerModelSelection(preference);
   };
 
   const providerGroups = groupByProvider(modelOptions);
@@ -965,7 +989,6 @@ export function NewTaskFlowProvider(
     const workspaceSelection = resolveWorkspaceSelection(draft.workspaceSelection);
     const mode = workspaceSelection.mode;
     const planFirst =
-      !autoModelPicked &&
       readPlanFirstArm(selectedProjectDraftKey) !== undefined &&
       canSendPlanFirstOn(draftModelSelection.instanceId, selectedEnvironmentServerConfig);
     return {
@@ -976,8 +999,7 @@ export function NewTaskFlowProvider(
       text,
       attachments: draft.attachments,
       context: draft.context,
-      // Auto replaces the draft's model only here: its first message, and the thread it creates.
-      modelSelection: autoModelPicked ? AUTO_MODEL_SELECTION : draftModelSelection,
+      modelSelection: draftModelSelection,
       runtimeMode: resolveNewThreadRuntimeMode(
         draft.runtimeMode,
         defaultRuntimeMode,
@@ -1146,8 +1168,8 @@ export function NewTaskFlowProvider(
     selectEnvironment,
     switchEnvironment,
     switchingToEnvironmentId,
+    restoreModelSelection,
     setSelectedModelKey,
-    autoModel: { offered: autoModelOffered, picked: autoModelPicked, pick: pickAutoModel },
     planFirst,
     accountChoice: accountChoice === null ? null : { choice: accountChoice, onPick: pickAccount },
     setWorkspaceMode,

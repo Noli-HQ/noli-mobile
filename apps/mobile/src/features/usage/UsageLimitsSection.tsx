@@ -29,7 +29,7 @@ import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProviderIcon } from "../../components/ProviderIcon";
-import { m as resolveNow, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -177,7 +177,7 @@ export function AccountLimits(props: {
       }
     >
       <View className="flex-row items-center gap-2">
-        <ProviderIcon provider={props.driver} size={16} />
+        <ProviderIcon standsFor="account" provider={props.driver} size={16} />
         <View className="min-w-0 flex-1 flex-row items-baseline gap-2">
           <Text className="text-base font-noli-medium text-foreground">{props.label}</Text>
           {props.instanceLabel !== props.label ? (
@@ -248,17 +248,17 @@ export function ResetCredits(props: {
     const result = await consume({ environmentId, input: choice.input });
     setBusy(false);
     if (result._tag === "Success") {
-      setStatus(result.value.warning ?? resolveNow(OUTCOME_TEXT[result.value.outcome]));
+      setStatus(result.value.warning ?? m(OUTCOME_TEXT[result.value.outcome]));
       return;
     }
-    setStatus(resetCreditFailureText(result, resolveNow));
+    setStatus(resetCreditFailureText(result, m));
   };
 
   const confirm = (choice: ResetCreditChoice) => {
     if (!readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
-    Dialog.alert(resolveNow(msg("Use a reset credit?")), choice.confirmDescription, [
-      { text: resolveNow(msg("Cancel")), style: "cancel" },
-      { text: resolveNow(msg("Use credit")), onPress: () => void redeem(choice) },
+    Dialog.alert(m(msg("Use a reset credit?")), choice.confirmDescription, [
+      { text: m(msg("Cancel")), style: "cancel" },
+      { text: m(msg("Use credit")), onPress: () => void redeem(choice) },
     ]);
   };
 

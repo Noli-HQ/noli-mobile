@@ -244,6 +244,20 @@ export function keptQueuedEditAttachments(
   return kept.length === edit.existingAttachments.length ? edit.existingAttachments : kept;
 }
 
+/** The content Send will use, including existing queued images without an inline chip.
+ * Read from the live edit, since the retained strip can change before React renders it. */
+export function readComposerSendContent(draftKey: string, threadKey: string | null) {
+  const draft = getComposerDraftSnapshot(draftKey);
+  const edit = threadKey === null ? null : getQueuedRunEdit(threadKey);
+  const kept = edit ? keptQueuedEditAttachments(edit, draft.context) : [];
+  return JSON.stringify([
+    draft.text,
+    draft.attachments.map(({ id }) => id),
+    edit?.runId,
+    kept.map(({ id }) => id),
+  ]);
+}
+
 /** Attachments replace wholesale; resend kept server attachments with uploads in composer order. */
 export function resolveQueuedEditPayload(input: {
   readonly edit: QueuedRunEdit;

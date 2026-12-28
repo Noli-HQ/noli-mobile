@@ -1,7 +1,8 @@
 import { resolveLocaleSelection } from "@noli/client-runtime/locales";
 import { useAtomValue } from "@effect/atom-react";
-import { getNativeLocales, GTProvider, useLocale } from "gt-react-native";
-import { useState, type ReactNode } from "react";
+import { getNativeLocales, GTProvider, useLocale, useMessages } from "gt-react-native";
+import { setDisplayedMessages } from "./messages";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { View } from "react-native";
 
 import { mobilePreferencesAtom } from "../state/preferences";
@@ -43,6 +44,12 @@ function DisplayedLocale(props: {
   readonly children: ReactNode;
 }) {
   const displayedLocale = useLocale();
+  const messages = useMessages();
+  // oxlint-disable-next-line noli/no-unreasoned-state-sync -- Non-React alerts must use the same catalog as the committed screen.
+  useLayoutEffect(
+    () => setDisplayedMessages(messages, displayedLocale),
+    [messages, displayedLocale],
+  );
   const [formattingLocale, setFormattingLocale] = useState(props.formattingLocale);
   if (displayedLocale === props.catalogLocale && formattingLocale !== props.formattingLocale) {
     setFormattingLocale(props.formattingLocale);

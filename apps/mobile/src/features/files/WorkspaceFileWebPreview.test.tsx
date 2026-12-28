@@ -7,6 +7,12 @@ type ShouldStartLoad = (request: { url: string; isTopFrame?: boolean }) => boole
 const webView = vi.hoisted(() => ({ shouldStartLoad: null as ShouldStartLoad | null }));
 const openURL = vi.hoisted(() => vi.fn(async () => {}));
 
+// Native WebView storage is exercised separately by the session and Android module tests.
+vi.mock("../../lib/webViewSession", () => ({
+  NOLI_WEB_VIEW: { incognito: false, cacheEnabled: false },
+  WebViewSession: ({ children }: { readonly children?: ReactNode }) => children,
+}));
+
 vi.mock("react-native", () => {
   const Slot = (props: { readonly children?: ReactNode }) => <div>{props.children}</div>;
   return {

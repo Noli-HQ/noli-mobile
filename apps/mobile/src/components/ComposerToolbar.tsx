@@ -52,6 +52,7 @@ export function ComposerInlineControl(props: {
   readonly showChevron?: boolean;
 }) {
   const { scale, smallIconSize } = useAndroidControlSizing();
+  const focus = useFocusMark({});
   const reducedMotion = useReducedMotion();
   // Keep the picker anchored to its parent while the editor changes height.
   const animatesLabel = props.iconOnly !== undefined;
@@ -64,6 +65,8 @@ export function ComposerInlineControl(props: {
       }}
     >
       <Pressable
+        onFocus={focus.onFocus}
+        onBlur={focus.onBlur}
         accessibilityLabel={props.accessibilityLabel ?? props.label}
         accessibilityHint={props.accessibilityHint}
         accessibilityRole={props.static ? undefined : "button"}
@@ -77,8 +80,8 @@ export function ComposerInlineControl(props: {
       >
         {props.renderIcon ? (
           <View
-            className="size-4 shrink-0 items-center justify-center"
-            style={{ width: iconSize, height: iconSize }}
+            className="shrink-0 items-center justify-center"
+            style={{ minWidth: iconSize, height: iconSize }}
           >
             {props.renderIcon(iconSize)}
           </View>
@@ -128,6 +131,7 @@ export function ComposerInlineControl(props: {
             {props.suffix}
           </View>
         ) : null}
+        <FocusMark visible={focus.focused} />
         {props.showChevron === false ? null : (
           <SymbolView
             name={props.chevronDirection === "right" ? "chevron.right" : "chevron.down"}

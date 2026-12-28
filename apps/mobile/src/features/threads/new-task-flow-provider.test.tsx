@@ -7,6 +7,7 @@ import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   ProjectId,
+  ProviderInstanceId,
   type VcsListRefsResult,
 } from "@noli/contracts";
 import * as Effect from "effect/Effect";
@@ -20,6 +21,7 @@ import { expect, it, vi } from "vite-plus/test";
 import type { ComposerDraft } from "../../state/use-composer-drafts";
 
 const mocks = vi.hoisted(() => ({
+  sticky: vi.fn(),
   restoreModelOptions: vi.fn((value: unknown) => value),
   projects: vi.fn(),
   status: vi.fn(),
@@ -101,7 +103,7 @@ vi.mock("../../state/use-composer-drafts", () => ({
   appendComposerDraftAttachments: vi.fn(),
   removeComposerDraftAttachment: vi.fn(),
   replaceComposerDraftAttachments: vi.fn(),
-  setStickyComposerModelSelection: vi.fn(),
+  setStickyComposerModelSelection: mocks.sticky,
   setComposerDraftContext: vi.fn(),
   scheduleUnusedComposerAttachmentCleanup: vi.fn(),
   isComposerDraftEmpty: (draft: ComposerDraft) =>
@@ -148,6 +150,8 @@ function setup() {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   vi.clearAllMocks();
+  mocks.restoreModelOptions.mockReset();
+  mocks.serverConfig.mockReset();
   mocks.appActive.clear();
   mocks.repositoryChoices.mockReturnValue({
     choices: [],
@@ -486,3 +490,191 @@ it("saves the effort chosen in the picker over the previously remembered effort"
     options,
   });
 });
+
+const routing = DEFAULT_SERVER_SETTINGS.accountRouting;
+const autoSettings = {
+  ...DEFAULT_SERVER_SETTINGS,
+  autoEffortEnabled: true,
+  accountRouting: {
+    ...routing,
+    autoEffort: { ...routing.autoEffort, forNewThreads: true },
+  },
+};
+const effortModel = (slug: string, auto = true) => ({
+  slug,
+  name: slug,
+  isCustom: false,
+  capabilities: auto
+    ? {
+        optionDescriptors: [
+          {
+            id: "effort",
+            type: "select",
+            label: "Reasoning",
+            options: [
+              { id: "auto", label: "Auto" },
+              { id: "high", label: "High" },
+            ],
+          },
+        ],
+      }
+    : null,
+});
+const effortProvider = (instanceId: string, ...models: ReturnType<typeof effortModel>[]) => ({
+  instanceId,
+  driver: "codex",
+  displayName: instanceId,
+  enabled: true,
+  installed: true,
+  auth: { status: "authenticated" },
+  models,
+});
+const high = { id: "effort", value: "high" };
+const auto = { id: "effort", value: "auto" };
+const other = { id: "speed", value: "fast" };
+
+it.each([
+  { mode: "Auto", supports: true, expected: auto },
+  { mode: "unavailable", supports: false, expected: auto },
+  { mode: "manual", supports: true, expected: high },
+  { mode: "disabled", supports: true, expected: high },
+])(
+  "restores a picked model's options with the previous effort $mode",
+  async ({ mode, supports, expected }) => {
+    using screen = setup();
+    mocks.serverConfig.mockReturnValue({
+      settings: mode === "disabled" ? DEFAULT_SERVER_SETTINGS : autoSettings,
+      providers: [effortProvider("codex", effortModel("a", supports), effortModel("b"))],
+    });
+    await screen.render(true);
+    expect(screen.current.selectedModel?.model).toBe("a");
+    if (mode === "manual") act(() => screen.current.setSelectedModelOptions([high]));
+    const picked = screen.current.modelOptions.find((option) => option.selection.model === "b")!;
+    mocks.restoreModelOptions.mockReturnValue({ ...picked.selection, options: [other, high] });
+    const staged = screen.current.restoreModelSelection(picked.selection);
+    expect(staged.options).toEqual([other, expected]);
+    act(() =>
+      screen.current.setSelectedModelKey(picked.key, mode === "Auto" ? staged.options : undefined),
+    );
+    expect(screen.snapshot(screen.current.draftKey).modelSelection).toEqual(staged);
+    expect(mocks.sticky).toHaveBeenLastCalledWith({ ...picked.selection, options: [other, high] });
+  },
+);
+
+it("saves an edited service tier without persisting the draft's implicit Auto effort", async () => {
+  using screen = setup();
+  mocks.serverConfig.mockReturnValue({
+    settings: autoSettings,
+    providers: [effortProvider("codex", effortModel("a"), effortModel("b"))],
+  });
+  await screen.render(true);
+  const selection = { instanceId: "codex", model: "b" };
+  mocks.restoreModelOptions.mockReturnValue({ ...selection, options: [high] });
+  act(() => screen.current.setSelectedModelKey("codex:b", [auto, other]));
+  expect(screen.current.selectedModel?.options).toEqual([auto, other]);
+  expect(mocks.sticky).toHaveBeenLastCalledWith({ ...selection, options: [other, high] });
+});
+
+it("keeps remembered effort when the applied model's tier changes after reopening the sheet", async () => {
+  using screen = setup();
+  mocks.serverConfig.mockReturnValue({
+    settings: autoSettings,
+    providers: [effortProvider("codex", effortModel("a"), effortModel("b"))],
+  });
+  await screen.render(true);
+  const selection = { instanceId: "codex", model: "b" };
+  mocks.restoreModelOptions.mockReturnValue({ ...selection, options: [high] });
+  act(() => screen.current.setSelectedModelKey("codex:b", [auto]));
+  await screen.render(true);
+  act(() => screen.current.setSelectedModelOptions([auto, other], false));
+  expect(screen.current.selectedModel?.options).toEqual([auto, other]);
+  expect(mocks.sticky).toHaveBeenLastCalledWith({ ...selection, options: [other, high] });
+});
+
+it.each(["staged", "applied"])(
+  "remembers Auto when explicitly chosen on a %s model",
+  async (when) => {
+    using screen = setup();
+    mocks.serverConfig.mockReturnValue({
+      settings: autoSettings,
+      providers: [effortProvider("codex", effortModel("a"), effortModel("b"))],
+    });
+    await screen.render(true);
+    const selection = { instanceId: "codex", model: "b" };
+    mocks.restoreModelOptions.mockReturnValue({ ...selection, options: [high] });
+    act(() => screen.current.setSelectedModelKey("codex:b", [auto], when === "staged"));
+    if (when === "applied") act(() => screen.current.setSelectedModelOptions([auto], true));
+    expect(mocks.sticky).toHaveBeenLastCalledWith({ ...selection, options: [auto] });
+  },
+);
+
+it("keeps a manual level picked in the sheet even when the new model opened on Auto", async () => {
+  using screen = setup();
+  mocks.serverConfig.mockReturnValue({
+    settings: autoSettings,
+    providers: [effortProvider("codex", effortModel("a"), effortModel("b"))],
+  });
+  await screen.render(true);
+  act(() => screen.current.setSelectedModelKey("codex:b", [high]));
+  expect(screen.current.selectedModel?.options).toEqual([high]);
+});
+
+it("takes Auto along when an account pick changes models", async () => {
+  using screen = setup();
+  const work = ProviderInstanceId.make("account-00000000-0000-4000-8000-00000000000a");
+  mocks.serverConfig.mockReturnValue({
+    settings: autoSettings,
+    providers: [
+      effortProvider("codex", effortModel("a")),
+      effortProvider(work, effortModel("b")),
+      effortProvider("account-00000000-0000-4000-8000-00000000000b", effortModel("a")),
+    ],
+  });
+  await screen.render(true);
+  act(() => screen.current.accountChoice!.onPick(work));
+  expect(screen.current.selectedModel).toMatchObject({
+    instanceId: work,
+    model: "b",
+    options: [auto],
+  });
+});
+
+it.each([true, false])(
+  "uses the existing worktree's Auto effort capability (%s) when the project root differs",
+  async (supported) => {
+    using screen = setup();
+    const project = screen.projects[0]!;
+    const worktreePath = "/worktrees/feature";
+    const models = (auto: boolean) => [effortModel("test-model", auto)];
+    mocks.serverConfig.mockReturnValue({
+      settings: autoSettings,
+      providers: [
+        {
+          instanceId: "codex",
+          driver: "codex",
+          enabled: true,
+          installed: true,
+          auth: { status: "authenticated" },
+          models: models(false),
+          workspaceSnapshots: [
+            { cwd: project.workspaceRoot, models: models(!supported) },
+            { cwd: worktreePath, models: models(supported) },
+          ],
+        },
+      ],
+    });
+    const draft = mocks.createDraft({
+      environmentId: project.environmentId,
+      projectId: project.id,
+    });
+    mocks.writeSettings(draft, {
+      workspaceSelection: { mode: "local", branch: "feature", worktreePath },
+    });
+    await screen.render(true, undefined, draft);
+    expect(screen.current.workspaceCwd).toBe(worktreePath);
+    expect(screen.current.selectedModel?.model).toBe("test-model");
+    expect(screen.current.selectedModel?.options ?? []).toEqual(
+      supported ? [{ id: "effort", value: "auto" }] : [],
+    );
+  },
+);

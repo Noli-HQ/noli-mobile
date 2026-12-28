@@ -1,4 +1,5 @@
 import type { SubagentPillSegment } from "@noli/client-runtime/state/thread-subagents";
+import { STATUS_GLYPHS } from "@noli/shared/brand/glyphs";
 import { useGT, plural, part } from "gt-react-native";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { type LayoutChangeEvent, Pressable, useWindowDimensions, View } from "react-native";
@@ -15,6 +16,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { BobbingGhost } from "../../components/brand/BobbingGhost";
+import { BrailleGlyph } from "../../components/brand/BrailleGlyph";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -209,7 +211,10 @@ export function FloatingWorkingControl(props: {
           className="h-11 flex-row items-center px-3 active:opacity-70"
         >
           {hasStatus ? <View className="absolute left-0 h-4 w-px bg-border" /> : null}
-          <Text className="shrink font-noli-medium text-xs text-foreground" numberOfLines={1}>
+          <Text
+            className="shrink font-chrome-medium text-chrome-sm text-foreground"
+            numberOfLines={1}
+          >
             {extensionStatus.label}
           </Text>
         </Pressable>
@@ -230,7 +235,10 @@ export function FloatingWorkingControl(props: {
                 onPress={action.onPress}
                 className={`h-11 items-center justify-center px-3 active:opacity-70 ${action.disabled ? "opacity-50" : ""}`}
               >
-                <Text className="font-noli-medium text-xs text-foreground" numberOfLines={1}>
+                <Text
+                  className="font-chrome-medium text-chrome-sm text-foreground"
+                  numberOfLines={1}
+                >
                   {action.label}
                 </Text>
               </Pressable>
@@ -267,7 +275,7 @@ export function FloatingWorkingControl(props: {
           ) : (
             <SymbolView name="ghost" size={13} tintColorClassName="accent-foreground" />
           )}
-          <Text className="font-noli-medium text-xs tabular-nums" numberOfLines={1}>
+          <Text className="font-chrome-medium text-chrome-sm tabular-nums" numberOfLines={1}>
             {agents.label}
           </Text>
         </Pressable>
@@ -292,7 +300,7 @@ export function FloatingWorkingControl(props: {
             <View className="absolute left-0 h-4 w-px bg-border" />
           ) : null}
           <SymbolView name="list.number" size={13} tintColorClassName="accent-foreground" />
-          <Text className="shrink font-noli-medium text-xs tabular-nums" numberOfLines={1}>
+          <Text className="shrink font-chrome-medium text-chrome-sm tabular-nums" numberOfLines={1}>
             {gt`${plural(
               { count: props.queuedCount },
               {
@@ -370,7 +378,10 @@ function FloatingStatusLabel(props: {
         className="gap-1.5"
         animated={false}
       >
-        <Text className="shrink font-noli-medium text-xs text-foreground" numberOfLines={1}>
+        <Text
+          className="shrink font-chrome-medium text-chrome-sm text-foreground"
+          numberOfLines={1}
+        >
           {props.status.label}
         </Text>
         <SymbolView name="chevron.down" size={10} tintColorClassName="accent-foreground" />
@@ -388,7 +399,10 @@ function FloatingStatusLabel(props: {
         onPress={props.status.onPress}
       >
         <SymbolView name="text.bubble" size={13} tintColorClassName="accent-foreground" />
-        <Text className="shrink font-noli-medium text-xs text-foreground" numberOfLines={1}>
+        <Text
+          className="shrink font-chrome-medium text-chrome-sm text-foreground"
+          numberOfLines={1}
+        >
           {props.status.label}
         </Text>
       </StatusLabelRow>
@@ -404,9 +418,13 @@ function FloatingStatusLabel(props: {
         onLayout={props.onLayout}
         onPress={props.status.onPress}
       >
-        <View className="h-2 w-2 rounded-full bg-red-500" />
+        <BrailleGlyph
+          pattern={STATUS_GLYPHS.offline}
+          size={14}
+          tintColorClassName="accent-instrument-hot"
+        />
         <Text
-          className="max-w-[260px] shrink font-noli-medium text-xs text-foreground"
+          className="max-w-[260px] shrink font-chrome-medium text-chrome-sm text-foreground"
           numberOfLines={1}
         >
           {props.status.label}
@@ -432,7 +450,10 @@ function FloatingStatusLabel(props: {
         ) : (
           <AppActivityIndicator size="small" colorClassName="accent-icon-muted" />
         )}
-        <Text className="shrink font-noli-medium text-xs text-foreground" numberOfLines={1}>
+        <Text
+          className="shrink font-chrome-medium text-chrome-sm text-foreground"
+          numberOfLines={1}
+        >
           {props.status.label}
         </Text>
       </StatusLabelRow>
@@ -440,6 +461,8 @@ function FloatingStatusLabel(props: {
   }
   if (props.status.kind === "goal") {
     const inlineObjective = props.status.objective.replace(/\s+/gu, " ").trim();
+    // Keep one measured line. Only the provider's usage list has separators, never rewrite the objective.
+    const usage = props.status.usage?.replaceAll(" · ", "\u2002");
     return (
       <StatusLabelRow
         key="goal"
@@ -457,18 +480,20 @@ function FloatingStatusLabel(props: {
           type="monochrome"
         />
         <Text
-          className="shrink font-noli-medium text-xs text-foreground tabular-nums"
+          className="shrink font-chrome-medium text-chrome-sm text-foreground tabular-nums"
           numberOfLines={1}
         >
           {props.status.label}
-          {props.status.usage !== null ? (
-            <Text className="font-noli-medium text-xs text-foreground-muted">
-              {` · ${props.status.usage}`}
+          {usage ? (
+            <Text className="font-chrome text-chrome-sm text-foreground-muted">
+              {"\u2002"}
+              {usage}
             </Text>
           ) : null}
           {inlineObjective.length > 0 ? (
-            <Text className="font-noli-regular text-xs text-foreground-muted">
-              {` · ${inlineObjective}`}
+            <Text className="font-sans text-xs text-foreground-muted">
+              {"\u2002"}
+              {inlineObjective}
             </Text>
           ) : null}
         </Text>
@@ -490,7 +515,7 @@ function FloatingStatusLabel(props: {
       />
       <ShimmeringWorkContent
         className="flex-none"
-        textClassName="font-noli-medium"
+        textClassName="font-chrome-medium text-chrome-sm"
         compact
         icon="arrow.triangle.branch"
         iconSubtleColor="transparent"

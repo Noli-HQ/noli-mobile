@@ -13,6 +13,7 @@ export const brandClock = {
   spinner: makeMutable(0),
   runningSpinner: makeMutable(0),
   held: makeMutable(1),
+  effort: makeMutable(0),
   ghost: makeMutable(ghostBobFrame(0)),
 };
 

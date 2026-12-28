@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
-  AUTO_MODEL_SELECTION,
+  RETIRED_AUTO_MODEL_INSTANCE_ID,
   CommandId,
   EnvironmentId,
   MessageId,
@@ -123,7 +123,10 @@ describe("editing a pending message", () => {
     expect(state.draft.modelSelection).toEqual(chosen);
     state.draft = { ...state.draft, modelSelection: undefined };
     expect(
-      await editPendingThreadMessage({ ...message, modelSelection: AUTO_MODEL_SELECTION }),
+      await editPendingThreadMessage({
+        ...message,
+        modelSelection: { instanceId: RETIRED_AUTO_MODEL_INSTANCE_ID, model: "auto" },
+      }),
     ).toBe(true);
     expect(state.draft.modelSelection).toBeUndefined();
   });

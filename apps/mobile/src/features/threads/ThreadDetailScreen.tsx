@@ -1,3 +1,9 @@
+import type { NativeImagePaste } from "../../state/use-composer-attachment-actions";
+import { FORK_UNAVAILABLE } from "@noli/client-runtime/state/composer-dispatch";
+import { watchShownPage } from "./threadForkNavigation";
+import { useForkFromRun } from "./useForkFromRun";
+import { getQueuedRunEdit } from "../../state/queued-run-edit";
+import { resolveLatestForkTarget } from "@noli/client-runtime/state/threads";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { errorDisplayMessage } from "@noli/client-runtime/errors";
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
@@ -57,6 +63,7 @@ import {
 } from "../../lib/reserved-regions";
 import type {
   EnvironmentId,
+  ThreadGuestShare,
   MessageId,
   RuntimeRequestId,
   ScopedThreadRef,
@@ -90,7 +97,8 @@ import {
   formatModelSelectionEffort,
   type ProviderSubagentStatus,
 } from "@noli/client-runtime/state/thread-execution";
-import { formatModelSlugName, resolveSelectableModel } from "@noli/shared/model";
+import { formatModelSlugName } from "@noli/shared/model";
+import { modelOnProvider } from "../../lib/modelIdentity";
 import { AuthOrchestrationOperateScope, isProviderNativeSubagentThread } from "@noli/contracts";
 import type { QueuedRunEdit } from "../../state/queued-run-edit";
 import type { FollowUpBehavior } from "../../lib/followUpBehavior";
@@ -263,6 +271,7 @@ export interface ThreadDetailScreenProps {
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
   readonly canOperateThread: boolean;
   readonly selectedThread: EnvironmentThreadShell;
+  readonly friendShare?: ThreadGuestShare | null;
   /** Use this for detail reads; it stays null until queued creation reaches the server. */
   readonly selectedThreadDetailRef: ScopedThreadRef | null;
   readonly onOpenAgentsInspector?: () => void;
@@ -324,7 +333,7 @@ export interface ThreadDetailScreenProps {
   readonly onChangeDraftMessage: (value: string) => void;
   readonly onPickDraftMedia: (source: ComposerMediaSource) => Promise<void>;
   readonly onPickDraftFiles: () => Promise<void>;
-  readonly onNativePasteImages: (uris: ReadonlyArray<string>) => Promise<boolean>;
+  readonly onNativePasteImages: NativeImagePaste;
   readonly onAttachPreviewFile?: AttachPreviewFile;
   readonly onNativePasteText: (paste: ComposerTextPaste) => Promise<void>;
   readonly onRemoveDraftImage: (imageId: string) => void;
@@ -425,7 +434,9 @@ const wakeAwareVisitShell = Atom.family((key: string) => {
   }).pipe(Atom.withLabel(`mobile-thread-visit-shell:${key}`));
 });
 
+import { threadOpens } from "../../state/threadOpens";
 const threadVisitTracker = createThreadVisitTracker({
+  threadOpens,
   threadShellAtom: (ref) => wakeAwareVisitShell(threadKey(ref)),
   sessionGenerationAtom: environmentCatalog.sessionGenerationAtom,
   visit: threadEnvironment.visit,
@@ -1078,17 +1089,46 @@ function ThreadDetailBody(
     selectedThreadKey,
   ]);
   // An approval a message declines owns the composer: a Docker approval the server holds never does.
+  const liveApprovals = props.activePendingApprovals.filter(isLiveApproval);
+  const redirectsApproval = liveApprovals.length > 0 && props.activePendingUserInput === null;
   const composerApproval =
     props.activePendingApproval !== null && isLiveApproval(props.activePendingApproval)
       ? props.activePendingApproval
       : null;
   // A queued-run edit, question or approval owns the composer, and its send carries no fresh session.
-  const freshSessionAvailable =
+  const canRunThreadCommand =
     !props.draftMode &&
     props.canOperateThread &&
     props.queuedRunEdit === null &&
     composerApproval === null &&
-    props.activePendingUserInput === null &&
+    props.activePendingUserInput === null;
+  const { fork, busy: forking } = useForkFromRun(props.environmentId, props.selectedThread.title);
+  const forkTargetAtom = environmentThreadDetails.latestForkTargetAtom(
+    canRunThreadCommand ? props.selectedThreadDetailRef : null,
+  );
+  const forkTarget = useAtomValue(forkTargetAtom);
+  const forkLatest = async (consumeCommand: () => boolean) => {
+    const stillOnSourcePage = watchShownPage();
+    const target = await resolveLatestForkTarget(
+      appAtomRegistry,
+      forkTargetAtom,
+      threadEnvironment.loadEarlierHistory,
+    );
+    if (
+      !stillOnSourcePage() ||
+      !props.selectedThreadDetailRef ||
+      getQueuedRunEdit(selectedThreadKey)
+    )
+      return;
+    const pending = appAtomRegistry.get(
+      environmentThreadDetails.pendingRequestsAtom(props.selectedThreadDetailRef),
+    );
+    if (pending?.approvals.length || pending?.userInputs.length) return;
+    if (!target) Dialog.alert(messages(FORK_UNAVAILABLE));
+    else if (consumeCommand()) fork(target);
+  };
+  const freshSessionAvailable =
+    canRunThreadCommand &&
     props.selectedThread.latestRun != null &&
     props.serverConfig?.environment.capabilities.freshContext === true;
   const hasCompactableConversation =
@@ -1376,15 +1416,9 @@ function ThreadDetailBody(
   const providerSubagentProvider = props.serverConfig?.providers.find(
     (provider) => provider.instanceId === props.selectedThread.modelSelection.instanceId,
   );
-  const providerSubagentModelSlug = providerSubagentProvider
-    ? resolveSelectableModel(
-        providerSubagentProvider.driver,
-        props.selectedThread.modelSelection.model,
-        providerSubagentProvider.models,
-      )
-    : null;
-  const providerSubagentCatalogModel = providerSubagentProvider?.models.find(
-    (model) => model.slug === providerSubagentModelSlug,
+  const providerSubagentCatalogModel = modelOnProvider(
+    providerSubagentProvider,
+    props.selectedThread.modelSelection.model,
   );
   const workspaceContentWidth = useWorkspaceContentWidth();
   // Clearing animated width can retain the unfolded width after Android resumes folded.
@@ -1436,7 +1470,7 @@ function ThreadDetailBody(
     );
     // Runs only once the send path has validated the draft and is about to deliver it, so an
     // empty submit, a queued-message edit, or `/feedback` leaves approvals alone.
-    const approvalsToDecline = props.activePendingApprovals.filter(isLiveApproval);
+    const approvalsToDecline = liveApprovals;
     const declineBeforeDispatch =
       approvalsToDecline.length > 0 && props.activePendingUserInput === null
         ? async (text: string, hasAttachmentsOrContext: boolean) => {
@@ -1734,6 +1768,7 @@ function ThreadDetailBody(
               <ColumnWidth width={columnWidth}>
                 <McpServerIconsProvider environmentId={props.environmentId}>
                   <ThreadFeed
+                    friendShare={props.friendShare}
                     toolCallVisibility={toolCallVisibility}
                     windowsHost={props.serverConfig?.environment.platform.os === "windows"}
                     environmentId={props.environmentId}
@@ -2137,6 +2172,10 @@ function ThreadDetailBody(
                     >
                       <ProviderSubagentBar
                         provider={providerSubagentProvider ?? null}
+                        model={
+                          providerSubagentCatalogModel?.slug ??
+                          props.selectedThread.modelSelection.model
+                        }
                         modelLabel={
                           providerSubagentCatalogModel?.name ??
                           formatModelSlugName(props.selectedThread.modelSelection.model)
@@ -2197,6 +2236,7 @@ function ThreadDetailBody(
                         hasCompactableConversation={
                           hasCompactableConversation && !props.isCompacting
                         }
+                        onForkLatest={forkTarget && !forking ? forkLatest : undefined}
                         {...(freshSessionAvailable
                           ? {
                               onFreshSession: () => setFreshSessionPending(selectedThreadKey, true),
@@ -2213,10 +2253,11 @@ function ThreadDetailBody(
                         serverConfig={props.serverConfig}
                         queueCount={props.selectedThreadQueueCount}
                         activeThreadBusy={props.activeThreadBusy}
-                        redirectsApproval={
-                          props.activePendingApprovals.some(isLiveApproval) &&
-                          props.activePendingUserInput === null
-                        }
+                        redirectsApproval={redirectsApproval}
+                        requestKey={JSON.stringify([
+                          liveApprovals.map((approval) => approval.requestId),
+                          props.activePendingUserInput?.requestId ?? null,
+                        ])}
                         canStopThread={props.canStopThread}
                         environmentId={props.environmentId}
                         projectCwd={props.threadCwd ?? props.projectWorkspaceRoot}
@@ -2233,12 +2274,7 @@ function ThreadDetailBody(
                         }
                         interactionLocked={props.draftMode?.interactionLocked}
                         draftKey={props.composerDraftKey ?? undefined}
-                        followUpBehavior={
-                          props.activePendingApprovals.some(isLiveApproval) &&
-                          props.activePendingUserInput === null
-                            ? "steer"
-                            : props.followUpBehavior
-                        }
+                        followUpBehavior={redirectsApproval ? "steer" : props.followUpBehavior}
                         canSteerActiveTurn={props.canSteerActiveTurn}
                         hidden={composerSlotHidden}
                         queuedEdit={

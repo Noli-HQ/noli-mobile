@@ -87,7 +87,7 @@ export function PrewalkSection(props: { readonly environment: SettingsTarget }) 
       />
       <ListRowLayout
         label={gt({ context: "automatic prewalk" })`Automatic`}
-        description={gt`Lets the effort judge decide when a new task should plan first. Suggest offers Plan first in the composer. On plans first when the judge is fairly sure, restarting on the planning model if it differs. Never for your own model or effort choice, Auto model, or Antigravity.`}
+        description={gt`Lets the effort judge decide when a new task should plan first. Suggest offers Plan first in the composer. On plans first when the judge is fairly sure, restarting on the planning model if it differs. Never for your own model or effort choice or Antigravity.`}
         disabled={readOnly}
         accessory={
           readOnly ? (

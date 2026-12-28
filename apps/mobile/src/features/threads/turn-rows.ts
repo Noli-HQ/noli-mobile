@@ -1,9 +1,8 @@
 import { accountSwitchedRunIds, type TimelineSourceRun } from "@noli/client-runtime/handoff";
 import type { EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
-import { resolveModelShortName } from "@noli/client-runtime/provider-clients";
+import { selectionLabel } from "../../lib/modelIdentity";
 import type {
   ModelSelection,
-  OrchestrationV2AutoModelChoice,
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2PrewalkEndReason,
   OrchestrationV2Rollover,
@@ -54,24 +53,13 @@ export function runRowFacts(
   return facts;
 }
 
-/** A router's model name without its sub-provider ("Anthropic: Claude …" reads "Claude …"). */
-function withoutQualifier(name: string, qualifier: string | null | undefined): string {
-  const trimmed = qualifier?.trim();
-  if (!trimmed) return name;
-  const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return name.replace(new RegExp(`^${escaped}(?:\\s*[.:/-]\\s*|\\s+)`, "iu"), "").trim() || name;
-}
-
 /** A model as the desktop's rows name it (`getTriggerDisplayModelName`). */
 export function selectionModelName(
   selection: ModelSelection,
   providers: ReadonlyArray<ServerProvider>,
 ): string {
   const provider = providers.find((candidate) => candidate.instanceId === selection.instanceId);
-  const model = provider?.models.find((candidate) => candidate.slug === selection.model);
-  if (model === undefined) return selection.model;
-  const name = resolveModelShortName(model, provider?.driver) ?? model.name;
-  return withoutQualifier(name, model.subProvider);
+  return selectionLabel(provider, selection.model);
 }
 
 const instanceName = (instanceId: ProviderInstanceId, providers: ReadonlyArray<ServerProvider>) =>
@@ -130,43 +118,6 @@ export function accountSwitchLine(
     icon: "arrow.left.arrow.right",
     label: resolve(msg`Now on ${{ account }}`),
     detail: null,
-  };
-}
-
-/** The model Auto chose for a thread's first turn and why, or why it used the default. */
-export function autoModelLine(
-  autoModel: OrchestrationV2AutoModelChoice,
-  providers: ReadonlyArray<ServerProvider>,
-  resolve: MessageResolver = m,
-): TurnRowLine {
-  const model = selectionModelName(autoModel.selection, providers);
-  if (autoModel.outcome === "selected") {
-    return {
-      icon: "wand.and.stars",
-      label: resolve(msg`Auto chose ${{ model }}`),
-      detail: autoModel.reason ?? null,
-    };
-  }
-  const { fallbackReason } = autoModel;
-  return {
-    icon: "wand.and.stars",
-    label: resolve(msg`Auto used the default, ${{ model }}`),
-    detail:
-      fallbackReason === undefined
-        ? null
-        : resolve(
-            msg`${select(
-              { fallbackReason },
-              {
-                no_benchmark_data: "No benchmark data in this build",
-                no_candidates: "No measured model is available",
-                judge_no_opinion: "The judge's answer did not arrive or could not be read",
-                judge_invalid: "The judge gave an unusable answer",
-                choice_unavailable: "The chosen model became unavailable",
-                already_started: "The thread had already started",
-              },
-            )}`,
-          ) || null,
   };
 }
 

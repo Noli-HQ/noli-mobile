@@ -1,7 +1,7 @@
 import { errorDisplayMessage } from "@noli/client-runtime/errors";
 import { T, useGT, Var } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
-import type { StaticScreenProps } from "@react-navigation/native";
+import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { AuthOrchestrationReadScope, type EnvironmentId } from "@noli/contracts";
 import { settlePromise, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
@@ -20,6 +20,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { ConnectionEnvironmentRow } from "../connection/ConnectionEnvironmentRow";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
+import { SettingsRow } from "./components/SettingsRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
@@ -39,6 +40,7 @@ export function SettingsEnvironmentDetailRouteScreen({
 
 function EnvironmentDetail({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const connections = useRemoteConnections();
   const environment = connections.connectedEnvironments.find(
@@ -115,6 +117,13 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                   void connections.onSetEnvironmentPinned(environmentId, pinned)
                 }
               />
+              {connected && canRead && config?.environment.capabilities.friends === true ? (
+                <SettingsRow
+                  icon="person.2"
+                  label={gt`Friends`}
+                  onPress={() => navigation.navigate("Friends", { environmentId })}
+                />
+              ) : null}
             </SettingsSection>
             {!connected ? (
               <Text className="px-2 text-sm text-foreground-muted">
@@ -179,6 +188,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                         <View className="gap-1 p-4">
                           <View className="flex-row items-center gap-2">
                             <ProviderIcon
+                              displayName={provider.displayName}
                               provider={provider.driver}
                               iconUrl={provider.iconUrl}
                               size={18}

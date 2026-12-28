@@ -1,3 +1,5 @@
+import * as ClientState from "@noli/client-runtime/state/client-state";
+import { ClientCapabilities } from "@noli/client-runtime/platform";
 import { advertiseDockerApprovals, Connection } from "@noli/client-runtime/connection";
 import { ShellSnapshotLoader } from "@noli/client-runtime/state/shell";
 import { PullRequestDiffLoader } from "@noli/client-runtime/state/pull-requests";
@@ -30,9 +32,12 @@ const layerSnapshotLoader = Layer.mergeAll(
   BoundedThreadSnapshotLoader.layer,
   ShellSnapshotLoader.layer,
   ThreadHistoryController.layer,
+  Layer.succeed(ClientCapabilities.TimelineHistoryGaps, true),
 );
 
+const layerClientState = ClientState.layer();
 type ConnectionLayerSource =
+  | typeof layerClientState
   | typeof Connection.layer
   | typeof layerSnapshotLoader
   | typeof Runtime.layer
@@ -41,7 +46,8 @@ type ConnectionLayerSource =
   | typeof BackgroundActivity.layerReporter
   | typeof MeshPlatform.layerLifecycle;
 
-const layerProvidedClientConnection = layerSnapshotLoader.pipe(
+const layerProvidedClientConnection = layerClientState.pipe(
+  Layer.provideMerge(layerSnapshotLoader),
   Layer.provideMerge(
     Connection.layerWithOptions({
       routeOrder: Platform.OS === "android" ? "saved" : "responsive",

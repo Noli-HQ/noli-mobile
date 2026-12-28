@@ -15,7 +15,7 @@
     "--color-composer-panel": "#f5f5f2",
     "--color-composer-surface": "#ebebe4",
     "--color-composer-border": "rgba(220, 222, 221, 0.8)",
-    "--color-foreground": "#5c6a72",
+    "--color-foreground": "#5c6971",
     "--color-foreground-secondary": "#5d696f",
     "--color-foreground-muted": "#5d696f",
     "--color-foreground-tertiary": "#636f76",

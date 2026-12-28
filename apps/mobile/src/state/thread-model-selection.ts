@@ -1,8 +1,8 @@
+import { isRetiredAutoModel } from "../lib/retiredAutoModel";
 import { runAtomCommand, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
 import { errorDisplayMessage } from "@noli/client-runtime/errors";
 import {
   AuthOrchestrationOperateScope,
-  isAutoModelSelection,
   type EnvironmentId,
   type ModelSelection,
   type OrchestrationV2Run,
@@ -51,7 +51,7 @@ export function selectThreadModel(
   if (
     !thread ||
     (thread.modelSelection.instanceId !== modelSelection.instanceId &&
-      !isAutoModelSelection(thread.modelSelection)) ||
+      !isRetiredAutoModel(thread.modelSelection)) ||
     !readEnvironmentScope(ref.environmentId, AuthOrchestrationOperateScope)
   ) {
     return;

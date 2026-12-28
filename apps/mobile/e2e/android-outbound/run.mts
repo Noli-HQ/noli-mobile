@@ -221,16 +221,17 @@ const back = () => shell("input keyevent 4");
 function top(): void {
   for (let swipe = 0; swipe < 5; swipe += 1) shell("input swipe 540 700 540 1900 200");
 }
-async function scrollTo(label: string): Promise<void> {
+async function scrollTo(label: string, maxCenterY = Infinity): Promise<void> {
   for (let swipe = 0; swipe < 10; swipe += 1) {
     const node = (await screen()).find((candidate) => candidate.label === label);
-    if (node !== undefined) {
+    if (node !== undefined && node.center[1] <= maxCenterY) {
       press(node);
       log(`tapped ${label}`);
       await sleep(1_500);
       return;
     }
-    shell("input swipe 540 1700 540 700 400");
+    // Once the target is visible, move it up in smaller steps and measure again.
+    shell(node ? "input swipe 540 1650 540 1200 650" : "input swipe 540 1700 540 700 400");
     await sleep(800);
   }
   throw new Error(`never on screen: ${label}`);
@@ -290,7 +291,13 @@ async function prepare(): Promise<void> {
   // The emulator's -tcpdump sees only its mobile-data link; Wi-Fi goes through netsim, uncaptured.
   shell("svc wifi disable");
   shell("settings put global private_dns_mode off");
-  for (let wait = 0; !shell("ip route get 1.1.1.1").includes("dev eth0"); wait += 1) {
+  // The emulator can have no route at all while switching from Wi-Fi to mobile data.
+  // ip returns nonzero in that interval. Still require eth0 before starting the gate.
+  for (
+    let wait = 0;
+    !shell("ip route get 1.1.1.1 2>/dev/null || true").includes("dev eth0");
+    wait += 1
+  ) {
     if (wait > 30) throw new Error("the default route never moved to the mobile-data link");
     await sleep(1_000);
   }
@@ -398,6 +405,17 @@ async function session(): Promise<void> {
   await phase("radio");
   await tap("Settings");
   await scrollTo("Labs");
+  await tap("I understand");
+  for (let swipe = 0; swipe < 4; swipe += 1) {
+    if (
+      (await screen()).some((node) =>
+        node.label.startsWith("Turning it on does not start playback"),
+      )
+    )
+      break;
+    shell("input swipe 540 1600 540 1000 400");
+    await sleep(800);
+  }
   const nodes = await screen();
   const hint = nodes.find((node) => node.label.startsWith("Turning it on does not start playback"));
   const toggle = nodes
@@ -437,7 +455,8 @@ async function session(): Promise<void> {
   await sleep(1_500);
   top();
   await tap("Appearance");
-  await scrollTo("Search for Dracula");
+  // On the gate's 1080×2400 screen, leave room for the first result above the tab bar.
+  await scrollTo("Search for Dracula", 1500);
   press(
     await find(
       (node) => node.clickable && node.label.startsWith("Install "),
@@ -451,7 +470,7 @@ async function session(): Promise<void> {
 
   await phase("browse");
   top();
-  for (const label of ["Ocean theme", "Dark appearance", "System appearance"]) await tap(label);
+  for (const label of ["Ayu theme", "Dark appearance", "System appearance"]) await tap(label);
   back();
   await sleep(1_500);
   for (const page of ["General", "Chat", "Thread rows", "Navigation tabs", "Keyboard", "Voice"]) {

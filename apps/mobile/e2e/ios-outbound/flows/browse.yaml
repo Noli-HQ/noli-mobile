@@ -12,10 +12,14 @@ appId: codes.noli.mobile
     timeout: 30000
 - tapOn: "Appearance"
 - scrollUntilVisible:
-    element: "Ocean theme"
+    element: "Ayu theme"
     direction: DOWN
     timeout: 30000
-- tapOn: "Ocean theme"
+- tapOn: "Ayu theme"
+- scrollUntilVisible:
+    element: "Dark appearance"
+    direction: UP
+    timeout: 30000
 - tapOn: "Dark appearance"
 - tapOn: "System appearance"
 - tapOn: "Back"

@@ -11,15 +11,24 @@ appId: codes.noli.mobile
     direction: UP
     timeout: 30000
 - tapOn: "Appearance"
+# Center the search suggestion so the first result can appear below it. While the
+# network request is in flight, keep the viewport still.
 - scrollUntilVisible:
     element: "Search for Dracula"
     direction: DOWN
+    centerElement: true
     timeout: 60000
 - tapOn: "Search for Dracula"
 - extendedWaitUntil:
     visible: "Install .*"
     timeout: 30000
 - tapOn: "Install .*"
+# Installed themes appear just below the final built-in row.
+- scrollUntilVisible:
+    element: "Tokyo Night theme"
+    direction: UP
+    centerElement: true
+    timeout: 30000
 - extendedWaitUntil:
     visible: "Remove .*"
     timeout: 30000

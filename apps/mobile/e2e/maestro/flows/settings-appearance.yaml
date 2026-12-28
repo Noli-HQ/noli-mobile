@@ -40,9 +40,11 @@ tags:
 - assertVisible:
     text: ${output.t.ayuTheme}
     selected: true
-- assertVisible:
-    text: ${output.t.evergruvTheme}
-    selected: false
+- scrollUntilVisible:
+    element:
+      text: ${output.t.evergruvTheme}
+      selected: false
+    direction: UP
 - scrollUntilVisible:
     element: "Open VSX"
 - scrollUntilVisible:

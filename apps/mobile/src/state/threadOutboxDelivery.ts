@@ -1,3 +1,4 @@
+import { isRetiredAutoModel } from "../lib/retiredAutoModel";
 import { sourceControlClients } from "@noli/client-runtime/source-control-clients";
 import { trimMessageText } from "@noli/shared/model";
 import { changeRequestTermKind } from "../lib/changeRequestTerm";
@@ -22,7 +23,6 @@ import {
   CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
-  isAutoModelSelection,
   MessageId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type EnvironmentId,
@@ -444,7 +444,7 @@ export const recoverEditedCreationAfterDelivery = Effect.fn("ThreadOutbox.recove
       );
       updateComposerDraftSettings(draftKey, {
         // The thread started: Auto chose its model, which a next message must not ask for again.
-        ...(kept.modelSelection !== undefined && !isAutoModelSelection(kept.modelSelection)
+        ...(kept.modelSelection !== undefined && !isRetiredAutoModel(kept.modelSelection)
           ? { modelSelection: kept.modelSelection }
           : {}),
         ...(kept.runtimeMode !== undefined ? { runtimeMode: kept.runtimeMode } : {}),
@@ -554,8 +554,7 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
       updateComposerDraftSettings(draftKey, {
         // Auto belongs only to a new task's draft, which reads it as Auto again.
         ...(queuedMessage.modelSelection &&
-        (queuedMessage.creation !== undefined ||
-          !isAutoModelSelection(queuedMessage.modelSelection))
+        (queuedMessage.creation !== undefined || !isRetiredAutoModel(queuedMessage.modelSelection))
           ? { modelSelection: queuedMessage.modelSelection }
           : {}),
         ...(queuedMessage.runtimeMode ? { runtimeMode: queuedMessage.runtimeMode } : {}),
@@ -1147,7 +1146,7 @@ export function createThreadOutboxDelivery(): {
     // Auto can settle on the thread's model during the slow steps (the upload, a compaction, the
     // grants), so each send reads the thread's model again just before it goes.
     const settledSettings = () => {
-      const settledThread = isAutoModelSelection(settings.modelSelection)
+      const settledThread = isRetiredAutoModel(settings.modelSelection)
         ? findThread(appAtomRegistry.get(environmentThreadShells.threadShellsAtom), queuedMessage)
         : undefined;
       return resolveQueuedThreadSettings(

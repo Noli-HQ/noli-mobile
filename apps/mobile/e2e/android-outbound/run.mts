@@ -290,7 +290,13 @@ async function prepare(): Promise<void> {
   // The emulator's -tcpdump sees only its mobile-data link; Wi-Fi goes through netsim, uncaptured.
   shell("svc wifi disable");
   shell("settings put global private_dns_mode off");
-  for (let wait = 0; !shell("ip route get 1.1.1.1").includes("dev eth0"); wait += 1) {
+  // The emulator can have no route at all while switching from Wi-Fi to mobile data.
+  // ip returns nonzero in that interval. Still require eth0 before starting the gate.
+  for (
+    let wait = 0;
+    !shell("ip route get 1.1.1.1 2>/dev/null || true").includes("dev eth0");
+    wait += 1
+  ) {
     if (wait > 30) throw new Error("the default route never moved to the mobile-data link");
     await sleep(1_000);
   }
@@ -398,6 +404,17 @@ async function session(): Promise<void> {
   await phase("radio");
   await tap("Settings");
   await scrollTo("Labs");
+  await tap("I understand");
+  for (let swipe = 0; swipe < 4; swipe += 1) {
+    if (
+      (await screen()).some((node) =>
+        node.label.startsWith("Turning it on does not start playback"),
+      )
+    )
+      break;
+    shell("input swipe 540 1600 540 1000 400");
+    await sleep(800);
+  }
   const nodes = await screen();
   const hint = nodes.find((node) => node.label.startsWith("Turning it on does not start playback"));
   const toggle = nodes
@@ -451,7 +468,7 @@ async function session(): Promise<void> {
 
   await phase("browse");
   top();
-  for (const label of ["Ocean theme", "Dark appearance", "System appearance"]) await tap(label);
+  for (const label of ["Ayu theme", "Dark appearance", "System appearance"]) await tap(label);
   back();
   await sleep(1_500);
   for (const page of ["General", "Chat", "Thread rows", "Navigation tabs", "Keyboard", "Voice"]) {

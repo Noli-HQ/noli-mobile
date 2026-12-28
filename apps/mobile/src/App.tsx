@@ -1,3 +1,4 @@
+import { installAgentThreadRowLayout } from "./features/threads/agentThreadRowLayout";
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import { installOwnedDataCleanupRetry } from "./connection/environment-owned-data-retry";
 import { installPurgedCache } from "./lib/purgedCache";
@@ -202,6 +203,7 @@ function installForegroundReturns(): () => void {
 
 const appServiceDisposers = [
   installUiRuntimeMemoryWarningGc(),
+  installAgentThreadRowLayout(),
   installForegroundReturns(),
   subscribeComposerDraftModelReconciliation({
     registry: appAtomRegistry,

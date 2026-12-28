@@ -1,9 +1,9 @@
-import { getCurrentMessages, msg, onCurrentMessagesChange } from "gt-react-native";
+import { msg } from "gt-react-native";
 import { Alert, AppState, Platform } from "react-native";
 
 import { noliStorage } from "../../modules/noli-storage";
 import { type CacheDiscard, noliVault, VAULT_ERRORS } from "../../modules/noli-vault";
-import { m } from "../i18n/messages";
+import { m, whenMessagesReady } from "../i18n/messages";
 import { waitForProtectedData } from "./protectedData";
 import {
   storageGate,
@@ -165,15 +165,7 @@ export function resetLocalData(): Promise<LocalDataReset> {
  */
 function noticeDiscardedStorage(): void {
   // Storage opens before the app's I18nProvider mounts: wait for it, so the notice is translated.
-  if (getCurrentMessages() !== undefined) {
-    showDiscardedStorage();
-    return;
-  }
-  const stop = onCurrentMessagesChange(() => {
-    if (getCurrentMessages() === undefined) return;
-    stop();
-    showDiscardedStorage();
-  });
+  whenMessagesReady(showDiscardedStorage);
 }
 
 function showDiscardedStorage(): void {

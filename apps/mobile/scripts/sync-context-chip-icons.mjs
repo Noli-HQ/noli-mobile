@@ -2,6 +2,7 @@ import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
+import { agentMarks, makerMarks } from "../src/lib/providerMarks.ts";
 
 const scriptDirectory = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));
 const appDirectory = NodePath.resolve(scriptDirectory, "..");
@@ -9,11 +10,12 @@ const repositoryRoot = NodePath.resolve(appDirectory, "../..");
 const outputDirectory = NodePath.join(appDirectory, "assets/context-chip-icons");
 const generatedModulePath = NodePath.join(appDirectory, "src/lib/contextChipIcons.generated.ts");
 
+// Install Noli's web and scripts dependencies to refresh the bundled PNGs.
 const requireFromWeb = NodeModule.createRequire(
-  NodePath.join(repositoryRoot, "apps/web/package.json"),
+  NodePath.join(repositoryRoot, "noli/apps/web/package.json"),
 );
 const requireFromScripts = NodeModule.createRequire(
-  NodePath.join(repositoryRoot, "scripts/package.json"),
+  NodePath.join(repositoryRoot, "noli/scripts/package.json"),
 );
 const sharp = requireFromScripts("sharp");
 const lucideIconsDirectory = NodePath.join(
@@ -21,7 +23,7 @@ const lucideIconsDirectory = NodePath.join(
   "dist/esm/icons",
 );
 const webChipSource = NodeFS.readFileSync(
-  NodePath.join(repositoryRoot, "apps/web/src/components/composerInlineChip.ts"),
+  NodePath.join(repositoryRoot, "noli/apps/web/src/components/composerInlineChip.ts"),
   "utf8",
 );
 const skillSvg = webChipSource.match(/SKILL_CHIP_ICON_SVG = `([\s\S]*?)`;/)?.[1];
@@ -91,17 +93,6 @@ await renderIcon("skill", skillSvg);
 // Provider logos, so a model chip can show what the model menu shows. Native chips take images,
 // not SVG. Logos that swap between black and white per theme take the text color, like the chip;
 // colored logos keep their colors and lend the chip their main color as its accent.
-const mobileProviderIcon = NodeFS.readFileSync(
-  NodePath.join(appDirectory, "src/components/ProviderIcon.tsx"),
-  "utf8",
-);
-function bundledPath(viewBox) {
-  const path = mobileProviderIcon
-    .slice(mobileProviderIcon.indexOf(`viewBox="${viewBox}"`))
-    .match(/\bd="([^"]+)"/)?.[1];
-  if (!path) throw new Error(`Could not read the ${viewBox} logo from ProviderIcon.tsx`);
-  return path;
-}
 const packageClients = await Promise.all(
   ["cursor", "fx", "kiro", "muse", "opencode", "pi"].map(async (name) => {
     const module = await import(
@@ -124,38 +115,28 @@ const providerSvg = (viewBox, paths) =>
     )
     .join("")}</svg>`;
 const providerLogos = [
-  {
-    driverKind: "codex",
-    tintsIcon: true,
-    svg: providerSvg("100 100 411 411", [
-      { d: bundledPath("100 100 411 411"), fill: "#ffffff", fillRule: "evenodd" },
-    ]),
-  },
-  {
-    driverKind: "claudeAgent",
-    tintsIcon: false,
-    accent: "#D97757",
-    svg: providerSvg("0 0 256 257", [{ d: bundledPath("0 0 256 257"), fill: "#D97757" }]),
-  },
-  ...packageClients.map(({ driverKind, icon }) => {
-    const tintsIcon = icon.fill.light !== icon.fill.dark;
-    return {
-      driverKind,
-      tintsIcon,
-      ...(tintsIcon ? {} : { accent: icon.fill.light }),
-      svg: providerSvg(
-        icon.viewBox,
-        icon.paths.map((path) => ({
-          d: path.d,
-          fillRule: path.fillRule,
-          fill: tintsIcon ? "#ffffff" : (path.fill ?? icon.fill).light,
-          // A tint flattens color, so a logo's secondary shapes keep their contrast through alpha.
-          ...(tintsIcon && path.fill ? { opacity: 0.4 } : {}),
-        })),
-      ),
-    };
-  }),
-];
+  ...Object.entries(agentMarks).map(([driverKind, icon]) => ({ driverKind, icon })),
+  ...Object.entries(makerMarks).map(([driverKind, icon]) => ({ driverKind, icon })),
+  ...packageClients,
+].map(({ driverKind, icon }) => {
+  // Qwen's mark has two purples. Native chips use its lighter purple on both surfaces.
+  const tintsIcon = icon.fill.light !== icon.fill.dark && driverKind !== "qwen";
+  return {
+    driverKind,
+    tintsIcon,
+    ...(tintsIcon ? {} : { accent: icon.fill.dark }),
+    svg: providerSvg(
+      icon.viewBox,
+      icon.paths.map((path) => ({
+        d: path.d,
+        fillRule: path.fillRule,
+        fill: tintsIcon ? "#ffffff" : (path.fill ?? icon.fill).dark,
+        // A tint flattens color, so a logo's secondary shapes keep their contrast through alpha.
+        ...(tintsIcon && path.fill ? { opacity: 0.4 } : {}),
+      })),
+    ),
+  };
+});
 for (const { driverKind, svg } of providerLogos) {
   await renderIcon(`provider-${driverKind}`, svg);
 }

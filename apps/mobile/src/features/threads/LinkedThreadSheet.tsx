@@ -23,6 +23,7 @@ import { AppState, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { SentPromptMark } from "./SentPromptMark";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ScreenContent } from "../../components/ui/ScreenContent";
@@ -37,6 +38,8 @@ import {
 } from "@noli/client-runtime/work-log/thread-feed";
 import { useConnectLinkedEnvironment, useLinkedThreadView } from "../../state/linkedThread";
 import { openAddMachine } from "../connection/openAddMachine";
+import type { FriendTarget } from "@noli/client-runtime/state/friends";
+import { friends } from "../../state/friends";
 import { peerLinkEnvironment } from "../../state/peerLinks";
 import { useEnvironmentQuery } from "../../state/query";
 import { useMarkdownPreviewStyles } from "../files/FileMarkdownPreview";
@@ -46,9 +49,9 @@ import { ThreadInspectorHeader, type ThreadInspectorPresentation } from "./threa
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { isFallbackMessage } from "./turn-rows";
 
-function ActivityRow(props: {
+export function ReadOnlyActivityRow(props: {
   readonly activity: ThreadFeedActivity;
-  readonly target: LinkedThreadTarget;
+  readonly target: LinkedThreadTarget | FriendTarget;
 }) {
   const { activity, target } = props;
   const gt = useGT();
@@ -57,15 +60,20 @@ function ActivityRow(props: {
   // The stream leaves long output out; an open row reads its item in full through the link.
   const fetched = useEnvironmentQuery(
     open && activity.fetchesDetail
-      ? peerLinkEnvironment.threadItem({
-          environmentId: target.viaEnvironmentId,
-          input: {
+      ? "address" in target
+        ? friends.item({
             environmentId: target.environmentId,
-            threadId: row.sourceThreadId,
-            itemId: row.sourceItemId,
-            revision: turnItemDetailRevision(row.item),
-          },
-        })
+            input: { address: target.address, shareId: target.shareId, itemId: row.item.id },
+          })
+        : peerLinkEnvironment.threadItem({
+            environmentId: target.viaEnvironmentId,
+            input: {
+              environmentId: target.environmentId,
+              threadId: row.sourceThreadId,
+              itemId: row.sourceItemId,
+              revision: turnItemDetailRevision(row.item),
+            },
+          })
       : null,
   );
   const fetchedItem = fetched.data?.item ?? null;
@@ -159,7 +167,7 @@ function LinkedThreadEntry(props: {
     return (
       <View className="gap-1.5">
         {entry.activities.map((activity) => (
-          <ActivityRow key={activity.id} activity={activity} target={props.target} />
+          <ReadOnlyActivityRow key={activity.id} activity={activity} target={props.target} />
         ))}
       </View>
     );
@@ -172,7 +180,8 @@ function LinkedThreadEntry(props: {
   // A turn that moved after a failure repeats the prompt above it.
   if (isFallbackMessage(entry.message.projectedItem)) return null;
   return entry.message.role === "user" ? (
-    <View className="max-w-[88%] self-end rounded-2xl bg-user-bubble px-3.5 py-2.5">
+    <View className="max-w-[88%] self-end rounded-xl bg-user-bubble px-3.5 py-2.5">
+      <SentPromptMark />
       <Text selectable className="text-sm text-user-bubble-foreground">
         {entry.message.text}
       </Text>

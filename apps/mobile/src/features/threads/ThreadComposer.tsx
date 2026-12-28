@@ -1,3 +1,7 @@
+import { watchShownPage } from "./threadForkNavigation";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { isForkComposerCommand } from "@noli/shared/composerTrigger";
+import { isRetiredAutoModel } from "../../lib/retiredAutoModel";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ComposerTextPaste } from "../../native/NoliComposerEditor.types";
@@ -6,7 +10,6 @@ import type { EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
 import { settlePromise, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
 import { isSkillReloadCommand } from "@noli/client-runtime/providerSkills";
-import { useDraftAutoModel } from "../../state/use-draft-auto-model";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomValue } from "@effect/atom-react";
@@ -14,7 +17,6 @@ import { clampFileAttachmentUploadBytes } from "@noli/client-runtime/state/attac
 import { pastedTextDisposition, replaceTextSelection } from "@noli/client-runtime/text-paste";
 import {
   AuthOrchestrationOperateScope,
-  isAutoModelSelection,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   type EnvironmentId,
@@ -46,6 +48,7 @@ import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
+  captureComposerDraftInsertion,
   getComposerDraftSnapshot,
   setComposerDraftText,
   composerContextImportsAtom,
@@ -53,9 +56,14 @@ import {
   useComposerDraft,
   useComposerDraftResetGeneration,
 } from "../../state/use-composer-drafts";
-import { keptQueuedEditAttachments, type QueuedRunEdit } from "../../state/queued-run-edit";
+import {
+  getQueuedRunEdit,
+  keptQueuedEditAttachments,
+  readComposerSendContent,
+  type QueuedRunEdit,
+} from "../../state/queued-run-edit";
 import type { ComposerDocumentAttachment } from "../../lib/composerContext";
-import { useProject, useProjects, useVisibleThreadShells } from "../../state/entities";
+import { useProject, useProjects } from "../../state/entities";
 import { useMentionableEnvironments } from "../../state/environments";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentScopeDenied } from "../../state/session";
@@ -105,6 +113,8 @@ import type { RemoteClientConnectionState } from "../../lib/connection";
 import { Menu } from "../../components/ui/Menu";
 import {
   composerRunsDraftLocally,
+  FORK_UNAVAILABLE,
+  type ForkLatest,
   type ActiveTurnComposerAction,
 } from "@noli/client-runtime/state/composer-dispatch";
 import type { FollowUpBehavior } from "../../lib/followUpBehavior";
@@ -112,6 +122,7 @@ import {
   resolveComposerSendPresentation,
   type ComposerSendPresentation,
 } from "./composerSendPresentation";
+import type { NativeImagePaste } from "../../state/use-composer-attachment-actions";
 import { useSubmitAfterNativeImages } from "./useSubmitAfterNativeImages";
 import { ComposerCommandPopover } from "./ComposerCommandPopover";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
@@ -153,6 +164,7 @@ export interface ThreadComposerProps {
   readonly environmentLabel: string | null;
   readonly selectedThread: EnvironmentThreadShell;
   readonly reportedModelSelection?: ModelSelection | null;
+  readonly onForkLatest?: ForkLatest | undefined;
   readonly hasCompactableConversation: boolean;
   /** Set while the next send compacts the thread first. */
   readonly compactBeforeSend?: {
@@ -186,7 +198,7 @@ export interface ThreadComposerProps {
   readonly onChangeDraftMessage: (value: string) => void;
   readonly onPickDraftMedia: (source: ComposerMediaSource) => Promise<void>;
   readonly onPickDraftFiles: () => Promise<void>;
-  readonly onNativePasteImages: (uris: ReadonlyArray<string>) => Promise<boolean>;
+  readonly onNativePasteImages: NativeImagePaste;
   readonly onNativePasteText: (paste: ComposerTextPaste) => Promise<void>;
   readonly onRemoveDraftImage: (imageId: string) => void;
   readonly onStopThread: () => void;
@@ -279,7 +291,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const inputRef = props.editorRef ?? fallbackInputRef;
   const [isFocused, setIsFocused] = useState(false);
   const pendingPastedTextAttachmentCountRef = useRef(0);
-  const pendingNativeImagePasteCountRef = useRef(0);
   const [pendingNativeImageCount, setPendingNativeImageCount] = useState(0);
   const [pendingPastedTextAttachmentCount, setPendingPastedTextAttachmentCount] = useState(0);
   const settingsRoutePresentedRef = useRef(false);
@@ -313,7 +324,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     text: draftMessage,
     attachments: draftAttachments,
     context: draftContext,
-    modelSelection: draftModelSelection,
   } = useComposerDraft(composerDraftKey);
   const queuedEdit = props.queuedEdit ?? null;
   const queuedEditAttachments =
@@ -352,13 +362,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       states: uploadStates,
     });
   const currentModelSelection = props.selectedThread.modelSelection;
-  // A new draft on Auto, or a thread whose first message Auto still holds.
-  const draftOnAuto = useDraftAutoModel(
-    props.isDraft ? (props.draftKey ?? null) : null,
-    props.serverConfig,
-    draftModelSelection,
-  );
-  const showsAuto = isAutoModelSelection(currentModelSelection) || draftOnAuto;
+  const showsAuto = isRetiredAutoModel(currentModelSelection);
   // The chip names Plan first only while the next message would carry it; a queued message
   // being edited is not the next message.
   const planFirstKey = props.isDraft
@@ -417,10 +421,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       props.serverConfig?.providers ?? [],
       props.serverConfig?.usageLimitSources ?? [],
     );
+  const handlesFork = queuedEdit === null && !props.redirectsApproval;
   const draftRunsLocally = composerRunsDraftLocally({
     text: draftMessage,
     holdsOnlyText: draftAttachments.length === 0,
     // A redirect's text answers its approval, so `/side` there is that text.
+    fork: handlesFork && draftContext === undefined,
     sideChat: !props.redirectsApproval,
     usageLimits: usageLimitsOffered,
     freshSession: props.onFreshSession !== undefined && draftContext === undefined,
@@ -461,7 +467,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const mentionModelOptions = buildModelOptions(
     props.serverConfig,
     // Auto is no model: it gets no "auto" option of its own.
-    isAutoModelSelection(currentModelSelection) ? null : currentModelSelection,
+    isRetiredAutoModel(currentModelSelection) ? null : currentModelSelection,
     undefined,
     props.selectedThread.projectId,
   );
@@ -470,7 +476,20 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     draftMessage: draftMessage,
     ownerKey: composerDraftKey,
     environmentId: props.environmentId,
-    threadShells: useVisibleThreadShells(),
+    readLiveDraft: async () => {
+      const generation = readResetGeneration();
+      const stillOnSourcePage = watchShownPage();
+      const flushed = await inputRef.current?.flushPendingInput();
+      if (
+        !flushed ||
+        !stillOnSourcePage() ||
+        !inputRef.current ||
+        inFlightThreadIdsRef.current.has(composerOwnerKey) ||
+        generation !== readResetGeneration()
+      )
+        return null;
+      return captureComposerDraftInsertion(composerDraftKey);
+    },
     environments: offersLinkedEnvironments(props.serverConfig)
       ? mentionableEnvironments
       : NO_MACHINES,
@@ -483,6 +502,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     threadPullRequests: props.selectedThread.pullRequests,
     selectedProviderStatus,
     hasThread: !props.isDraft,
+    onForkLatest: props.onForkLatest,
     hasCompactableConversation: props.hasCompactableConversation,
     onChangeDraftMessage: props.onChangeDraftMessage,
     offersUsageLimits: usageLimitsOffered,
@@ -623,7 +643,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     settingsSheetPresentation.onEditorFocusChange(false);
     onEditorFocusChange?.(false);
   };
-  const handleSend = async (followUp?: ActiveTurnComposerAction) => {
+  const readContent = () =>
+    readComposerSendContent(composerDraftKey, props.isDraft ? null : composerOwnerKey);
+  const handleSend = async (followUp?: ActiveTurnComposerAction, stillCurrent?: () => boolean) => {
     if (isSubmissionLocked || sendBlockedReason !== null) return;
     // Sending now would leave a still-converting pasted image out of the turn, so wait for it.
     if (nativeImageSubmit.deferSend(followUp)) return;
@@ -635,20 +657,53 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     const threadKey = scopedThreadKey(props.environmentId, props.selectedThread.id);
     if (inFlightThreadIdsRef.current.has(threadKey)) return;
     inFlightThreadIdsRef.current.add(threadKey);
-    await inputRef.current?.flushPendingInput();
+    const stillOnSourcePage = watchShownPage();
+    const flushed = await inputRef.current?.flushPendingInput();
+    if (
+      flushed === false ||
+      nativeImageSubmit.isPending() ||
+      stillCurrent?.() === false ||
+      (!props.isDraft && getQueuedRunEdit(threadKey)?.runId !== queuedEdit?.edit.runId) ||
+      !stillOnSourcePage()
+    ) {
+      inFlightThreadIdsRef.current.delete(threadKey);
+      return;
+    }
     const draftAtSend = getComposerDraftSnapshot(composerDraftKey);
-    const stillSendable = () => {
-      const draft = getComposerDraftSnapshot(composerDraftKey);
-      return (
-        pendingPastedTextAttachmentCountRef.current === 0 &&
-        pendingNativeImagePasteCountRef.current === 0 &&
-        draft.text === draftAtSend.text &&
-        draft.attachments.length === draftAtSend.attachments.length &&
-        draft.attachments.every(
-          (attachment, index) => attachment.id === draftAtSend.attachments[index]?.id,
+    if (
+      handlesFork &&
+      draftAtSend.attachments.length === 0 &&
+      draftAtSend.context === undefined &&
+      isForkComposerCommand(draftAtSend.text)
+    ) {
+      inFlightThreadIdsRef.current.delete(threadKey);
+      if (!stillOnSourcePage()) return;
+      if (!props.onForkLatest) {
+        Dialog.alert(messages(FORK_UNAVAILABLE));
+        return;
+      }
+      await props.onForkLatest(() => {
+        const draft = getComposerDraftSnapshot(composerDraftKey);
+        if (
+          getQueuedRunEdit(threadKey) !== null ||
+          nativeImageSubmit.isPending() ||
+          pendingPastedTextAttachmentCountRef.current > 0 ||
+          appAtomRegistry.get(composerContextImportsAtom)[composerDraftKey] ||
+          draft.text !== draftAtSend.text ||
+          draft.attachments.length > 0 ||
+          draft.context !== undefined
         )
-      );
-    };
+          return false;
+        onChangeDraftMessage("");
+        return true;
+      });
+      return;
+    }
+    const contentAtSend = readContent();
+    const stillSendable = () =>
+      pendingPastedTextAttachmentCountRef.current === 0 &&
+      !nativeImageSubmit.isPending() &&
+      readContent() === contentAtSend;
     const sent = await settlePromise(() => onSendMessage(followUp, stillSendable));
     inFlightThreadIdsRef.current.delete(threadKey);
     if (AsyncResult.isFailure(sent)) {
@@ -672,8 +727,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     draftKey: composerDraftKey,
     readResetGeneration,
     blocked: isSubmissionLocked || sendBlockedReason !== null,
+    onPendingDelta: (delta) => setPendingNativeImageCount((count) => count + delta),
     onPasteImages: props.onNativePasteImages,
-    onSubmit: (followUp) => void handleSend(followUp),
+    readContent,
+    onSubmit: (followUp, stillCurrent) => void handleSend(followUp, stillCurrent),
   });
 
   const [releasedDictationSend, setReleasedDictationSend] = useState<{
@@ -706,12 +763,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
 
   // Auto is no provider: on it, any provider's model may be picked.
   const lockedProviderInstanceId =
-    props.canSwitchProvider || isAutoModelSelection(currentModelSelection)
+    props.canSwitchProvider || isRetiredAutoModel(currentModelSelection)
       ? undefined
       : currentModelSelection.instanceId;
   const modelOptions = buildModelOptions(
     serverConfigForCwd(props.serverConfig, props.projectCwd),
-    isAutoModelSelection(currentModelSelection) ? null : currentModelSelection,
+    isRetiredAutoModel(currentModelSelection) ? null : currentModelSelection,
     lockedProviderInstanceId,
     props.selectedThread.projectId,
   );
@@ -922,6 +979,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             paddingVertical: surfacePaddingVertical,
           }}
         >
+          {isFocused ? (
+            <View
+              pointerEvents="none"
+              className="absolute inset-x-0 top-0 h-[1px] bg-instrument-focus"
+            />
+          ) : null}
           {showsCommandMenu ? dictationError : null}
           {isExpanded ? editingAttachments : null}
           {attachmentBlockReason !== null ? (
@@ -1037,16 +1100,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     onSelectionChange={composerMenu.onSelectionChange}
                     onPasteImages={(uris) => {
                       if (isSubmissionLocked) return;
-                      pendingNativeImagePasteCountRef.current += 1;
-                      setPendingNativeImageCount((count) => count + uris.length);
-                      void nativeImageSubmit.pasteImages(uris).finally(() => {
-                        pendingNativeImagePasteCountRef.current -= 1;
-                        setPendingNativeImageCount((count) => count - uris.length);
-                      });
+                      void nativeImageSubmit.pasteImages(uris);
                     }}
-                    onPasteImagesPending={(delta) =>
-                      setPendingNativeImageCount((count) => count + delta)
-                    }
+                    onPasteImagesPending={nativeImageSubmit.providersChanged}
                     onPasteText={(paste) => {
                       if (isSubmissionLocked) return;
                       const insertPaste = () => {

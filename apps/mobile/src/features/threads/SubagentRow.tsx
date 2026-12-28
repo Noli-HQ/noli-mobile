@@ -13,6 +13,7 @@ import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { instanceBadgeText, subagentModelId } from "../../lib/providerIdentity";
 import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
 import { cn } from "../../lib/cn";
 import { useEnvironmentServerConfig, useProject, useThreadShell } from "../../state/entities";
@@ -124,10 +125,7 @@ function SubagentMetadata(props: {
  * The provider instance a subagent runs on. A task in a linked environment runs a provider
  * instance of that environment, and its own driver is only a "remote" label.
  */
-export function useSubagentProvider(
-  environmentId: EnvironmentId,
-  subagent: Pick<SubagentRowSubagent, "providerInstanceId" | "remoteChild" | "driver">,
-) {
+export function useSubagentProvider(environmentId: EnvironmentId, subagent: SubagentRowSubagent) {
   const config = useEnvironmentServerConfig(subagent.remoteChild?.environmentId ?? environmentId);
   const providers = (config?.providers ?? []).map((candidate) => {
     const rawConfig = config?.settings.providerInstances[candidate.instanceId]?.config;
@@ -148,6 +146,8 @@ export function useSubagentProvider(
   );
   return {
     provider,
+    model: subagentModelId(subagent),
+    badgeText: provider ? instanceBadgeText(provider, providers) : undefined,
     showBadge: provider !== undefined && shouldShowInstanceBadge(provider, providers),
     driver: provider?.driver ?? (subagent.remoteChild === undefined ? subagent.driver : undefined),
   };
@@ -167,6 +167,8 @@ export function SubagentProviderSegment(props: {
       {showBadge && provider ? (
         <ProviderInstanceIcon
           provider={provider.driver}
+          model={props.provider.model}
+          badgeText={props.provider.badgeText}
           iconUrl={provider.iconUrl}
           size={12}
           displayName={resolveProviderInstanceDisplayName(provider)}
@@ -176,7 +178,13 @@ export function SubagentProviderSegment(props: {
       ) : driver === undefined ? (
         <SymbolView name="ghost" size={11} tintColorClassName="accent-icon-muted" />
       ) : (
-        <ProviderIcon provider={driver} iconUrl={provider?.iconUrl} size={12} />
+        <ProviderIcon
+          provider={driver}
+          model={props.provider.model}
+          displayName={provider?.displayName}
+          iconUrl={provider?.iconUrl}
+          size={12}
+        />
       )}
       <Text className="min-w-0 shrink text-xs text-foreground-muted" numberOfLines={1}>
         {[...(name === null ? [] : [name]), ...props.labels].join(" · ")}

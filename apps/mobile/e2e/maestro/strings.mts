@@ -54,6 +54,7 @@ export const E2E_STRINGS = {
   darkAppearance: { text: "{mode} appearance", mode: { translate: "Dark" } },
   relevance: "Relevance",
   labs: "Labs",
+  labsAccept: "I understand",
   radio: "Radio",
   openPlayer: "Open the player",
   volume: "Volume",
@@ -69,9 +70,9 @@ export const E2E_STRINGS = {
   noEnvironments: "No environments connected",
   addEnvironment: "Add environment",
   allowOnce: "Allow once",
-  // A value in { translate } is itself a string of the catalogs (a theme's name).
+  // Built-in theme names are the same in every language.
   evergruvTheme: { text: "{theme} theme", theme: "Evergruv" },
-  groveTheme: { text: "{theme} theme", theme: { translate: "Grove" } },
+  ayuTheme: { text: "{theme} theme", theme: "Ayu" },
 } as const satisfies Record<string, string | TemplateSpec | { readonly literal: string }>;
 
 type TemplateSpec = {

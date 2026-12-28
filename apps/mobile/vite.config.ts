@@ -53,7 +53,7 @@ const reactTests = [
   "src/features/terminal/useTerminalExitNavigation.test.tsx",
   "src/features/threads/use-composer-command-menu.select.test.tsx",
   "src/features/threads/ThreadScreenHost.test.tsx",
-  "src/features/threads/useThreadListV2.test.tsx",
+  "src/features/threads/useThreadList.test.tsx",
   "src/features/home/home-route-visibility.test.tsx",
   "src/features/devices/device-stream.browser.test.ts",
   "src/features/keyboard/keyboardControllerState.test.tsx",
@@ -86,6 +86,7 @@ export default defineConfig({
           include: ["**/*.test.{ts,tsx,mjs}"],
           exclude: ["**/node_modules/**", ...reactTests],
           setupFiles: [
+            "./src/i18n/testing.ts",
             "../../packages/shared/src/testing/longTempDir.ts",
             "../../packages/shared/src/testing/providerEnv.ts",
             "../../packages/shared/src/testing/gitEnv.ts",
@@ -137,7 +138,9 @@ export default defineConfig({
           include: reactTests,
           // Native components mock React Native and render through react-dom in these tests.
           environment: "jsdom",
+          env: { MOBILE_TEST_PLATFORM: testPlatform },
           setupFiles: [
+            "./src/i18n/testing.ts",
             "../../packages/shared/src/testing/providerEnv.ts",
             "../../packages/shared/src/testing/gitEnv.ts",
           ],

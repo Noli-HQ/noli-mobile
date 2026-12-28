@@ -11,7 +11,9 @@ tags:
     file: ../subflows/settings-page.yaml
     env:
       PAGE: labs
-- assertVisible: ${output.t.radio}
+- tapOn: ${output.t.labsAccept}
+- scrollUntilVisible:
+    element: ${output.t.radio}
 - assertNotVisible: ${output.t.openPlayer}
 - assertNotVisible: ${output.t.volume}
 - scrollUntilVisible:

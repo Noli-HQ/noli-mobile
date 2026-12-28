@@ -114,7 +114,8 @@ const NO_COMPOSER_DRAFT_SELECTION_ATOM = Atom.make<ComposerDraftSelection | null
 // sees a later reset numbered below one it already applied.
 let lastComposerDraftReset = 0;
 const composerDraftResetAtom = Atom.family((_draftKey: string) =>
-  Atom.make(0).pipe(Atom.withLabel("mobile:composer-draft-reset")),
+  // Keep the stamp across editor unmounts so old native input cannot restore a sent draft.
+  Atom.make(0).pipe(Atom.keepAlive, Atom.withLabel("mobile:composer-draft-reset")),
 );
 const NO_COMPOSER_DRAFT_RESET_ATOM = Atom.make(0);
 

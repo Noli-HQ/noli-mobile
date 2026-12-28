@@ -7,7 +7,7 @@ import {
 import type { EnvironmentProject, EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
 import {
   resolveOlderSettledScopes,
-  type ThreadListV2ProjectFolders,
+  type ThreadListProjectFolders,
 } from "@noli/client-runtime/state/thread-list";
 import type { EnvironmentId } from "@noli/contracts";
 import type { SnoozePresetSetting } from "@noli/contracts/settings";
@@ -18,14 +18,14 @@ import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../../state/olderSettledShelf";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import {
-  buildThreadListV2Items,
-  buildThreadListV2ListItems,
-  getThreadListV2OrderedSection,
-  resolveThreadListV2SnoozePresetsByEnvironment,
+  buildThreadListItems,
+  buildThreadListRowItems,
+  getThreadListOrderedSection,
+  resolveThreadListSnoozePresetsByEnvironment,
   threadListInboxReturns,
-  threadListV2LayoutTime,
-  type ThreadListV2Item,
-} from "./threadListV2";
+  threadListLayoutTime,
+  type ThreadListItem,
+} from "./threadList";
 import { computeThreadMoveAvailability } from "./threadOrder";
 
 /**
@@ -40,7 +40,7 @@ function useKeySet(newlineSeparatedKeys: string): ReadonlySet<string> {
   );
 }
 
-export function useThreadListV2SnoozePresets(
+export function useThreadListSnoozePresets(
   settings: ReadonlyMap<EnvironmentId, ReadonlyArray<SnoozePresetSetting> | undefined>,
   now: string,
 ) {
@@ -48,7 +48,7 @@ export function useThreadListV2SnoozePresets(
   const locale = useLocale();
   const minute = threadListMinute(now);
   const presetsByEnvironment = useMemo(
-    () => resolveThreadListV2SnoozePresetsByEnvironment(settings, minute, resolve, locale),
+    () => resolveThreadListSnoozePresetsByEnvironment(settings, minute, resolve, locale),
     [settings, minute, resolve, locale],
   );
   return { locale, presetsByEnvironment };
@@ -58,7 +58,7 @@ function threadListMinute(now: string) {
   return `${now.slice(0, 16)}:00.000Z`;
 }
 
-type LayoutInput = Parameters<typeof buildThreadListV2Items>[0];
+type LayoutInput = Parameters<typeof buildThreadListItems>[0];
 
 const EMPTY_ENVIRONMENT_IDS: ReadonlySet<EnvironmentId> = new Set();
 
@@ -96,7 +96,7 @@ function reorderableEnvironmentIdsForMask(
 }
 
 function visibleReorderSupportMask(
-  items: ReadonlyArray<ThreadListV2Item>,
+  items: ReadonlyArray<ThreadListItem>,
   pinReorderEnvironmentIds: ReadonlySet<EnvironmentId>,
   activeReorderEnvironmentIds: ReadonlySet<EnvironmentId>,
   workingShelfEnabled: boolean,
@@ -120,7 +120,7 @@ function visibleReorderSupportMask(
 }
 
 function visibleReorderEnvironmentIdsForMask(
-  items: ReadonlyArray<ThreadListV2Item>,
+  items: ReadonlyArray<ThreadListItem>,
   mask: string,
 ): {
   readonly pinReorderEnvironmentIds: ReadonlySet<EnvironmentId>;
@@ -161,7 +161,7 @@ function observeInbox(
  * Shelf callbacks prevent compiler caching across the whole derivation, so each stage keeps
  * its own memo boundary to preserve the list's identity during unrelated navigation renders.
  */
-export function useThreadListV2(input: {
+export function useThreadList(input: {
   readonly threads: LayoutInput["threads"];
   readonly pendingTasks: ReadonlyArray<PendingNewTask>;
   readonly environmentId: EnvironmentId | null;
@@ -180,9 +180,10 @@ export function useThreadListV2(input: {
   readonly now: string;
   readonly pendingOrder: LayoutInput["pendingOrder"];
   readonly shelfPreferencesLoaded: boolean;
+  readonly toggledGroupKeys?: ReadonlySet<string>;
   readonly workingShelfEnabled: boolean;
   readonly workingShelfExpanded: boolean;
-  readonly projectFolders?: ThreadListV2ProjectFolders | null;
+  readonly projectFolders?: ThreadListProjectFolders | null;
   readonly snoozedShelfExpanded: boolean;
   readonly settledShelfExpanded: boolean;
   readonly selectedThreadKey: string | null;
@@ -192,7 +193,7 @@ export function useThreadListV2(input: {
   const { threads, workingShelfEnabled, projectFolders = null } = input;
   const activeReorderDisabled = workingShelfEnabled || projectFolders !== null;
   const layoutTime = useMemo(
-    () => threadListV2LayoutTime({ threads, now: input.now, searchQuery: input.searchQuery }),
+    () => threadListLayoutTime({ threads, now: input.now, searchQuery: input.searchQuery }),
     [threads, input.now, input.searchQuery],
   );
   // A thread can stop working when the threads change, or when its exit grace expires.
@@ -208,36 +209,24 @@ export function useThreadListV2(input: {
   // Section order does not depend on reorder permissions, so host readiness updates skip re-sorting.
   const orderedReorderSections = useMemo(
     () => ({
-      pinned: getThreadListV2OrderedSection({
+      pinned: getThreadListOrderedSection({
         threads,
         section: "pinned",
         pendingOrder: input.pendingOrder,
         now: layoutTime,
-        settlementEnvironmentIds: input.settlementEnvironmentIds,
-        snoozeEnvironmentIds: input.snoozeEnvironmentIds,
         queuedThreadKeys: input.queuedThreadKeys,
       }),
       active: activeReorderDisabled
         ? []
-        : getThreadListV2OrderedSection({
+        : getThreadListOrderedSection({
             threads,
             section: "active",
             pendingOrder: input.pendingOrder,
             now: layoutTime,
-            settlementEnvironmentIds: input.settlementEnvironmentIds,
-            snoozeEnvironmentIds: input.snoozeEnvironmentIds,
             queuedThreadKeys: input.queuedThreadKeys,
           }),
     }),
-    [
-      threads,
-      input.pendingOrder,
-      layoutTime,
-      input.settlementEnvironmentIds,
-      input.snoozeEnvironmentIds,
-      input.queuedThreadKeys,
-      activeReorderDisabled,
-    ],
+    [threads, input.pendingOrder, layoutTime, input.queuedThreadKeys, activeReorderDisabled],
   );
   const pinnedReorderMask =
     input.pendingOrder != null
@@ -298,7 +287,7 @@ export function useThreadListV2(input: {
   const { isListed, unloadedCount } = olderSettledShelf;
   const layout = useMemo(
     () =>
-      buildThreadListV2Items({
+      buildThreadListItems({
         pendingOrder: input.pendingOrder,
         threads: threads.filter((thread) => thread.archivedAt === null),
         environmentId: input.environmentId,
@@ -311,8 +300,6 @@ export function useThreadListV2(input: {
         ...(input.environmentLabelById === undefined
           ? {}
           : { environmentLabelById: input.environmentLabelById }),
-        settlementEnvironmentIds: input.settlementEnvironmentIds,
-        snoozeEnvironmentIds: input.snoozeEnvironmentIds,
         queuedThreadKeys: input.queuedThreadKeys,
         settledLimit: input.settledLimit,
         now: layoutTime,
@@ -324,6 +311,7 @@ export function useThreadListV2(input: {
         snoozedShelfExpanded: input.snoozedShelfExpanded,
         settledShelfExpanded: input.settledShelfExpanded,
         selectedThreadKey: input.selectedThreadKey,
+        toggledGroupKeys: input.toggledGroupKeys,
         isListedSettled: isListed,
         unloadedSettledCount: unloadedCount(
           threads.filter(
@@ -346,8 +334,6 @@ export function useThreadListV2(input: {
       input.searchMatches,
       input.projectTitleByKey,
       input.environmentLabelById,
-      input.settlementEnvironmentIds,
-      input.snoozeEnvironmentIds,
       input.queuedThreadKeys,
       input.settledLimit,
       layoutTime,
@@ -359,12 +345,16 @@ export function useThreadListV2(input: {
       input.snoozedShelfExpanded,
       input.settledShelfExpanded,
       input.selectedThreadKey,
+      input.toggledGroupKeys,
       isListed,
       unloadedCount,
       scopes,
     ],
   );
-  useOlderSettledShelfGrowth(olderSettledShelf, layout.listedSettledThreads);
+  const olderSettledFailed = useOlderSettledShelfGrowth(
+    olderSettledShelf,
+    layout.listedSettledThreads,
+  );
   const contentOnlyThreadKeys = useKeySet([...layout.contentOnlyThreadKeys].sort().join("\n"));
   const pendingTasks = useMemo(() => {
     const scopedProjectKeys =
@@ -395,7 +385,7 @@ export function useThreadListV2(input: {
       layout.items,
       visibleReorderMask,
     );
-    return buildThreadListV2ListItems({
+    return buildThreadListRowItems({
       items: layout.items,
       pendingTasks,
       projectFolders: layout.projectFolders,
@@ -416,6 +406,7 @@ export function useThreadListV2(input: {
       queuedThreadKeys: input.queuedThreadKeys,
       moveAvailability,
       shelfPreferencesLoading: !input.shelfPreferencesLoaded,
+      groupHeadings: layout.groupHeadings,
       resolve: messages,
     });
   }, [
@@ -433,7 +424,7 @@ export function useThreadListV2(input: {
     input.shelfPreferencesLoaded,
     messages,
   ]);
-  return { layout, items, contentOnlyThreadKeys, olderSettledShelf };
+  return { layout, items, contentOnlyThreadKeys, olderSettledShelf, olderSettledFailed };
 }
 
 const EMPTY_PROJECT_SCOPES: ReadonlyMap<string, HomeProjectScope> = new Map();
@@ -453,7 +444,7 @@ export function useThreadListProjectFolders(input: {
     const scopes = filterScope !== null ? [filterScope] : projectScopes;
     return new Map(scopes.map((scope) => [scope.key, scope] as const));
   }, [enabled, projectScopes, filterScope]);
-  const projectFolders = useMemo((): ThreadListV2ProjectFolders | null => {
+  const projectFolders = useMemo((): ThreadListProjectFolders | null => {
     if (!enabled) return null;
     const scopes = buildBoringProjectFolderScopes({ projectScopes, threads, filterScope });
     return {

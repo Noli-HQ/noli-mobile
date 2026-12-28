@@ -7,10 +7,10 @@ import {
   type MobileThemeVariables,
 } from "./mobileTheme";
 
-import { NOLI_CHAT_THEME } from "@noli/shared/themePalettes";
+import { EVERGRUV_THEME } from "@noli/shared/themePalettes";
 
 const MOBILE_THEME_VARIABLE_NAMES = Object.keys(
-  createMobileThemeVariables(NOLI_CHAT_THEME.colors, "light"),
+  createMobileThemeVariables(EVERGRUV_THEME.colors, "light"),
 ) as ReadonlyArray<MobileThemeVariable>;
 
 export function readDefaultMobileThemeVariables(

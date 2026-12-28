@@ -231,7 +231,7 @@ export function AccountRow(props: {
   return (
     <View className={props.divider ? "border-t border-border-subtle" : undefined}>
       <View className="min-h-16 flex-row items-center gap-3 px-4 py-3">
-        <ProviderIcon provider={driver} size={22} />
+        <ProviderIcon standsFor="account" provider={driver} size={22} />
         <View
           accessible
           accessibilityLabel={[props.account.label, status].join(", ")}

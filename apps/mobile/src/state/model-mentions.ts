@@ -26,6 +26,8 @@ const modelMentionsAtom = Atom.family((key: string) => {
         const next = models[index]!;
         return (
           model.source === next.source &&
+          model.slug === next.slug &&
+          model.driver === next.driver &&
           model.label === next.label &&
           model.providerLabel === next.providerLabel &&
           model.iconUrl === next.iconUrl

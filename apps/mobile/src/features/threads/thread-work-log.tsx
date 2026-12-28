@@ -1,3 +1,7 @@
+import { EffortMeter } from "../../components/brand/EffortMeter";
+import { runEffortRank } from "../../lib/effortMeter";
+import { modelOnProvider } from "../../lib/modelIdentity";
+import { resolveProviderOptionDescriptors } from "../../lib/providerOptions";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { Button } from "../../components/ui/Button";
 import { ThreadSubagentGroup } from "./thread-subagent-group";
@@ -14,8 +18,7 @@ import { QuestionAnswerHistory } from "./QuestionAnswerHistory";
 import { McpSignInSheet, type McpSignInTarget } from "./McpSignInSheet";
 import { ThreadCommandOutput, useCommandOutputStreaming } from "./thread-command-output";
 import {
-  getQuestionAnswerPreview,
-  hasQuestionAnswer,
+  getQuestionAnswerHistory,
   userInputRequestQuestions,
 } from "@noli/client-runtime/work-log/user-input";
 import * as Haptics from "expo-haptics";
@@ -152,6 +155,34 @@ type WorkContentIcon =
 
 /** The commonest tool kinds are braille letters, as on the desktop (11_design-language.md). */
 type ToolLetter = { readonly toolLetter: keyof typeof TOOL_GLYPHS };
+
+type TimelineEffortProps = {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly runId: RunId | null;
+};
+
+/** Look up only a visible thinking row's run, in the displayed thread's own projection. */
+function TimelineEffortMeter(props: TimelineEffortProps) {
+  const run = useAtomValue(
+    environmentThreadDetails.threadAtom(scopeThreadRef(props.environmentId, props.threadId)),
+    (thread) => thread?.projection.runs.findLast((candidate) => candidate.id === props.runId),
+  );
+  const provider = useAtomValue(
+    serverEnvironment.providersValueAtom(props.environmentId),
+    (providers) => providers?.find((candidate) => candidate.instanceId === run?.providerInstanceId),
+  );
+  const selection = run?.modelSelection;
+  const capabilities = selection
+    ? modelOnProvider(provider, selection.model)?.capabilities
+    : undefined;
+  const descriptors = resolveProviderOptionDescriptors({
+    capabilities,
+    selections: selection?.options,
+  });
+  const rank = runEffortRank(descriptors, selection?.options, run?.autoEffort?.level);
+  return <EffortMeter rank={rank} size={16} still={run?.status !== "running"} />;
+}
 
 function WorkLogIcon(props: {
   readonly icon: WorkContentIcon;
@@ -508,6 +539,7 @@ interface ThreadWorkLogProps {
   readonly continuesWorkLog?: boolean | undefined;
   readonly activities: ReadonlyArray<ThreadFeedActivity>;
   readonly anchorKey: string;
+  readonly threadId: ThreadId;
   readonly environmentId: EnvironmentId;
   readonly workspaceRoot?: string | null | undefined;
   readonly copiedRowId: string | null;
@@ -546,6 +578,7 @@ export function ThreadWorkLog(props: ThreadWorkLogProps) {
       key={row.id}
       row={row}
       anchorKey={props.anchorKey}
+      threadId={props.threadId}
       copied={props.copiedRowId === row.id}
       expanded={props.expandedRows[row.id] ?? false}
       environmentId={props.environmentId}
@@ -1286,12 +1319,14 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const toolPresentation = resolveWorkEntryToolPresentation(row.workEntry, undefined, messages);
   const previewText =
     readTitle ?? row.groupStandIn?.label ?? workEntryRowLabel(row.workEntry, false, messages);
-  const answerPreview = row.workEntry.questionAnswer
-    ? getQuestionAnswerPreview(
+  const history = row.workEntry.questionAnswer
+    ? getQuestionAnswerHistory(
         row.workEntry.questionAnswer,
         userInputRequestQuestions(row.projectedItem.item),
+        messages,
       )
     : null;
+  const answerPreview = history?.preview;
   const accessiblePreview = [previewText, answerPreview].filter(Boolean).join(": ");
   const displayText =
     readTitle ?? row.groupStandIn?.label ?? workEntryRowLabel(row.workEntry, expanded, messages);
@@ -1320,6 +1355,14 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
     feed: () => workRowSymbolName(row.icon),
   });
 
+  const meter =
+    icon === "brain" && !toolIcon ? (
+      <TimelineEffortMeter
+        environmentId={props.environmentId}
+        threadId={props.threadId}
+        runId={item.runId}
+      />
+    ) : undefined;
   return (
     <Animated.View
       layout={WORK_LOG_LAYOUT_TRANSITION}
@@ -1400,6 +1443,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
           <ShimmeringWorkContent
             environmentId={props.environmentId}
             icon={icon}
+            iconNode={meter}
             iconSubtleColor={props.iconSubtleColor}
             label={displayText}
             showIcon
@@ -1409,29 +1453,30 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         ) : (
           <>
             <WorkLogIconSlot>
-              {toolIcon ? (
-                <ToolActivityIconView
-                  environmentId={props.environmentId}
-                  icon={toolIcon}
-                  fallback={icon}
-                  fallbackColor={props.iconSubtleColor}
-                  themeAppearance={props.themeAppearance}
-                />
-              ) : (
-                <WorkLogIcon
-                  icon={icon}
-                  color={props.iconSubtleColor}
-                  colorClassName={
-                    isUsageLimit
-                      ? "accent-warning-foreground"
-                      : iconIsDestructive
-                        ? "accent-adaptive-rose-600-400"
-                        : failed
-                          ? "accent-danger-foreground/40"
-                          : undefined
-                  }
-                />
-              )}
+              {meter ??
+                (toolIcon ? (
+                  <ToolActivityIconView
+                    environmentId={props.environmentId}
+                    icon={toolIcon}
+                    fallback={icon}
+                    fallbackColor={props.iconSubtleColor}
+                    themeAppearance={props.themeAppearance}
+                  />
+                ) : (
+                  <WorkLogIcon
+                    icon={icon}
+                    color={props.iconSubtleColor}
+                    colorClassName={
+                      isUsageLimit
+                        ? "accent-warning-foreground"
+                        : iconIsDestructive
+                          ? "accent-adaptive-rose-600-400"
+                          : failed
+                            ? "accent-danger-foreground/40"
+                            : undefined
+                    }
+                  />
+                ))}
             </WorkLogIconSlot>
             <WorkLogLabel
               tone={isUsageLimit ? "warning" : iconIsDestructive ? "danger" : "default"}
@@ -1439,13 +1484,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               {displayText}
               {answerPreview ? (
                 <Text
-                  className={
-                    !expanded &&
-                    row.workEntry.questionAnswer &&
-                    hasQuestionAnswer(row.workEntry.questionAnswer)
-                      ? "text-foreground"
-                      : "text-foreground-muted"
-                  }
+                  className={!expanded ? "text-foreground" : "text-foreground-muted"}
                 >{`  ${answerPreview}`}</Text>
               ) : null}
             </WorkLogLabel>
@@ -1519,12 +1558,8 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
           layout={WORK_LOG_LAYOUT_TRANSITION}
           className={reasoning ? "ml-7 py-1" : "pb-1 pt-0.5"}
         >
-          {row.workEntry.questionAnswer ? (
-            <QuestionAnswerHistory
-              environmentId={props.environmentId}
-              answer={row.workEntry.questionAnswer}
-              questions={userInputRequestQuestions(row.projectedItem.item)}
-            />
+          {history ? (
+            <QuestionAnswerHistory environmentId={props.environmentId} entries={history.entries} />
           ) : null}
           {viewedImagePath ? (
             <View className="pb-1.5">
@@ -1671,25 +1706,26 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   );
 };
 
-export function ThreadWorkGroupToggle(props: {
-  readonly environmentId: EnvironmentId;
-  readonly rowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
-  readonly expanded: boolean;
-  readonly hiddenCount: number;
-  readonly iconSubtleColor: import("react-native").ColorValue;
-  readonly summary: string;
-  readonly summaryKind: ToolGroupSummaryKind;
-  readonly summaryToolIcon?: "browser" | "device" | "noli-code" | "pull-request" | "brain";
-  readonly themeAppearance: "light" | "dark";
-  readonly toolSurface?: import("@noli/contracts").ToolActivitySurface;
-  readonly toolIcon?: ToolActivityIcon;
-  /** The group's tool source, for an icon Noli found that the provider didn't send. */
-  readonly toolSourceKey?: string | undefined;
-  readonly hasFailure: boolean;
-  readonly shimmer: boolean;
-  readonly thought?: string | undefined;
-  readonly onToggle: () => void;
-}) {
+export function ThreadWorkGroupToggle(
+  props: TimelineEffortProps & {
+    readonly rowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
+    readonly expanded: boolean;
+    readonly hiddenCount: number;
+    readonly iconSubtleColor: import("react-native").ColorValue;
+    readonly summary: string;
+    readonly summaryKind: ToolGroupSummaryKind;
+    readonly summaryToolIcon?: "browser" | "device" | "noli-code" | "pull-request" | "brain";
+    readonly themeAppearance: "light" | "dark";
+    readonly toolSurface?: import("@noli/contracts").ToolActivitySurface;
+    readonly toolIcon?: ToolActivityIcon;
+    /** The group's tool source, for an icon Noli found that the provider didn't send. */
+    readonly toolSourceKey?: string | undefined;
+    readonly hasFailure: boolean;
+    readonly shimmer: boolean;
+    readonly thought?: string | undefined;
+    readonly onToggle: () => void;
+  },
+) {
   const gt = useGT();
   const serverIcon = useMcpServerIcon(props.toolSourceKey);
   const toolIcon = props.toolIcon ?? serverIcon;
@@ -1712,7 +1748,11 @@ export function ThreadWorkGroupToggle(props: {
           className="flex-row items-start gap-1.5 rounded-md px-0.5 active:bg-subtle"
         >
           <WorkLogIconSlot>
-            <WorkLogIcon icon="brain" color={props.iconSubtleColor} />
+            <TimelineEffortMeter
+              environmentId={props.environmentId}
+              threadId={props.threadId}
+              runId={props.runId}
+            />
           </WorkLogIconSlot>
           <Text
             selectable={false}
@@ -1790,15 +1830,17 @@ export function ThreadWorkGroupToggle(props: {
   );
 }
 
-export function ThreadThinkingRow(props: {
-  readonly rowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
-  readonly iconSubtleColor: ColorValue;
-  readonly label?: string;
-  /** Replaces "Thinking" while the provider has not started a turn. */
-  readonly providerStartingLabel?: string | undefined;
-  /** The starting provider, whose logo replaces the thinking icon. */
-  readonly providerStartingDriver?: string | undefined;
-}) {
+export function ThreadThinkingRow(
+  props: TimelineEffortProps & {
+    readonly rowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
+    readonly iconSubtleColor: ColorValue;
+    readonly label?: string;
+    /** Replaces "Thinking" while the provider has not started a turn. */
+    readonly providerStartingLabel?: string | undefined;
+    /** The starting provider, whose logo replaces the thinking icon. */
+    readonly providerStartingDriver?: string | undefined;
+  },
+) {
   const gt = useGT();
   const label = props.providerStartingLabel ?? props.label ?? gt`Thinking`;
   const driver = props.providerStartingDriver;
@@ -1812,7 +1854,13 @@ export function ThreadThinkingRow(props: {
       <ShimmeringWorkContent
         icon="brain"
         iconNode={
-          driver === undefined ? undefined : (
+          driver === undefined ? (
+            <TimelineEffortMeter
+              environmentId={props.environmentId}
+              threadId={props.threadId}
+              runId={props.runId}
+            />
+          ) : (
             <View style={{ opacity: 0.7 }}>
               <ProviderIcon provider={driver} size={14} />
             </View>

@@ -176,7 +176,7 @@ describe("theme storage capacity", () => {
 
 describe("installing and removing", () => {
   it("installs a theme and leaves the theme in use alone", () => {
-    const patch = installThemePatch({ lightThemeId: "grove" }, DRACULA);
+    const patch = installThemePatch({ lightThemeId: "gruvbox" }, DRACULA);
     expect(parseInstalledThemes(patch.themes).themes).toEqual([DRACULA]);
     expect(patch.lightThemeId).toBeUndefined();
   });
@@ -215,7 +215,7 @@ describe("installing and removing", () => {
       darkThemeId: "evergruv",
       lightThemeId: SOFT_ID,
     });
-    const chosen = installThemePatch({ ...current, lightThemeId: "grove" }, turnedLight);
+    const chosen = installThemePatch({ ...current, lightThemeId: "gruvbox" }, turnedLight);
     expect(chosen).toMatchObject({ darkThemeId: "evergruv" });
     expect(chosen).not.toHaveProperty("lightThemeId");
   });
@@ -252,7 +252,7 @@ describe("installing and removing", () => {
       ),
     };
     const current = { themes: serializeInstalledThemes([CATPPUCCIN]), lightThemeId: LATTE_ID };
-    const inherited = installThemePatch({ ...current, themeId: "grove" }, turnedDark);
+    const inherited = installThemePatch({ ...current, themeId: "gruvbox" }, turnedDark);
     expect(inherited).toMatchObject({ lightThemeId: "evergruv" });
     expect(inherited).not.toHaveProperty("darkThemeId");
     expect(installThemePatch({ ...current, darkThemeId: "evergruv" }, turnedDark)).toMatchObject({
@@ -337,8 +337,8 @@ describe("saved theme preferences", () => {
         darkThemeId: SOFT_ID,
       }),
     ).toEqual({ themes, themeId: LATTE_ID, lightThemeId: LATTE_ID, darkThemeId: SOFT_ID });
-    expect(sanitizeThemePreferences({ lightThemeId: "ocean", darkThemeId: "evergruv" })).toEqual({
-      lightThemeId: "ocean",
+    expect(sanitizeThemePreferences({ lightThemeId: "nord", darkThemeId: "evergruv" })).toEqual({
+      lightThemeId: "nord",
       darkThemeId: "evergruv",
     });
   });

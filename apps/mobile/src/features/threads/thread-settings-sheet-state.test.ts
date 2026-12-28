@@ -13,8 +13,8 @@ import {
 } from "../../state/use-model-option-memory";
 import {
   canCommitPendingModel,
-  modelMatchesCatalogQuery,
-  modelPressIsApplied,
+  rankCatalogModels,
+  migratableFavorites,
   pendingModelAfterPress,
   planFirstRow,
 } from "./thread-settings-sheet-state";
@@ -76,11 +76,39 @@ afterEach(() => {
 });
 
 describe("thread settings sheet state", () => {
+  it("omits only the retired instance on migration and keeps valid models named auto", () => {
+    const real = { provider: ProviderInstanceId.make("opencode"), model: "auto" };
+    const retired = { provider: ProviderInstanceId.make("auto"), model: "auto" };
+    const stored = [real, retired];
+    expect(migratableFavorites(stored)).toEqual([real]);
+    expect(migratableFavorites([retired])).toEqual([]);
+    expect(stored).toEqual([real, retired]);
+  });
+
   it("finds a model whose name and query encode the same accent differently", () => {
     const model = { ...modelOption("cafe-pro"), label: "Caf\u00e9 Pro" };
-    expect(modelMatchesCatalogQuery({ model, providerLabel: "Pi", query: "Cafe\u0301 Pro" })).toBe(
-      true,
-    );
+    expect(rankCatalogModels([model], "Cafe\u0301 Pro", new Set())).toEqual([model]);
+  });
+
+  it("ranks exact names and alternate ids ahead of partial favorites across providers", () => {
+    const partial = { ...modelOption("qwen3-pro"), label: "Qwen3 Pro" };
+    const exact = {
+      ...modelOption("router/qwen3"),
+      label: "Qwen3",
+      shortName: "Q3",
+      aliases: ["qstar"],
+      providerLabel: "Work",
+      providerDriver: "opencode",
+      subtitle: "Alibaba",
+    };
+    const rank = (query: string) =>
+      rankCatalogModels([partial, exact], query, new Set([partial.key]));
+    expect(rank("qwen3")[0]).toBe(exact);
+    expect(rank("work qstar")).toEqual([exact]);
+    expect(rank("  Q3  ")[0]).toBe(exact);
+    expect(rank("qwn alibaba")).toEqual([exact]);
+    expect(rank("router/qwen3")[0]).toBe(exact);
+    expect(rank("opencode absent")).toEqual([]);
   });
 
   it("previews remembered options before Save when switching models", () => {
@@ -126,19 +154,6 @@ describe("thread settings sheet state", () => {
   });
 });
 
-describe("pressing the applied model on Auto", () => {
-  it("stages it, so Done leaves Auto even with one model and no options", () => {
-    const applied = modelOption("gpt-5");
-    const pressedIsApplied = modelPressIsApplied({ applied: true, autoPicked: true });
-    expect(pressedIsApplied).toBe(false);
-    expect(pendingModelAfterPress({ current: null, pressed: applied, pressedIsApplied })).toBe(
-      applied,
-    );
-    // Off Auto, pressing the applied model still stages nothing.
-    expect(modelPressIsApplied({ applied: true, autoPicked: false })).toBe(true);
-  });
-});
-
 describe("the sheet's Plan first switch", () => {
   const claude = { instanceId: ProviderInstanceId.make("claude"), model: "opus" };
   const gemini = { instanceId: ProviderInstanceId.make("antigravity"), model: "gem" };
@@ -151,7 +166,6 @@ describe("the sheet's Plan first switch", () => {
       choice,
       pendingModel: null,
       selectedModel: claude,
-      autoPicked: false,
       staged: false,
       ...input,
     });
@@ -166,12 +180,7 @@ describe("the sheet's Plan first switch", () => {
     expect(row({ pendingModel: claude, staged: true })).toEqual({ armed: true, disabled: false });
   });
 
-  it("is absent on Auto until a model is pressed, and where no choice is given", () => {
-    expect(row({ autoPicked: true })).toBeNull();
-    expect(row({ autoPicked: true, pendingModel: claude })).toEqual({
-      armed: false,
-      disabled: false,
-    });
+  it("is absent where no choice is given", () => {
     expect(row({ choice: null })).toBeNull();
   });
 });

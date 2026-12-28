@@ -1,4 +1,4 @@
-import { m } from "../../i18n/messages";
+import { displayedLanguage, m } from "../../i18n/messages";
 import {
   createEnvironmentReadAloud,
   createReadAloudController,
@@ -38,7 +38,9 @@ declare const module: { readonly hot?: FoundationHotModule } | undefined;
  * engine's own default followed. GT's getLocale() is the language the app is shown in.
  */
 export const readAloudLanguage = (settings: ReadAloudSettings) =>
-  settings.language !== "auto" ? settings.language : (getNativeLocales()[0] ?? getLocale());
+  settings.language !== "auto"
+    ? settings.language
+    : (getNativeLocales()[0] ?? displayedLanguage() ?? getLocale());
 
 function pauseInBackground(settings: ReadAloudSettings) {
   const shouldPause = !settings.backgroundPlayback && AppState.currentState !== "active";
@@ -174,7 +176,7 @@ function prepareReadAloudMath(markdown: string): Promise<SpeakMath> | undefined 
   const prepared = environmentId ? connection(environmentId) : null;
   const formulas = markdownMathRanges(markdown);
   if (!prepared || formulas.length === 0) return undefined;
-  return runSpeech(speakSpeechMath(prepared, formulas, getLocale())).then(
+  return runSpeech(speakSpeechMath(prepared, formulas, displayedLanguage() ?? getLocale())).then(
     ({ words }) => {
       const spoken = new Map(formulas.map((formula, index) => [formula.tex, words[index]]));
       return (tex: string) => spoken.get(tex) ?? undefined;
@@ -323,7 +325,7 @@ export const readAloudController = createReadAloudController(
       levels: (listener) => timedWords().followLevels(listener),
     };
   },
-  m,
+  async () => m,
   prepareReadAloudMath,
 );
 

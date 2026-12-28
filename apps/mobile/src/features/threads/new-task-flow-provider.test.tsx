@@ -486,3 +486,72 @@ it("saves the effort chosen in the picker over the previously remembered effort"
     options,
   });
 });
+
+it.each([true, false])(
+  "uses the existing worktree's Auto effort capability (%s) when the project root differs",
+  async (supported) => {
+    using screen = setup();
+    const project = screen.projects[0]!;
+    const worktreePath = "/worktrees/feature";
+    const models = (auto: boolean) => [
+      {
+        slug: "test-model",
+        name: "Test Model",
+        isCustom: false,
+        capabilities: auto
+          ? {
+              optionDescriptors: [
+                {
+                  id: "effort",
+                  type: "select",
+                  label: "Reasoning",
+                  options: [
+                    { id: "auto", label: "Auto" },
+                    { id: "high", label: "High" },
+                  ],
+                },
+              ],
+            }
+          : null,
+      },
+    ];
+    const routing = DEFAULT_SERVER_SETTINGS.accountRouting;
+    mocks.serverConfig.mockReturnValue({
+      settings: {
+        ...DEFAULT_SERVER_SETTINGS,
+        autoEffortEnabled: true,
+        accountRouting: {
+          ...routing,
+          autoEffort: { ...routing.autoEffort, forNewThreads: true },
+        },
+      },
+      providers: [
+        {
+          instanceId: "codex",
+          driver: "codex",
+          enabled: true,
+          installed: true,
+          auth: { status: "authenticated" },
+          models: models(false),
+          workspaceSnapshots: [
+            { cwd: project.workspaceRoot, models: models(!supported) },
+            { cwd: worktreePath, models: models(supported) },
+          ],
+        },
+      ],
+    });
+    const draft = mocks.createDraft({
+      environmentId: project.environmentId,
+      projectId: project.id,
+    });
+    mocks.writeSettings(draft, {
+      workspaceSelection: { mode: "local", branch: "feature", worktreePath },
+    });
+    await screen.render(true, undefined, draft);
+    expect(screen.current.workspaceCwd).toBe(worktreePath);
+    expect(screen.current.selectedModel?.model).toBe("test-model");
+    expect(screen.current.selectedModel?.options ?? []).toEqual(
+      supported ? [{ id: "effort", value: "auto" }] : [],
+    );
+  },
+);

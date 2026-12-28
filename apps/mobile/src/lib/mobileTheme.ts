@@ -13,7 +13,6 @@ import {
   type ThemeColors,
   type ThemeSignal,
 } from "@noli/shared/themePalettes";
-import { type ThemePreviewColors } from "@noli/shared/themePreview";
 
 export const DEFAULT_MOBILE_THEME_ID = "evergruv" satisfies BuiltInThemeId;
 export const MOBILE_THEME_IDS = BUILT_IN_THEME_IDS;
@@ -730,7 +729,8 @@ export function createMobileThemeVariables(
       c.border,
       groupedCard === c.surface ? (appearance === "dark" ? 0.46 : 0.54) : 0.8,
     ),
-    "--color-foreground": c.text,
+    // Solarized dark text reads on its canvas but needs more contrast on grouped cards.
+    "--color-foreground": themeColorWithContrast(c.text, textSurfaces),
     "--color-foreground-secondary": themeColorWithContrast(c.textMuted, textSurfaces),
     "--color-foreground-muted": themeColorWithContrast(c.mutedForeground, textSurfaces),
     "--color-foreground-tertiary": c.secondaryLabel,
@@ -864,21 +864,11 @@ export function getMobileThemeVariables(
     );
   }
   const colors = getMobileThemeColors(themeId, appearance);
-  const groupedCard =
-    themeId === "noli-chat"
-      ? appearance === "light"
-        ? colors.toolbarControl
-        : colors.surface
-      : colors.muted;
   return createMobileThemeVariables(
     colors,
     appearance,
-    groupedCard,
-    themeId === "noli-chat"
-      ? appearance === "dark"
-        ? [colors.messageActionForeground, colors.messageAction]
-        : undefined
-      : [colors.messageAction, colors.messageActionForeground],
+    colors.muted,
+    [colors.messageAction, colors.messageActionForeground],
     getMobileThemeSignal(themeId, appearance),
   );
 }
@@ -886,12 +876,22 @@ export function getMobileThemeVariables(
 export function getMobileThemePreviewColors(
   themeId: MobileThemeId,
   appearance: MobileThemeAppearance,
-): ThemePreviewColors {
+) {
   const theme = BUILT_IN_THEMES.find((candidate) => candidate.id === themeId) ?? EVERGRUV_THEME;
   const colors = getThemeColorsForAppearance(theme, appearance) ?? theme.colors;
   return {
     canvas: themeColorToNativeColor(colors.canvas),
     accent: themeColorToNativeColor(colors.accent),
-    messageAction: themeColorToNativeColor(colors.messageAction),
+    // Desktop ThemePreviewCircles: if the action is the accent, show the next distinct role.
+    swatches: [
+      ...new Set([
+        colors.accent,
+        colors.messageAction,
+        colors.accentSurface,
+        colors.messageSurface,
+      ]),
+    ]
+      .slice(0, 3)
+      .map(themeColorToNativeColor),
   };
 }

@@ -1,4 +1,10 @@
-import type { ComposerContextRecord, EnvironmentId, ThreadId } from "@noli/contracts";
+import { labeledModels, modelOnProvider } from "./modelIdentity";
+import type {
+  ComposerContextRecord,
+  EnvironmentId,
+  ServerProviderModel,
+  ThreadId,
+} from "@noli/contracts";
 import {
   composerChipSizeSuffix,
   contextChipIcon,
@@ -126,42 +132,32 @@ export function buildEnrichedModelReferences(
     readonly driver: string;
     readonly displayName?: string | undefined;
     readonly iconUrl?: string | undefined;
-    readonly models: ReadonlyArray<{
-      readonly slug: string;
-      readonly name: string;
-      readonly subProvider?: string | undefined;
-    }>;
+    readonly models: ReadonlyArray<ServerProviderModel>;
   }>,
   sources?: ReadonlySet<string>,
 ): ReadonlyArray<SelectableMarkdownModel> {
-  return providers.flatMap((provider) =>
-    provider.models
-      .filter(
-        (model) =>
-          !sources || sources.has(formatComposerModelMention(provider.instanceId, model.slug)),
-      )
-      .map((model) => {
-        const qualifier = model.subProvider?.trim();
-        const label = qualifier
-          ? model.name
-              .replace(
-                new RegExp(
-                  `^${qualifier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\s*[.:/-]\\s*|\\s+)`,
-                  "iu",
-                ),
-                "",
-              )
-              .trim() || model.name
-          : model.name;
-        return {
-          source: formatComposerModelMention(provider.instanceId, model.slug),
-          label,
-          providerLabel: qualifier || provider.displayName || provider.instanceId,
-          driver: provider.driver,
-          iconUrl: provider.iconUrl,
-        };
-      }),
-  );
+  return providers.flatMap((provider) => {
+    const reference = (source: string, model: ServerProviderModel) => ({
+      source,
+      slug: model.slug,
+      label: model.name,
+      providerLabel: model.subProvider?.trim() || provider.displayName || provider.instanceId,
+      driver: provider.driver,
+      iconUrl: provider.iconUrl,
+    });
+    if (!sources) {
+      return labeledModels(provider.models).map((model) =>
+        reference(formatComposerModelMention(provider.instanceId, model.slug), model),
+      );
+    }
+    // Keep the mention text verbatim, even when its maker and label come from an alias.
+    const prefix = formatComposerModelMention(provider.instanceId, "");
+    return [...sources].flatMap((source) => {
+      if (!source.startsWith(prefix)) return [];
+      const model = modelOnProvider(provider, source.slice(prefix.length));
+      return model ? [reference(source, model)] : [];
+    });
+  });
 }
 
 export function enrichedModelLinkRegex(models?: ReadonlyArray<SelectableMarkdownModel>) {

@@ -1,3 +1,4 @@
+import { isRetiredAutoModel } from "../lib/retiredAutoModel";
 import { msg } from "gt-react-native";
 import { m } from "../i18n/messages";
 import {
@@ -22,7 +23,6 @@ import {
   type RuntimeMode as RuntimeModeType,
   type ServerProvider,
   type ServerProviderModel,
-  isAutoModelSelection,
 } from "@noli/contracts";
 import {
   shouldRetryThreadOutboxDelivery,
@@ -167,8 +167,8 @@ export function resolveQueuedThreadSettings(
   const followsAuto =
     queued !== undefined &&
     message.creation === undefined &&
-    isAutoModelSelection(queued) &&
-    !isAutoModelSelection(thread.modelSelection);
+    isRetiredAutoModel(queued) &&
+    !isRetiredAutoModel(thread.modelSelection);
   const modelSelection = withImplicitFastModeSelection(
     followsAuto ? thread.modelSelection : (queued ?? thread.modelSelection),
     providers,

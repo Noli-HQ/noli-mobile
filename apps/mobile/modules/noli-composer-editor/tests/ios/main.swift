@@ -217,6 +217,8 @@ check(dropEditor.canPaste([imageProvider]), "An unlocked composer must accept im
 print("Composer image-drop eligibility checks passed")
 
 private final class ImmediateImageProvider: NSItemProvider {
+  // Exercise the object fallback even on systems that register UIImage as HEIC first.
+  override var registeredTypeIdentifiers: [String] { [UTType.image.identifier] }
   let image: UIImage
   private(set) var loadCount = 0
 
@@ -293,6 +295,13 @@ deferredProvider.registerDataRepresentation(forTypeIdentifier: UTType.png.identi
   DispatchQueue.main.async { completion(deferredPNG, nil) }
   return nil
 }
+private let cancelledEditor = ComposerTextView()
+private var cancelledDeltas: [Int] = []
+cancelledEditor.onPasteImagesPending = { cancelledDeltas.append($0) }
+cancelledEditor.onPasteImages = { _ in check(false, "Cancelled provider delivered into the next draft") }
+cancelledEditor.paste(itemProviders: [deferredProvider])
+cancelledEditor.imagePasteGeneration += 1
+check(cancelledDeltas == [1, -1], "Reset must settle the cancelled provider immediately")
 private var pendingDeltas: [Int] = []
 private let deferredEditor = ComposerTextView()
 deferredEditor.onPasteImagesPending = { pendingDeltas.append($0) }
@@ -317,6 +326,7 @@ DispatchQueue.main.async {
     urls.compactMap(URL.init(string:)).forEach { try? FileManager.default.removeItem(at: $0) }
     DispatchQueue.main.async {
       check(pendingDeltas == [1, -1], "A finished paste must settle its preparation: \(pendingDeltas)")
+      check(cancelledDeltas == [1, -1], "A cancelled provider settled twice")
       print("Composer paste-preparation checks passed")
       check(gifProvider.canLoadObject(ofClass: UIImage.self), "A GIF provider must take the image paste path")
       gifEditor.paste(itemProviders: [gifProvider, ImmediateImageProvider(image: image)])

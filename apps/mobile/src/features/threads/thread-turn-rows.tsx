@@ -17,7 +17,6 @@ import { ThreadContextDivider } from "./thread-context-divider";
 import { ThreadModelSwitchDivider } from "./thread-handoff-row";
 import {
   accountSwitchLine,
-  autoModelLine,
   fallbackLine,
   prewalkLine,
   type RunRowFacts,
@@ -108,7 +107,6 @@ export function ThreadTurnRows(props: {
       {run?.accountSwitched === true && run.userMessageId === item.messageId
         ? divider(accountSwitchLine(run.providerInstanceId, providers, resolve))
         : null}
-      {item.autoModel ? divider(autoModelLine(item.autoModel, providers, resolve)) : null}
       {item.prewalk
         ? divider(prewalkLine(item.prewalk, run?.prewalkEnded, providers, resolve))
         : null}

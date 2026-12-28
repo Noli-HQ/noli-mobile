@@ -18,6 +18,7 @@ import { Pressable, View, type ColorValue } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { instanceBadgeText, subagentModelId } from "../../lib/providerIdentity";
 import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
 import { cn } from "../../lib/cn";
 import type { ThreadFeedActivity } from "@noli/client-runtime/work-log/thread-feed";
@@ -48,6 +49,7 @@ function SubagentElapsed({ agents }: { readonly agents: ReadonlyArray<AgentTimin
 }
 
 function SubagentAvatar(props: {
+  readonly model: string | undefined;
   readonly item: SubagentItem;
   readonly config: ServerConfig | null | undefined;
 }) {
@@ -81,11 +83,17 @@ function SubagentAvatar(props: {
   return (
     <View
       accessible={false}
-      className="h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-card"
+      className={cn(
+        "h-7 shrink-0 items-center justify-center rounded-full border border-border bg-card",
+        showBadge ? "px-2" : "w-7",
+      )}
     >
       {showBadge ? (
         <ProviderInstanceIcon
           provider={provider.driver}
+          model={props.model}
+          badgeText={instanceBadgeText(badgeEntry, badgeEntries)}
+          surfaceClassName="border-card"
           iconUrl={provider.iconUrl}
           size={15}
           displayName={resolveProviderInstanceDisplayName(provider)}
@@ -95,7 +103,13 @@ function SubagentAvatar(props: {
       ) : driver === undefined ? (
         <SymbolView name="ghost" size={13} tintColorClassName="accent-icon-muted" />
       ) : (
-        <ProviderIcon provider={driver} iconUrl={provider?.iconUrl} size={15} />
+        <ProviderIcon
+          provider={driver}
+          model={props.model}
+          displayName={provider?.displayName}
+          iconUrl={provider?.iconUrl}
+          size={15}
+        />
       )}
     </View>
   );
@@ -133,6 +147,7 @@ export function ThreadSubagentGroup(props: {
       result: live?.result ?? item.result,
       progress: live?.progress ?? item.progress,
       model: live?.model ?? null,
+      executedModel: live?.executedModel,
       modelSelection: live?.modelSelection,
     };
   });
@@ -167,7 +182,11 @@ export function ThreadSubagentGroup(props: {
           <View className="flex-row items-center">
             {agents.slice(0, 3).map((agent, index) => (
               <View key={agent.item.id} style={{ marginLeft: index === 0 ? 0 : -7 }}>
-                <SubagentAvatar item={agent.item} config={configOf(agent.item)} />
+                <SubagentAvatar
+                  item={agent.item}
+                  config={configOf(agent.item)}
+                  model={subagentModelId(agent)}
+                />
               </View>
             ))}
             {agents.length > 3 ? (

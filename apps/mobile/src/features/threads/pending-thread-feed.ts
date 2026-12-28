@@ -26,6 +26,7 @@ export interface GuestPendingFeedEntry {
   readonly type: "guest-pending";
   readonly id: string;
   readonly createdAt: string;
+  readonly shareId: ThreadGuestShare["id"];
   readonly guestName: string;
   readonly message: ThreadGuestMessage;
 }
@@ -130,6 +131,7 @@ export function appendGuestPendingMessages(
       type: "guest-pending",
       id: `guest-pending:${message.id}`,
       createdAt: message.submittedAt,
+      shareId: share.id,
       guestName,
       message,
     })),

@@ -26,6 +26,7 @@ var STRINGS = {
     "darkAppearance": "Dark appearance",
     "relevance": "Relevance",
     "labs": "Labs",
+    "labsAccept": "I understand",
     "radio": "Radio",
     "openPlayer": "Open the player",
     "volume": "Volume",
@@ -41,7 +42,7 @@ var STRINGS = {
     "addEnvironment": "Add environment",
     "allowOnce": "Allow once",
     "evergruvTheme": "Evergruv theme",
-    "groveTheme": "Grove theme"
+    "ayuTheme": "Ayu theme"
   },
   "de": {
     "welcome": "Willkommen bei Noli",
@@ -68,6 +69,7 @@ var STRINGS = {
     "darkAppearance": "Darstellung Dunkel",
     "relevance": "Relevanz",
     "labs": "Labs",
+    "labsAccept": "Verstanden",
     "radio": "Radio",
     "openPlayer": "Player öffnen",
     "volume": "Lautstärke",
@@ -83,7 +85,7 @@ var STRINGS = {
     "addEnvironment": "Umgebung hinzufügen",
     "allowOnce": "Einmal erlauben",
     "evergruvTheme": "Design Evergruv",
-    "groveTheme": "Design Hain"
+    "ayuTheme": "Design Ayu"
   }
 };
 var LANGUAGE_NAMES = {

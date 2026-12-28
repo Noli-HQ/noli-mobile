@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   BUILT_IN_THEMES,
-  NOLI_CHAT_THEME,
+  EVERGRUV_THEME,
   getThemeColorsForAppearance,
 } from "@noli/shared/themePalettes";
 import {
@@ -15,6 +15,7 @@ import {
   DEFAULT_MOBILE_THEME_ID,
   flattenThemeColor,
   getMobileThemeVariables,
+  getMobileThemePreviewColors,
   MOBILE_THEME_IDS,
   nativeSchemeChanges,
   normalizeMobileThemeMode,
@@ -44,7 +45,7 @@ function contrastRatio(first: string, second: string): number {
 
 describe("mobile themes", () => {
   it("declares every runtime theme variable in the static stylesheet", () => {
-    const generatedVariables = createMobileThemeVariables(NOLI_CHAT_THEME.colors, "light");
+    const generatedVariables = createMobileThemeVariables(EVERGRUV_THEME.colors, "light");
     expect(Object.keys(readDefaultMobileThemeVariables("light")).sort()).toEqual(
       Object.keys(generatedVariables).sort(),
     );
@@ -191,17 +192,49 @@ describe("mobile themes", () => {
     }
   });
 
+  it.each(MOBILE_THEME_IDS)("previews %s using its first distinct swatches", (themeId) => {
+    const theme = BUILT_IN_THEMES.find((candidate) => candidate.id === themeId)!;
+    for (const mode of ["light", "dark"] as const) {
+      const colors = getThemeColorsForAppearance(theme, mode)!;
+      const preview = getMobileThemePreviewColors(themeId, mode);
+      expect(preview.canvas).toBe(themeColorToNativeColor(colors.canvas));
+      expect(preview.accent).toBe(themeColorToNativeColor(colors.accent));
+      expect(preview.swatches).toEqual(
+        [
+          ...new Set([
+            colors.accent,
+            colors.messageAction,
+            colors.accentSurface,
+            colors.messageSurface,
+          ]),
+        ]
+          .slice(0, 3)
+          .map(themeColorToNativeColor),
+      );
+    }
+  });
+
+  it.each(["noli-chat", "grove", "iris", "ocean", "ember"])(
+    "moves only the retired %s slot to Evergruv",
+    (retired) => {
+      expect(resolveMobileThemeIds({ lightThemeId: retired, darkThemeId: "nord" })).toEqual({
+        light: "evergruv",
+        dark: "nord",
+      });
+    },
+  );
+
   it("migrates one theme choice to both appearances and preserves independent choices", () => {
-    expect(resolveMobileThemeIds({ themeId: "grove" })).toEqual({
-      light: "grove",
-      dark: "grove",
+    expect(resolveMobileThemeIds({ themeId: "gruvbox" })).toEqual({
+      light: "gruvbox",
+      dark: "gruvbox",
     });
     expect(
-      resolveMobileThemeIds({ themeId: "grove", lightThemeId: "iris", darkThemeId: "ocean" }),
-    ).toEqual({ light: "iris", dark: "ocean" });
-    expect(resolveMobileThemeIds({ themeId: "grove", lightThemeId: "missing" })).toEqual({
+      resolveMobileThemeIds({ themeId: "gruvbox", lightThemeId: "rose-pine", darkThemeId: "nord" }),
+    ).toEqual({ light: "rose-pine", dark: "nord" });
+    expect(resolveMobileThemeIds({ themeId: "gruvbox", lightThemeId: "missing" })).toEqual({
       light: DEFAULT_MOBILE_THEME_ID,
-      dark: "grove",
+      dark: "gruvbox",
     });
   });
 });

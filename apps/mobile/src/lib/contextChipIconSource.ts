@@ -1,3 +1,4 @@
+import { modelMaker } from "@noli/shared/model";
 import type { ContextChipIconRef } from "./composerChipPresentation";
 import { CONTEXT_CHIP_ICON_SOURCES, PROVIDER_CHIP_ICONS } from "./contextChipIcons.generated";
 import { markdownFileIconSource, markdownIconAssetUri } from "./markdownFileIcons";
@@ -21,8 +22,13 @@ const isRasterIconUrl = (url: string | undefined): url is string =>
 /** A provider's own raster image, else its bundled logo, else a generic glyph; colored logos carry an accent. */
 export function modelChipIcon(model: {
   readonly driver: string;
+  readonly source: string;
+  readonly slug?: string | undefined;
   readonly iconUrl?: string | undefined;
 }): (typeof PROVIDER_CHIP_ICONS)[string] {
+  // The native editor and transcript both carry model:<instance>/<slug>.
+  const maker = modelMaker(model.slug ?? model.source);
+  if (maker && PROVIDER_CHIP_ICONS[maker]) return PROVIDER_CHIP_ICONS[maker];
   if (isRasterIconUrl(model.iconUrl)) return { source: { uri: model.iconUrl }, tintsIcon: false };
   return (
     PROVIDER_CHIP_ICONS[model.driver] ?? { source: CONTEXT_CHIP_ICON_SOURCES.bot, tintsIcon: true }

@@ -221,16 +221,17 @@ const back = () => shell("input keyevent 4");
 function top(): void {
   for (let swipe = 0; swipe < 5; swipe += 1) shell("input swipe 540 700 540 1900 200");
 }
-async function scrollTo(label: string): Promise<void> {
+async function scrollTo(label: string, maxCenterY = Infinity): Promise<void> {
   for (let swipe = 0; swipe < 10; swipe += 1) {
     const node = (await screen()).find((candidate) => candidate.label === label);
-    if (node !== undefined) {
+    if (node !== undefined && node.center[1] <= maxCenterY) {
       press(node);
       log(`tapped ${label}`);
       await sleep(1_500);
       return;
     }
-    shell("input swipe 540 1700 540 700 400");
+    // Once the target is visible, move it up in smaller steps and measure again.
+    shell(node ? "input swipe 540 1650 540 1200 650" : "input swipe 540 1700 540 700 400");
     await sleep(800);
   }
   throw new Error(`never on screen: ${label}`);
@@ -454,7 +455,8 @@ async function session(): Promise<void> {
   await sleep(1_500);
   top();
   await tap("Appearance");
-  await scrollTo("Search for Dracula");
+  // On the gate's 1080×2400 screen, leave room for the first result above the tab bar.
+  await scrollTo("Search for Dracula", 1500);
   press(
     await find(
       (node) => node.clickable && node.label.startsWith("Install "),

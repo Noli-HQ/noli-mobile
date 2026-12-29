@@ -22,8 +22,6 @@ defaults:
   run:
     shell: bash
 env:
-  # The Xcode the iOS jobs were qualified on; .github/scripts/macos-setup.sh checks it.
-  DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
   EXPO_NO_TELEMETRY: "1"
   EXPO_NO_GIT_STATUS: "1"
   # "true" only for a pushed v* tag: the one run that gets credentials and publishes. Steps that
@@ -128,7 +126,13 @@ jobs:
   # both targets unsigned and stops there.
   testflight:
     needs: ci
-    runs-on: xcode-27
+    # The Mac accepts only owner runs. Unset MACOS_RUNNER to use the hosted image for all jobs.
+    runs-on: >-
+      ${{ github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+          ((github.event_name == 'workflow_dispatch' &&
+           (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')) ||
+          (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))) &&
+          vars.MACOS_RUNNER && fromJSON(vars.MACOS_RUNNER) || 'xcode-27' }}
     timeout-minutes: 120
     env:
       APP_VARIANT: production
@@ -151,10 +155,14 @@ jobs:
             test -n "${!name}" || { echo "$name is not set."; exit 1; }
           done
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          dest: ${{ runner.temp }}/setup-pnpm
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: package.json
-          cache: pnpm
+          # The Mac already has a persistent, runner-specific pnpm store.
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
+          package-manager-cache: false
       - name: Xcode, simulator runtime and CocoaPods
         run: .github/scripts/macos-setup.sh
       - run: pnpm install --frozen-lockfile
@@ -198,6 +206,7 @@ jobs:
           # The full log stays on the runner; a failure prints its tail.
           xcodebuild archive \
             -workspace ios/Noli.xcworkspace -scheme Noli -configuration Release \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Noli.xcarchive" \
             "${signing[@]}" \
             > logs/archive.log 2>&1 \
@@ -261,9 +270,11 @@ jobs:
             > logs/export.log 2>&1 \
             || { tail -n 200 logs/export.log; exit 1; }
           tail -n 20 logs/export.log
-      - name: Remove the API key and export options
+      - name: Remove the API key, export options and local build products
         if: always()
-        run: rm -rf "$RUNNER_TEMP/app-store-connect"
+        run: |
+          rm -rf "${RUNNER_TEMP:?}/app-store-connect" "$RUNNER_TEMP/export" "$RUNNER_TEMP/Noli.xcarchive" "$RUNNER_TEMP/DerivedData"
+          rm -f apps/mobile/logs/archive.log apps/mobile/logs/export.log
 
   # The project key is the upload key Play App Signing expects. Only a tag release may mint the
   # GitHub OIDC token Google's workload identity federation takes, so the dry run is its own job.

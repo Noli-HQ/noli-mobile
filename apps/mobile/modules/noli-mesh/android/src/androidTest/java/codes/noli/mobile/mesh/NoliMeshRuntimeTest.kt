@@ -2,6 +2,7 @@ package codes.noli.mobile.mesh
 
 import android.content.Context
 import android.os.ParcelFileDescriptor
+import android.system.Os
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -287,6 +288,71 @@ class NoliMeshRuntimeTest {
     assertNotEquals(opened, instanceId(fresh.call { nextStatus("0", it) }.asMap()))
   }
 
+  /**
+   * Shipped mobile builds compile with `ts_omit_logtail` (no `TS_LOGS_DIR`),
+   * and Mesh Core accepts consecutive identical canonical network reports cleanly.
+   */
+  @Test
+  fun logtailIsOmittedAndDuplicateNetworkReportsAreAccepted() {
+    val view = runtime.attach()
+    view.call { start(it) }
+    assertNull("ts_omit_logtail must not set TS_LOGS_DIR", Os.getenv("TS_LOGS_DIR"))
+    val report = NetworkReporter.describe(null)
+    val (delta, lastError) = runtime.reportNetworkForTests(report, report)
+    assertEquals(2, delta)
+    assertNull("duplicate network report failed: $lastError", lastError)
+  }
+
+  /**
+   * Mirrors upstream `abi_harness.c`: the Go runtime reports live goroutines
+   * while open and does not leak goroutines across repeated open/close cycles.
+   */
+  @Test
+  fun goroutinesStayBoundedAcrossOpenCloseCycles() {
+    fun openAndCloseCycle(suffix: String) {
+      val dir = File(context.noBackupFilesDir, "mesh-test-$testId-$suffix")
+      val keys = KeystoreKeyProtector("noli-mesh-wrap-test-$testId-$suffix.")
+      val local = NoliMeshRuntime(context, dir, keys, lifecycle = null)
+      try {
+        val view = local.attach()
+        view.call { start(it) }
+        assertTrue(
+          "goroutineCount must be positive while open",
+          NoliMeshNative.goroutineCount() > 0,
+        )
+      } finally {
+        local.close()
+        keys.prune("")
+        dir.deleteRecursively()
+      }
+    }
+
+    // Warm up the Go runtime (including one-time background workers) before baselining.
+    repeat(2) { index -> openAndCloseCycle("warmup-$index") }
+    var settled = NoliMeshNative.goroutineCount()
+    var stableSamples = 0
+    val settleDeadline = System.nanoTime() + CONDITION_TIMEOUT_NS
+    while (System.nanoTime() < settleDeadline) {
+      Thread.sleep(POLL_MS)
+      val current = NoliMeshNative.goroutineCount()
+      if (current < settled) {
+        settled = current
+        stableSamples = 0
+      } else {
+        stableSamples += 1
+        if (stableSamples >= 3) break
+      }
+    }
+    assertTrue("settled goroutine count must be positive", settled > 0)
+
+    repeat(3) { index -> openAndCloseCycle("cycle-$index") }
+    awaitCondition({
+      "goroutines settle to <= $settled (last ${NoliMeshNative.goroutineCount()})"
+    }) {
+      NoliMeshNative.goroutineCount() <= settled
+    }
+  }
+
   /** Follows the status stream from [from] until [reached] holds, recording every returned value. */
   private fun awaitStatus(
     view: NoliMeshRuntime.View,
@@ -336,10 +402,15 @@ class NoliMeshRuntimeTest {
   private fun awaitCondition(
     what: String,
     condition: () -> Boolean
+  ) = awaitCondition({ what }, condition)
+
+  private fun awaitCondition(
+    what: () -> String,
+    condition: () -> Boolean
   ) {
     val deadline = System.nanoTime() + CONDITION_TIMEOUT_NS
     while (!condition()) {
-      if (System.nanoTime() > deadline) fail("timed out: $what")
+      if (System.nanoTime() > deadline) fail("timed out: ${what()}")
       Thread.sleep(POLL_MS)
     }
   }

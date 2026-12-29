@@ -33,9 +33,9 @@ extension MeshFailure {
 }
 
 /// Thin, blocking wrappers over `noli_mesh.h`. Every call except
-/// `linkedAbiVersion` may block on disk, the node or the network: callers run
-/// them on the runtime's worker, its status thread or a machine's lane
-/// thread, never the main or JavaScript thread.
+/// `linkedAbiVersion` and `goroutineCount` may block on disk, the node or the
+/// network: callers run them on the runtime's worker, its status thread or a
+/// machine's lane thread, never the main or JavaScript thread.
 enum MeshCore {
     /// The `mobile_c_abi` of the `noli_mesh.h` this module was compiled
     /// against. The linked library must report the same (noli_mesh.h: "Hosts
@@ -45,6 +45,9 @@ enum MeshCore {
     private static let errorCapacity = 256
 
     static var linkedAbiVersion: UInt32 { noli_mesh_abi_version() }
+
+    /// Live goroutine count of Mesh Core's Go runtime (non-blocking, diagnostics/tests).
+    static var goroutineCount: UInt32 { noli_mesh_goroutine_count() }
 
     /// Whether this build links `noli_mesh_dial_forwarded`: always, since the
     /// module needs mobile_c_abi 2 (`NoliMeshRuntime.podspec` refuses any other
@@ -117,7 +120,9 @@ enum MeshCore {
         return (seq, take(json))
     }
 
-    /// Probes tailnet peers once (bounded to 8 s); results appear in status `peers`.
+    /// Probes tailnet peers on demand (8 s foreground pass for paired/known/online
+    /// peers plus a bounded async offline wave); results appear in status `peers`
+    /// and wake `statusWait`.
     static func discover(_ handle: UInt64) throws {
         try call { noli_mesh_discover(handle, $0, $1) }
     }
@@ -171,14 +176,16 @@ enum MeshCore {
         }
     }
 
-    /// Waits (bounded by `timeoutMs`, at most 60 s, plus up to 2 s) until the
-    /// paired machine is in the network map and online per control.
+    /// Waits (bounded by `timeoutMs`, at most 60 s, plus up to 2 s; waking
+    /// immediately on peer-online events) until the paired machine is in the
+    /// network map and online per control.
     static func waitReady(_ handle: UInt64, instanceId: String, timeoutMs: UInt32) throws {
         try call { noli_mesh_wait_ready(handle, instanceId, min(timeoutMs, 60000), $0, $1) }
     }
 
-    /// An unforwarded stream: it carries this phone's identity, so only
-    /// `exchange()` uses it (`MeshExchangeRequest.allowed`).
+    /// An unforwarded stream over Mesh Core's persistent `noli-mux/1` control
+    /// mux (falling back to HTTP/1.1 for older peers): it carries this phone's
+    /// identity, so only `exchange()` uses it (`MeshExchangeRequest.allowed`).
     static func dial(_ handle: UInt64, instanceId: String) throws -> Int32 {
         var fd: Int32 = -1
         do {
@@ -191,8 +198,6 @@ enum MeshCore {
         return try requireDescriptor(fd)
     }
 
-    /// A forwarded stream: the machine grants nothing on this phone's
-    /// identity alone over it. The only dial a loopback listener uses.
     /// A dial that succeeded hands over a descriptor; one without is the library's fault.
     private static func requireDescriptor(_ fd: Int32) throws -> Int32 {
         guard fd >= 0 else {
@@ -201,6 +206,9 @@ enum MeshCore {
         return fd
     }
 
+    /// A forwarded stream over an isolated HTTP/1.1 connection off the control
+    /// mux lane: the machine grants nothing on this phone's identity alone over
+    /// it. The only dial a loopback listener uses.
     static func dialForwarded(_ handle: UInt64, instanceId: String) throws -> Int32 {
         var fd: Int32 = -1
         do {

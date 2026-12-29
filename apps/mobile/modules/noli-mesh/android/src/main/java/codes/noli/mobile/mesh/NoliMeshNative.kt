@@ -2,9 +2,9 @@ package codes.noli.mobile.mesh
 
 /**
  * JNI bindings to Mesh Core's C ABI (`noli_mesh.h`) through
- * libnoli_mesh_jni.so. Every call except [abiVersion], [headerAbiVersion]
- * and [forwardedDialAvailable] may block: never call them on the UI or
- * JavaScript thread. Strings cross as UTF-8 bytes. Failures throw
+ * libnoli_mesh_jni.so. Every call except [abiVersion], [headerAbiVersion],
+ * [forwardedDialAvailable] and [goroutineCount] may block: never call them on
+ * the UI or JavaScript thread. Strings cross as UTF-8 bytes. Failures throw
  * [NoliMeshException]. One function per C entry point the app uses.
  */
 @Suppress("TooManyFunctions")
@@ -20,6 +20,9 @@ internal object NoliMeshNative {
 
   /** `noli_mesh_abi_version()` of the linked library. */
   @JvmStatic external fun abiVersion(): Int
+
+  /** `noli_mesh_goroutine_count()` of the linked library's Go runtime (diagnostics/tests). */
+  @JvmStatic external fun goroutineCount(): Int
 
   /** The `mobile_c_abi` of the `noli_mesh.h` the shim was compiled against; the library must match it. */
   @JvmStatic external fun headerAbiVersion(): Int
@@ -60,6 +63,10 @@ internal object NoliMeshNative {
 
   @JvmStatic external fun resume(handle: Long)
 
+  /**
+   * Probes tailnet peers on demand (8 s foreground pass for paired/known/online
+   * peers plus a bounded async offline wave); results appear in status `peers`.
+   */
   @JvmStatic external fun discover(handle: Long)
 
   /** Returns the pairing JSON (UTF-8). */
@@ -98,20 +105,30 @@ internal object NoliMeshNative {
     protector: ProtectorBridge
   )
 
-  /** Waits (at most [timeoutMs], 60 s, plus up to 2 s) until the paired machine is online per control. */
+  /**
+   * Waits (at most [timeoutMs], 60 s, plus up to 2 s; waking immediately on
+   * peer-online events) until the paired machine is online per control.
+   */
   @JvmStatic external fun waitReady(
     handle: Long,
     instanceId: ByteArray,
     timeoutMs: Int
   )
 
-  /** An unforwarded stream's owned descriptor: it carries this phone's identity, so only exchange() uses it. */
+  /**
+   * An unforwarded stream's owned descriptor over Mesh Core's persistent
+   * `noli-mux/1` control mux (falling back to HTTP/1.1 for older peers): it
+   * carries this phone's identity, so only exchange() uses it.
+   */
   @JvmStatic external fun dial(
     handle: Long,
     instanceId: ByteArray
   ): Int
 
-  /** A forwarded stream's owned descriptor: the only dial a loopback listener uses. */
+  /**
+   * A forwarded stream's owned descriptor over an isolated HTTP/1.1 connection
+   * off the control mux lane: the only dial a loopback listener uses.
+   */
   @JvmStatic external fun dialForwarded(
     handle: Long,
     instanceId: ByteArray

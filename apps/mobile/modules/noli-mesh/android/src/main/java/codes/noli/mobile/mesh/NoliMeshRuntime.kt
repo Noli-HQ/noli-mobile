@@ -365,7 +365,10 @@ class NoliMeshRuntime internal constructor(
 
     /** Mesh Core's outgoing pairing; each call runs on the worker like every other command. */
     inner class Pairing internal constructor() {
-      /** Looks for Noli servers on the tailnet; results appear in status `peers`. */
+      /**
+       * Looks for Noli servers on the tailnet (8 s foreground pass plus bounded
+       * async offline wave); results appear in status `peers`.
+       */
       fun discover(reply: Reply) =
         command(reply) {
           NoliMeshNative.discover(requireHandle())
@@ -624,6 +627,10 @@ class NoliMeshRuntime internal constructor(
     if (lifecycleState.get() != FOREGROUND) suspendNode()
   }
 
+  /**
+   * Reports the canonical Android network snapshot to Mesh Core. Identical
+   * snapshots are deduplicated inside Mesh Core without kicking `netmon`.
+   */
   private fun reportNetwork(json: String) {
     val current = synchronized(lock) { handle }
     if (current == 0L) return
@@ -776,6 +783,19 @@ class NoliMeshRuntime internal constructor(
 
   /** Tests only: queues [task] on the worker; what is queued after it waits behind it. */
   internal fun onWorkerForTests(task: () -> Unit): Boolean = submit(task)
+
+  /**
+   * Tests only: submits [reports] back-to-back inside one serialized worker task
+   * and returns `(delta, lastNetworkError)`, avoiding races with live
+   * [NetworkReporter] callbacks.
+   */
+  internal fun reportNetworkForTests(vararg reports: String): Pair<Int, String?> =
+    worker
+      .submit<Pair<Int, String?>> {
+        val before = synchronized(lock) { networkReports }
+        for (json in reports) reportNetwork(json)
+        synchronized(lock) { (networkReports - before) to lastNetworkError }
+      }.get()
 
   private fun submit(task: () -> Unit): Boolean =
     try {

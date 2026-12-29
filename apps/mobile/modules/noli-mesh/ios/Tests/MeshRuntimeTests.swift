@@ -347,6 +347,14 @@ final class MeshRuntimeTests: XCTestCase {
         XCTAssertNil(value.lastNetworkError)
     }
 
+    /// Shipped mobile builds compile with `ts_omit_logtail` (no `TS_LOGS_DIR`)
+    /// and report live goroutines from Mesh Core's Go runtime.
+    func testMobileCoreOmitsLogtailAndReportsGoroutines() async throws {
+        _ = try await runtime.start()
+        XCTAssertNil(getenv("TS_LOGS_DIR"), "ts_omit_logtail must not set TS_LOGS_DIR")
+        XCTAssertGreaterThan(MeshCore.goroutineCount, 0)
+    }
+
     /// Each live view hears a network change in the
     /// foreground; a detached one never again, and none in the background.
     func testNetworkChangesReachEveryLiveViewInTheForeground() throws {

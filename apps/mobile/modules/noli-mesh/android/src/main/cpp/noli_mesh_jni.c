@@ -226,6 +226,12 @@ JNIEXPORT jint JNICALL Java_codes_noli_mobile_mesh_NoliMeshNative_abiVersion(JNI
 	return (jint)noli_mesh_abi_version();
 }
 
+JNIEXPORT jint JNICALL Java_codes_noli_mobile_mesh_NoliMeshNative_goroutineCount(JNIEnv *env, jclass cls) {
+	(void)env;
+	(void)cls;
+	return (jint)noli_mesh_goroutine_count();
+}
+
 JNIEXPORT jlong JNICALL Java_codes_noli_mobile_mesh_NoliMeshNative_open(JNIEnv *env, jclass cls, jbyteArray state_dir,
                                                                           jbyteArray name, jobject bridge) {
 	(void)cls;

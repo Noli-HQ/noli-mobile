@@ -6,7 +6,9 @@ Python standard library only. Nothing here needs Xcode or the NDK, so the
 publisher re-checks 16 KiB alignment and slice identity from the bytes it is
 about to upload, and a consumer can do the same from the bytes it downloaded.
 
-Command line (used by scripts/mobile/check-16k-controls.sh):
+Command line (used by scripts/mobile/build-{ios,android}.sh and check-16k-controls.sh):
+  mobile.py minimum {ios|android}
+  mobile.py tags
   mobile.py aar OUT.aar MIN_SDK ABI=LIB.so... [--phase N]
 """
 
@@ -56,6 +58,106 @@ TOOLCHAIN = {"ios": ("go_version", "xcode_version", "xcode_build", "iphoneos_sdk
 # manifests publish it as `minimum`. Apps must target at least this; older OS
 # versions are not qualified. Changing it is a deliberate release decision.
 MINIMUM = {"ios": "17.0", "android": 26}
+# Single-source Tailscale ts_omit_* build tags for shipped desktop and mobile
+# binaries. Never use upstream TSNetMin verbatim: ipnbus, nattraversal,
+# udptransport, listenrawdisco, gro, bakedroots, cachenetmap, dns, useproxy,
+# health, tailnetlock and netstack are intentionally kept on every platform.
+# Desktop also keeps acme, cloud, peerapiserver (required by serve /v0/ingress
+# for Friends/Funnel), portmapper and serve.
+COMMON_KEEP_FEATURES = (
+    "bakedroots",
+    "cachenetmap",
+    "dns",
+    "gro",
+    "health",
+    "ipnbus",
+    "listenrawdisco",
+    "nattraversal",
+    "netstack",
+    "tailnetlock",
+    "udptransport",
+    "useproxy",
+)
+DESKTOP_ONLY_KEEP_FEATURES = (
+    "acme",
+    "cloud",
+    "peerapiserver",
+    "portmapper",
+    "serve",
+)
+COMMON_OMIT_TAGS = (
+    "ts_omit_ace",
+    "ts_omit_advertiseexitnode",
+    "ts_omit_advertiseroutes",
+    "ts_omit_androidbin",
+    "ts_omit_androiddns",
+    "ts_omit_appconnectors",
+    "ts_omit_aws",
+    "ts_omit_bird",
+    "ts_omit_c2n",
+    "ts_omit_captiveportal",
+    "ts_omit_capture",
+    "ts_omit_cliconndiag",
+    "ts_omit_clientmetrics",
+    "ts_omit_clientupdate",
+    "ts_omit_colorable",
+    "ts_omit_completion",
+    "ts_omit_completion_scripts",
+    "ts_omit_conn25",
+    "ts_omit_connreject",
+    "ts_omit_dbus",
+    "ts_omit_debug",
+    "ts_omit_debugeventbus",
+    "ts_omit_debugportmapper",
+    "ts_omit_desktop_sessions",
+    "ts_omit_dnsresolvecache",
+    "ts_omit_doctor",
+    "ts_omit_drive",
+    "ts_omit_exitnodehealth",
+    "ts_omit_favorites",
+    "ts_omit_flashappliance",
+    "ts_omit_hujsonconf",
+    "ts_omit_identityfederation",
+    "ts_omit_iptables",
+    "ts_omit_kube",
+    "ts_omit_linkspeed",
+    "ts_omit_linuxdnsfight",
+    "ts_omit_logtail",
+    "ts_omit_netlog",
+    "ts_omit_networkmanager",
+    "ts_omit_oauthkey",
+    "ts_omit_osrouter",
+    "ts_omit_outboundproxy",
+    "ts_omit_peerapiclient",
+    "ts_omit_portlist",
+    "ts_omit_posture",
+    "ts_omit_qrcodes",
+    "ts_omit_relayserver",
+    "ts_omit_remoteconfig",
+    "ts_omit_resolved",
+    "ts_omit_routecheck",
+    "ts_omit_runtimemetrics",
+    "ts_omit_sdnotify",
+    "ts_omit_serviceclientprefs",
+    "ts_omit_ssh",
+    "ts_omit_synology",
+    "ts_omit_syslog",
+    "ts_omit_syspolicy",
+    "ts_omit_systray",
+    "ts_omit_taildrop",
+    "ts_omit_tap",
+    "ts_omit_tpm",
+    "ts_omit_tundevstats",
+    "ts_omit_unixsocketidentity",
+    "ts_omit_useexitnode",
+    "ts_omit_usermetrics",
+    "ts_omit_useroutes",
+    "ts_omit_wakeonlan",
+    "ts_omit_webbrowser",
+    "ts_omit_webclient",
+)
+MOBILE_TAGS = tuple(sorted(COMMON_OMIT_TAGS + tuple("ts_omit_" + f for f in DESKTOP_ONLY_KEEP_FEATURES)))
+MOBILE_TAG_ARG = ",".join(MOBILE_TAGS)
 IOS_VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 MODINFO_START = bytes.fromhex("3077af0c9274080241e1c107e6d618e6")
 MODINFO_END = bytes.fromhex("f932433186182072008242104116d8f2")
@@ -508,10 +610,13 @@ def main():
     if len(args) == 2 and args[0] == "minimum" and args[1] in MINIMUM:
         print(MINIMUM[args[1]])
         return
+    if len(args) == 1 and args[0] == "tags":
+        print(MOBILE_TAG_ARG)
+        return
     phase = 0
     if len(args) >= 2 and args[-2] == "--phase":
         phase, args = int(args[-1]), args[:-2]
-    require(len(args) >= 4 and args[0] == "aar", "usage: mobile.py minimum {ios|android} | aar OUT.aar MIN_SDK ABI=LIB.so... [--phase N]")
+    require(len(args) >= 4 and args[0] == "aar", "usage: mobile.py minimum {ios|android} | tags | aar OUT.aar MIN_SDK ABI=LIB.so... [--phase N]")
     libraries = {}
     for spec in args[3:]:
         abi, path = spec.split("=", 1)

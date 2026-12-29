@@ -14,6 +14,14 @@ This needs `python3`. The package lands in `vendor/mesh-core/<platform>`, which 
 
 The module needs `mobile_c_abi` 2 exactly, for the forwarded dial (`noli_mesh_dial_forwarded`). The lock, `pod install` (from the header), the Android build (the JNI shim) and `ios-tests.sh` each refuse any other, and at launch the node refuses a library whose ABI differs from its header (`abi_mismatch`).
 
+Starting with Mesh Core 0.2.3, shipped mobile builds:
+
+- compile with `MOBILE_TAGS` (including `ts_omit_logtail` and `ts_omit_portmapper`, omitting Tailscale client logtail and local-router port mapping);
+- negotiate a persistent TLS 1.3 `noli-mux/1` control mux for unforwarded `noli_mesh_dial` exchanges (falling back on the same TLS handshake to HTTP/1.1 `CONNECT /v1/rpc` on older 0.2.x hosts) while keeping `noli_mesh_dial_forwarded` on isolated HTTP/1.1 connections;
+- reclaim freed heap pages on `Suspend` while caching the UDP port hint in memory;
+- deduplicate identical Android `SetNetwork` snapshots;
+- wake `waitReady` via `WatchIPNBus` peer-online events.
+
 ## What JavaScript gets
 
 - `NoliMesh`: the node. `start`, `enable`, `login` and `disconnect`; discovery and pairing; `forget`, `reset`, `acknowledgeStateReset` and `discardProtectedState`; the status stream (`subscribe`, `useMeshStatus`).
@@ -44,11 +52,11 @@ The serial worker runs the lifecycle and control calls: open, enable, suspend, r
 
 Waits, exchanges and dials run on threads of their own machine (`MeshLanes`). A slow machine never holds up another one, or a background suspend.
 
-Forwarded dials and the follower's own calls have separate budgets per machine: at most 16 dials, and 8 waits and exchanges. Another app can open a listener's port often enough to fill the dial lanes, but never the session refresh that would notice a lost guard. The follower's own waits share its 8 lanes with its exchanges, and a wait can hold one for up to about 62 s, so the follower keeps at most one wait per machine.
+Forwarded dials and the follower's own calls have separate budgets per machine: at most 16 dials, and 8 waits and exchanges. Another app can open a listener's port often enough to fill the dial lanes, but never the session refresh that would notice a lost guard. The follower's own waits share its 8 lanes with its exchanges, and while `waitReady` wakes immediately on peer-online events it can still hold a lane up to its 60 s + 2 s worst-case bound, so the follower keeps at most one wait per machine.
 
 ## The forwarder
 
-Each accepted connection is bridged to one forwarded Mesh stream, at most one 32 KiB chunk per direction at a time. A side that stops reading stops the other side.
+Each accepted connection is bridged to one forwarded Mesh stream (isolated HTTP/1.1 off the control mux lane; Mesh Core's `fdbridge` uses a shared `kqueue`/`epoll` hangup watcher and pooled `4 KiB -> 32 KiB` buffers), at most one 32 KiB chunk per direction at a time. A side that stops reading stops the other side.
 
 A Mesh stream carries no half-close, so the forwarder handles each end this way:
 

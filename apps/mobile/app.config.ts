@@ -15,7 +15,7 @@ const APP_VARIANT = resolveAppVariant(repoEnv.APP_VARIANT);
 const isIosPersonalTeamBuild = repoEnv.NOLI_IOS_PERSONAL_TEAM === "1";
 
 /** The app's version (CFBundleShortVersionString, Android versionName), matching the desktop's. */
-export const APP_VERSION = "0.2.3";
+export const APP_VERSION = "0.2.4";
 
 /**
  * The store build number for a version: major * 10000 + minor * 100 + patch, so 0.2.0 is 200.

@@ -17,7 +17,8 @@ import {
 import { pickableProjectGroups } from "@noli/client-runtime/state/project-grouping";
 import { threadSearchMatchKey } from "@noli/client-runtime/state/thread-search";
 import type { ThreadSelectionState } from "@noli/client-runtime/state/thread-selection";
-import { type EnvironmentId, type SidebarProjectGroupingMode } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { SidebarProjectGroupingMode } from "@noli/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import {
   use,
@@ -96,12 +97,11 @@ import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider
 import { useOpenThreadPullRequests } from "../threads/use-open-thread-pull-requests";
 import type { ThreadPrPresentation } from "../../state/thread-pr-presentation";
 import {
-  isThreadListRowItem,
   threadListRowsAreEqual,
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
-  type ThreadListRowItem,
-} from "../threads/threadList";
+} from "@noli/client-runtime/state/thread-list";
+import { isThreadListRowItem, type ThreadListRowItem } from "../threads/threadList";
 import {
   insertThreadListShelfSpacer,
   ThreadListShelfSpacer,
@@ -507,7 +507,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
   const {
     providersByEnvironmentId,
-    machineByEnvironmentId,
+    iconByEnvironmentId,
     settlementEnvironmentIds,
     snoozeEnvironmentIds,
     snoozePresetsByEnvironmentId,
@@ -518,8 +518,11 @@ export function HomeScreen(props: HomeScreenProps) {
     titleRegenerationEnvironmentIds,
   } = listEnvironments;
   const rowPermissionsByEnvironmentId = useAtomValue(threadRowPermissionsAtom);
-  const { locale: snoozeMenuLocale, presetsByEnvironment: resolvedSnoozePresets } =
-    useThreadListSnoozePresets(snoozePresetsByEnvironmentId, now);
+  const {
+    locale: snoozeMenuLocale,
+    minute: snoozePresetMinute,
+    presetsByEnvironment: resolvedSnoozePresets,
+  } = useThreadListSnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
   const {
@@ -540,7 +543,6 @@ export function HomeScreen(props: HomeScreenProps) {
       ? {}
       : { environmentLabelById: searchEnvironmentLabelById }),
     settlementEnvironmentIds,
-    snoozeEnvironmentIds,
     pinReorderEnvironmentIds,
     activeReorderEnvironmentIds,
     queuedThreadKeys,
@@ -693,7 +695,7 @@ export function HomeScreen(props: HomeScreenProps) {
               ? (environmentLabelsById.get(item.pendingTask.environmentId) ?? null)
               : null
           }
-          environmentMachine={machineByEnvironmentId.get(item.pendingTask.environmentId)}
+          environmentMachine={iconByEnvironmentId.get(item.pendingTask.environmentId)}
           showPendingDivider={item.showPendingDivider}
           showTrailingDivider={item.showTrailingDivider}
           onSelectPendingTask={props.onSelectPendingTask}
@@ -768,6 +770,7 @@ export function HomeScreen(props: HomeScreenProps) {
       );
     }
     const thread = item.item.thread;
+    const offersSnooze = !item.item.snoozed && snoozeEnvironmentIds.has(thread.environmentId);
     const threadKey = scopedThreadKey(thread.environmentId, thread.id);
     const rowPermissions =
       rowPermissionsByEnvironmentId.get(thread.environmentId) ?? DEFAULT_THREAD_ROW_PERMISSIONS;
@@ -794,11 +797,9 @@ export function HomeScreen(props: HomeScreenProps) {
         snoozed={item.item.snoozed}
         pinned={item.item.pinned}
         wokeAt={item.item.wokeAt}
-        snoozePresetMinute={item.snoozePresetMinute}
+        snoozePresetMinute={offersSnooze ? snoozePresetMinute : undefined}
         resolvedSnoozePresets={
-          item.snoozePresetMinute === undefined
-            ? undefined
-            : resolvedSnoozePresets.get(thread.environmentId)
+          offersSnooze ? resolvedSnoozePresets.get(thread.environmentId) : undefined
         }
         snoozeWakeLabelText={item.snoozeWakeLabelText}
         timeLabel={item.timeLabel}
@@ -814,7 +815,7 @@ export function HomeScreen(props: HomeScreenProps) {
             ? (environmentLabelsById.get(thread.environmentId) ?? null)
             : null
         }
-        environmentMachine={machineByEnvironmentId.get(thread.environmentId)}
+        environmentMachine={iconByEnvironmentId.get(thread.environmentId)}
         searchMatch={
           // Only rows listed for their messages show one and open at it.
           contentOnlyThreadKeys.has(
@@ -861,8 +862,9 @@ export function HomeScreen(props: HomeScreenProps) {
   };
   const keyExtractor = (item: HomeListItem) => item.key;
 
-  // extraData changes invalidate every visible row; put reorder support and the minute clock on items to limit updates.
+  // extraData changes invalidate every visible row; put reorder support on items to limit updates. The minute refreshes the rows' snooze times.
   const extraData = {
+    snoozePresetMinute,
     listedThreadGroups,
     snoozeMenuLocale,
     activeNewTask,
@@ -870,7 +872,7 @@ export function HomeScreen(props: HomeScreenProps) {
     projectIconFallbacksByKey,
     projectTitleByProjectKey: projectTitleByProjectKey,
     providersByEnvironmentId,
-    machineByEnvironmentId,
+    iconByEnvironmentId,
     settlementEnvironmentIds,
     snoozeEnvironmentIds,
     pinningEnvironmentIds,

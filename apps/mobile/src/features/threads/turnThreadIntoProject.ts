@@ -5,7 +5,7 @@ import {
 } from "@noli/client-runtime/state/runtime";
 import { errorDisplayMessage } from "@noli/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
-import { AuthOrchestrationOperateScope } from "@noli/contracts";
+import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
 import * as Haptics from "expo-haptics";
 import { msg } from "gt-react-native";
 

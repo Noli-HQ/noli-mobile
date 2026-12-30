@@ -1,5 +1,6 @@
 import type { ThreadActivitySnapshot } from "@noli/client-runtime/state/thread-activity-announcement";
-import type { RunId, OrchestrationV2RunStatus } from "@noli/contracts";
+import type { RunId } from "@noli/contracts/baseSchemas";
+import type { OrchestrationV2RunStatus } from "@noli/contracts/orchestrationV2";
 
 export interface ThreadActivityInput {
   readonly approvalRequestId: string | null;

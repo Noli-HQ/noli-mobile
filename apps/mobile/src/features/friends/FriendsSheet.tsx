@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, GuestShareId, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, GuestShareId, ThreadId } from "@noli/contracts/baseSchemas";
 import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
 import * as Option from "effect/Option";
 import { useGT } from "gt-react-native";

@@ -3,10 +3,10 @@ import {
   accountInstanceId,
   AccountSignInKind,
   type AccountRecord,
-  type ProviderDriverKind,
-  type ServerProvider,
-  type ServerSettings,
-} from "@noli/contracts";
+} from "@noli/contracts/accounts";
+import type { ProviderDriverKind } from "@noli/contracts/providerInstance";
+import type { ServerProvider } from "@noli/contracts/server";
+import type { ServerSettings } from "@noli/contracts/settings";
 import { DEFAULT_SERVER_SETTINGS } from "@noli/contracts/settings";
 
 /** Harnesses whose instances come only from accounts, as on the desktop's Providers page. */

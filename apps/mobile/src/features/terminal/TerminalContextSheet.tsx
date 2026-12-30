@@ -1,10 +1,9 @@
 import * as Dialog from "../../components/ui/Dialog";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import {
   ComposerContextId,
   COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS,
-  type EnvironmentId,
-  type ThreadId,
-} from "@noli/contracts";
+} from "@noli/contracts/composerContext";
 import { formatComposerContextReference } from "@noli/shared/composerContextReferences";
 import { msg, T, useGT } from "gt-react-native";
 import { useState } from "react";

@@ -23,14 +23,15 @@ import {
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@noli/client-runtime/state/shell";
-import type { EnvironmentId, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import {
   type LinkedPrompt,
   type PromptLinkPullRequest,
   type PromptLinkRepository,
   promptLinkRepositoryName,
 } from "@noli/shared/promptLinks";
-import { Atom, type AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-react-native";
 
 import { m } from "../../i18n/messages";

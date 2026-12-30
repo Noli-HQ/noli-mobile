@@ -6,15 +6,13 @@ import {
   makeStoredShellSnapshotEncoder,
   makeStoredThreadSnapshotEncoder,
   makeThreadCacheWriteOrder,
+  storedThreadIsOlderThan,
   yieldToHostTimer,
 } from "@noli/client-runtime/platform";
 import { decodeStoredShellSnapshot } from "@noli/client-runtime/state/shell";
-import {
-  type EnvironmentId,
-  ServerConfig,
-  ServerProviders,
-  VcsListRefsResult,
-} from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import { VcsListRefsResult } from "@noli/contracts/git";
+import { ServerConfig, ServerProviders } from "@noli/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -237,6 +235,35 @@ export const make = Effect.fn("MobileEnvironmentCacheStore.make")(function* () {
         }),
       );
     }),
+    saveThreadIfNewer: Effect.fn("MobileEnvironmentCache.saveThreadIfNewer")(
+      function* (environmentId, snapshot, wanted) {
+        const threadId = snapshot.projection.thread.id;
+        yield* waitUntilScrollIdle;
+        if (!wanted()) return false;
+        const payload = yield* encodeStoredThreadSnapshot({
+          environmentId,
+          threadId,
+          snapshot,
+        }).pipe(Effect.mapError((cause) => persistenceError("save-thread", cause)));
+        if (Option.isNone(payload)) return false;
+        const stored = yield* database
+          .loadCache(environmentId, "thread", threadId)
+          .pipe(Effect.mapError(mapDatabaseError("save-thread")));
+        // This app is the store's only writer, and `wanted` rules out its own readers.
+        if (!wanted() || !storedThreadIsOlderThan(Option.getOrUndefined(stored), snapshot))
+          return false;
+        yield* database
+          .saveCache(
+            environmentId,
+            "thread",
+            threadId,
+            COMPACT_THREAD_CACHE_SCHEMA_VERSION,
+            payload.value,
+          )
+          .pipe(Effect.mapError(mapDatabaseError("save-thread")));
+        return true;
+      },
+    ),
     removeThread: Effect.fn("MobileEnvironmentCache.removeThread")((environmentId, threadId) => {
       threadWriteOrder.removeThread(environmentId, threadId);
       return database

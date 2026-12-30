@@ -1,4 +1,4 @@
-import type { ChatFileAttachment } from "@noli/contracts";
+import type { ChatFileAttachment } from "@noli/contracts/chatAttachment";
 import type { Directory } from "expo-file-system";
 import type { SharingOptions } from "expo-sharing";
 import { msg } from "gt-react-native";

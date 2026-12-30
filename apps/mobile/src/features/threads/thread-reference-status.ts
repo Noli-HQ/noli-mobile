@@ -1,10 +1,6 @@
 import { runAtomCommand } from "@noli/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  ThreadId,
-  ThreadReferenceId,
-  ThreadReferenceState,
-} from "@noli/contracts";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { ThreadReferenceId, ThreadReferenceState } from "@noli/contracts/threadReferences";
 import { msg } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";

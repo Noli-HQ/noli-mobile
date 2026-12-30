@@ -1,9 +1,6 @@
 import { managedRuntimeModeDenial } from "@noli/client-runtime/contract-labels";
-import {
-  clampManagedRuntimeMode,
-  type ManagedPolicySummary,
-  type RuntimeMode,
-} from "@noli/contracts";
+import { clampManagedRuntimeMode, type ManagedPolicySummary } from "@noli/contracts/managedPolicy";
+import type { RuntimeMode } from "@noli/contracts/providerPolicy";
 import { useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";
 

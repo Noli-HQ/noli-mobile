@@ -7,7 +7,7 @@ import {
   requiresDefaultBranchConfirmation,
 } from "@noli/client-runtime/state/vcs";
 import type { ThreadRepositorySection } from "@noli/client-runtime/state/thread-repositories";
-import { EnvironmentId, ThreadId } from "@noli/contracts";
+import { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import { sourceControlClients } from "@noli/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../../lib/changeRequestTerm";
 import {

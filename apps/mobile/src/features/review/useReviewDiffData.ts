@@ -15,12 +15,9 @@ import {
   type ReviewSectionItem,
 } from "./reviewModel";
 
-import type {
-  EnvironmentId,
-  OrchestrationMessageContext,
-  ReviewDiffFileStat,
-  ReviewDiffPreviewSource,
-} from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { OrchestrationMessageContext } from "@noli/contracts/composerContext";
+import type { ReviewDiffFileStat, ReviewDiffPreviewSource } from "@noli/contracts/review";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";

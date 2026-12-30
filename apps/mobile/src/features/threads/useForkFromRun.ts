@@ -1,6 +1,6 @@
 import { scopeThreadRef } from "@noli/client-runtime/environment";
 import { isAtomCommandInterrupted } from "@noli/client-runtime/state/runtime";
-import { type EnvironmentId, type RunId, ThreadId } from "@noli/contracts";
+import { type EnvironmentId, type RunId, ThreadId } from "@noli/contracts/baseSchemas";
 import * as Haptics from "expo-haptics";
 import { useGT } from "gt-react-native";
 import { useState } from "react";

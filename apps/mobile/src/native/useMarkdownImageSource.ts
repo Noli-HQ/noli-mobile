@@ -3,7 +3,7 @@ import { useEnvironmentPresentation } from "../state/presentation";
 import { useEnvironmentQuery } from "../state/query";
 import { resolveMobileMarkdownMediaSource } from "../lib/markdownMediaSource";
 import { resolveAssetUrl } from "@noli/client-runtime/state/assets";
-import type { EnvironmentId, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import type { MarkdownImageSourceResolver } from "./SelectableMarkdownText.types";
 import { normalizeNativeMarkdownUrl } from "../lib/markdownLinks";
 import { useCallback } from "react";

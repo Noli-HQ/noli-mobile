@@ -2,18 +2,16 @@ import type { EnvironmentConnectionPhase } from "@noli/client-runtime/connection
 import { projectKey, threadKey } from "@noli/client-runtime/state/entities";
 import type { FleetLedgerGroup } from "@noli/client-runtime/state/fleet-ledger";
 import { buildHomeProjectScopes } from "@noli/client-runtime/state/home-project-scopes";
-import {
-  type EnvironmentId,
-  type FleetUsageBucket,
-  type FleetUsageGroupBy,
-  type FleetUsagePeriod,
-  type FleetUsageSummary,
-  ProjectId,
-  PROVIDER_DISPLAY_NAMES,
-  type ProviderDriverKind,
-  type ScopedThreadRef,
-  ThreadId,
-} from "@noli/contracts";
+import { type EnvironmentId, ProjectId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
+import type {
+  FleetUsageBucket,
+  FleetUsageGroupBy,
+  FleetUsagePeriod,
+  FleetUsageSummary,
+} from "@noli/contracts/fleetUsage";
+import { PROVIDER_DISPLAY_NAMES } from "@noli/contracts/model";
+import type { ProviderDriverKind } from "@noli/contracts/providerInstance";
 import { formatModelSlugName } from "@noli/shared/model";
 import * as Schema from "effect/Schema";
 

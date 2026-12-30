@@ -1,4 +1,5 @@
-import { ProjectId, type ThreadPullRequestLink } from "@noli/contracts";
+import { ProjectId } from "@noli/contracts/baseSchemas";
+import type { ThreadPullRequestLink } from "@noli/contracts/threadPullRequest";
 import {
   linkedPullRequestMenuTitle,
   openFirstPullRequestListLines,

@@ -4,8 +4,8 @@ import { sourceControlClients } from "@noli/client-runtime/source-control-client
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
-import type { PullRequestComment } from "@noli/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { PullRequestComment } from "@noli/contracts/pullRequest";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, select } from "gt-react-native";
 import { useRef, useState } from "react";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";

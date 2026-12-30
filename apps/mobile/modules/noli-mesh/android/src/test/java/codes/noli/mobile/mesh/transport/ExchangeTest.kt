@@ -14,6 +14,7 @@ class ExchangeTest {
   @Test fun onlyTheAllowedRequestsAreBuilt() {
     for ((method, path) in listOf(
       "POST" to "/api/mesh/session",
+      "POST" to "/api/mesh/look",
       "GET" to "/api/mesh/update",
       "POST" to "/api/mesh/update",
       "GET" to "/.well-known/noli/environment",
@@ -23,6 +24,8 @@ class ExchangeTest {
     val refused =
       listOf(
         "GET" to "/api/mesh/session",
+        "GET" to "/api/mesh/look",
+        "POST" to "/api/mesh/look/",
         "POST" to "/.well-known/noli/environment",
         "GET" to "/ws",
         "GET" to "/api/orchestration",

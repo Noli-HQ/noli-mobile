@@ -6,8 +6,8 @@ import {
 import {
   PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-  type ServerConfig,
-} from "@noli/contracts";
+} from "@noli/contracts/chatAttachment";
+import type { ServerConfig } from "@noli/contracts/server";
 
 export type FileAttachmentCapabilities = Pick<
   ServerConfig["environment"]["capabilities"],

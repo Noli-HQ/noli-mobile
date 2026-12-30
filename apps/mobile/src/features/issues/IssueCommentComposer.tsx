@@ -5,7 +5,8 @@ import {
   finishIssueCommentPost,
   issueCommentDraftAtom,
 } from "@noli/client-runtime/state/issues";
-import type { EnvironmentId, IssueCommentAudience } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { IssueCommentAudience } from "@noli/contracts/issue";
 import { useGT } from "gt-react-native";
 import { useContext, useRef, useState } from "react";
 import { Platform, View } from "react-native";

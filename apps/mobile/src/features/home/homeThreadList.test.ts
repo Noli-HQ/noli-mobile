@@ -1,10 +1,11 @@
 import type { EnvironmentProject, EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
-import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@noli/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@noli/contracts/baseSchemas";
+import { ProviderInstanceId } from "@noli/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildHomeProjectScopes } from "./homeThreadList";
 import { makeThreadShellFixture } from "../../test-fixtures";
-import { buildThreadListItems } from "../threads/threadList";
+import { buildThreadListItems } from "@noli/client-runtime/state/thread-list";
 
 function makeProject(
   input: Partial<EnvironmentProject> & Pick<EnvironmentProject, "environmentId" | "id" | "title">,

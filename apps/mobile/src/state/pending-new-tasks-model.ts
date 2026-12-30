@@ -1,5 +1,5 @@
 import type { EnvironmentShellStatus } from "@noli/client-runtime/state/shell";
-import type { EnvironmentId, MessageId, ProjectId } from "@noli/contracts";
+import type { EnvironmentId, MessageId, ProjectId } from "@noli/contracts/baseSchemas";
 
 import { m, type MessageResolver } from "../i18n/messages";
 import { deriveUnsentThreadTitle } from "../lib/projectThreadStartTurn";

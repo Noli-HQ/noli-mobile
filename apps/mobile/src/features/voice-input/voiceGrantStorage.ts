@@ -1,4 +1,4 @@
-import { VoiceTranscriptionDestination } from "@noli/contracts";
+import { VoiceTranscriptionDestination } from "@noli/contracts/settings";
 import * as Schema from "effect/Schema";
 import * as SecureStore from "expo-secure-store";
 

@@ -30,8 +30,9 @@ import {
   previewThreads,
   seededPreviewRandom,
 } from "@noli/client-runtime/thread-row-preview-threads";
-import { EnvironmentId, ProviderDriverKind, ProviderInstanceId } from "@noli/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@noli/contracts/providerInstance";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
@@ -239,8 +240,7 @@ export function SettingsThreadRowsRouteScreen() {
     primaryProviders && primaryProviders.length > 0 ? primaryProviders : FALLBACK_PROVIDERS;
   const previewProviderInstanceId =
     previewProviders[0]?.instanceId ?? FALLBACK_PROVIDER_INSTANCE_ID;
-  const localMachine =
-    listEnvironments.machineByEnvironmentId.get(primaryEnvironmentId) ?? "server";
+  const localMachine = listEnvironments.iconByEnvironmentId.get(primaryEnvironmentId) ?? "server";
   const localLabel =
     primaryConnection?.environmentLabel ?? gt({ context: "sample machine name" })`Workstation`;
   const showsEnvironments = several ?? connectionList.length > 1;

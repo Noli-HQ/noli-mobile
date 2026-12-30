@@ -1,4 +1,5 @@
-import { ProviderDriverKind, ProviderInstanceId, type ServerSettings } from "@noli/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@noli/contracts/providerInstance";
+import type { ServerSettings } from "@noli/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import { planClaudeAccountSave } from "./claude-accounts";

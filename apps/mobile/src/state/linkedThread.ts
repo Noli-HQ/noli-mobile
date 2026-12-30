@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { LinkedThreadTarget } from "@noli/client-runtime/linked-thread";
-import type { EnvironmentId, OrchestrationV2Subagent } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { OrchestrationV2Subagent } from "@noli/contracts/orchestrationV2";
 import { useState } from "react";
 
 import { useEnvironments } from "./environments";

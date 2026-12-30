@@ -1,7 +1,7 @@
 import { usageLimitsShowUsedAtom } from "../../state/preferences";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId } from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { providerClients } from "@noli/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@noli/client-runtime/state/provider-instance-display";
 import {

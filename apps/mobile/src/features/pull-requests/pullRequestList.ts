@@ -7,15 +7,14 @@ import {
   combinePullRequestFilters,
   parsePullRequestQuery,
 } from "@noli/client-runtime/pull-request-query";
-import {
-  ProjectId,
-  type EnvironmentId,
-  type PullRequestDiffStat,
-  type PullRequestListEntry,
-  type PullRequestListInput,
-  type PullRequestListResult,
-  type PullRequestListStatsInput,
-} from "@noli/contracts";
+import { ProjectId, type EnvironmentId } from "@noli/contracts/baseSchemas";
+import type {
+  PullRequestDiffStat,
+  PullRequestListEntry,
+  PullRequestListInput,
+  PullRequestListResult,
+  PullRequestListStatsInput,
+} from "@noli/contracts/pullRequest";
 import { msg, plural, part } from "gt-react-native";
 import { compareTimestamps } from "../../lib/time";
 import { m, type MessageResolver } from "../../i18n/messages";

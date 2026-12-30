@@ -1,10 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Exit from "effect/Exit";
 import { vi } from "vite-plus/test";
-import { ProviderInstanceId } from "@noli/contracts";
+import { ProviderInstanceId } from "@noli/contracts/providerInstance";
 import { RegistryContext } from "@effect/atom-react";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
@@ -84,6 +86,16 @@ describe("stored mobile preferences", () => {
     expect(
       MobilePreferences.sanitizePreferences({
         themeMode: "dusk",
+      } as unknown as MobilePreferences.Preferences),
+    ).toEqual({});
+  });
+
+  it("keep this device's own look, an id this build does not know included, and drop a broken one", () => {
+    const deviceLook = { icon: "from-a-newer-build", badge: null };
+    expect(MobilePreferences.sanitizePreferences({ deviceLook })).toEqual({ deviceLook });
+    expect(
+      MobilePreferences.sanitizePreferences({
+        deviceLook: { icon: 7, badge: null },
       } as unknown as MobilePreferences.Preferences),
     ).toEqual({});
   });

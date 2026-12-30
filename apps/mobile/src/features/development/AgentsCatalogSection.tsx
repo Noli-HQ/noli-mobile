@@ -1,4 +1,4 @@
-import { RuntimeRequestId } from "@noli/contracts";
+import { RuntimeRequestId } from "@noli/contracts/baseSchemas";
 import type { PendingApproval } from "@noli/client-runtime/work-log/thread-feed";
 import { useState } from "react";
 import { View } from "react-native";

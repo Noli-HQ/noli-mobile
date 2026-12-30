@@ -1,11 +1,12 @@
 import { orderPinnedEnvironmentsFirst } from "@noli/client-runtime/state/presentation";
-import type { EnvironmentId, EnvironmentMachineKind } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@noli/contracts/environment";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 
 import { msg } from "gt-react-native";
 
-import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
+import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/MachineIcon";
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import { m, type MessageResolver } from "../../i18n/messages";
 import type { WorkspaceEnvironment } from "../../state/workspaceModel";

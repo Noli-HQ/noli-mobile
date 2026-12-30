@@ -59,15 +59,17 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   AuthFilesystemReadScope,
+} from "@noli/contracts/auth";
+import {
   CommandId,
   type EnvironmentId,
-  type EnvironmentMachineKind,
   ProjectId,
-  type ScopedThreadRef,
   type TurnItemId,
-  resolveEnvironmentMachineKind,
-  SourceControlProviderKind,
-} from "@noli/contracts";
+} from "@noli/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
+import { resolveMachineIcon } from "@noli/contracts/server";
+import { SourceControlProviderKind } from "@noli/contracts/sourceControl";
+import type { KnownMachineIconId } from "@noli/contracts/machineIcons";
 import {
   StackActions,
   useNavigation,
@@ -83,7 +85,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Order from "effect/Order";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { cn } from "../../lib/cn";
 import { m } from "../../i18n/messages";
 import { useProjects, useServerConfigs, waitForProject } from "../../state/entities";
@@ -98,7 +100,7 @@ import { environmentSession, useEnvironmentScope, readEnvironmentScope } from ".
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { sourceControlEnvironment } from "../../state/sourceControl";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
-import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { MachineIcon } from "../../components/MachineIcon";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { SourceControlIcon } from "./SourceControlIcon";
 import { sourceControlClients } from "@noli/client-runtime/source-control-clients";
@@ -124,7 +126,7 @@ interface EnvironmentOption {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly platform: string;
-  readonly machine: EnvironmentMachineKind;
+  readonly machine: KnownMachineIconId;
   readonly baseDirectory: string | null;
   readonly newProjectsRoot: string | null;
   readonly connectionState: EnvironmentConnectionPhase;
@@ -480,7 +482,7 @@ function useEnvironmentOptions(
         environmentId: connection.environmentId,
         label: connection.environmentLabel,
         platform: platformFromOs(config?.environment.platform.os ?? null),
-        machine: resolveEnvironmentMachineKind(config ?? null),
+        machine: resolveMachineIcon(config ?? null),
         baseDirectory: config?.settings.addProjectBaseDirectory ?? null,
         newProjectsRoot: config?.newProjectsRoot ?? null,
         connectionState: runtime?.connectionState ?? "available",
@@ -648,8 +650,8 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                 environment={environment}
                 title={environment.label}
                 icon={
-                  <EnvironmentMachineSymbol
-                    kind={environment.machine}
+                  <MachineIcon
+                    icon={environment.machine}
                     size={Platform.OS === "android" ? 24 : 17}
                     tintColorClassName="accent-icon"
                   />
@@ -1263,8 +1265,8 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
             key={option.environmentId}
             title={option.label}
             icon={
-              <EnvironmentMachineSymbol
-                kind={option.machine}
+              <MachineIcon
+                icon={option.machine}
                 size={Platform.OS === "android" ? 24 : 17}
                 tintColorClassName="accent-icon"
               />

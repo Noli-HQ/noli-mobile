@@ -1,7 +1,8 @@
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ChatGptUsageSummary } from "./ChatGptUsageSummary";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
-import { EnvironmentId, USAGE_CONTRACT_VERSION, type UsageProviderKind } from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
+import { USAGE_CONTRACT_VERSION, type UsageProviderKind } from "@noli/contracts/usage";
 import { type RouteProp, useIsFocused, useRoute } from "@react-navigation/native";
 import { withModelLabels } from "@noli/shared/model";
 import { toggleUsageProvider } from "@noli/client-runtime/state/usage";
@@ -46,7 +47,7 @@ import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useUsage, type EnvironmentUsageStatus } from "../../state/usage";
 import { SettingsSection } from "../settings/components/SettingsSection";
-import type { FleetUsageGroupBy, FleetUsagePeriod } from "@noli/contracts";
+import type { FleetUsageGroupBy, FleetUsagePeriod } from "@noli/contracts/fleetUsage";
 import { useUsageLedger } from "../../state/usage-ledger";
 import { LEDGER_PAGE, UsageJudge, UsageLedger } from "./UsageLedger";
 import { UsagePricing } from "./UsagePricing";

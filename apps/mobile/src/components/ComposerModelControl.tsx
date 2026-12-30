@@ -1,5 +1,6 @@
 import { formatModelSlugName } from "@noli/shared/model";
-import type { ModelSelection, ProviderDriverKind } from "@noli/contracts";
+import type { ModelSelection } from "@noli/contracts/modelSelection";
+import type { ProviderDriverKind } from "@noli/contracts/providerInstance";
 import { useGT, useMessages } from "gt-react-native";
 import {
   buildTraitsTriggerDisplay,

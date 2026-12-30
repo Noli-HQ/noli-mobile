@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId } from "@noli/contracts";
+import { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { EnvironmentProject } from "@noli/client-runtime/state/shell";

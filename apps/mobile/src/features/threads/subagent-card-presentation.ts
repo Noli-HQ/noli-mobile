@@ -1,5 +1,5 @@
 import { isActiveSubagentStatus } from "@noli/client-runtime/state/subagentRuntime";
-import type { OrchestrationV2Subagent } from "@noli/contracts";
+import type { OrchestrationV2Subagent } from "@noli/contracts/orchestrationV2";
 import { formatDuration } from "@noli/shared/orchestrationTimingCopy";
 import * as DateTime from "effect/DateTime";
 

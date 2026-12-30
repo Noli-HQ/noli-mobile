@@ -1,12 +1,11 @@
 import { errorDisplayMessage } from "@noli/client-runtime/errors";
+import { MessageId, type RunId } from "@noli/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
 import {
   DEFAULT_PROVIDER_INTERACTION_MODE,
-  MessageId,
-  type RunId,
   type RuntimeMode,
-  type ScopedThreadRef,
-} from "@noli/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@noli/contracts/providerPolicy";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";

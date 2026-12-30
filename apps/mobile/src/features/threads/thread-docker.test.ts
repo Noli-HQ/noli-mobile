@@ -1,5 +1,6 @@
 import type { ThreadStructureVisibleTurnItem } from "@noli/client-runtime/state/models";
-import { dockerLaneId, EnvironmentId, ProjectId, ThreadId, type DockerLane } from "@noli/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@noli/contracts/baseSchemas";
+import { dockerLaneId, type DockerLane } from "@noli/contracts/docker";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { appAtomRegistry } from "../../state/atom-registry";

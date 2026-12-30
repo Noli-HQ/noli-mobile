@@ -1,7 +1,7 @@
 {
-  "source": "themeSignalVariables(colors, theme.signal?.[mode]) from noli/apps/web/src/themePalette.ts for every built-in theme and appearance (getThemeColorsForAppearance), taken at Noli ceffdf6f0 with its shared themeColors solver. After a submodule bump that changes them, rerun that call for the pinned web client and replace these values. Never regenerated to make a test pass.",
-  "solverSha256": "e9ae37fd9a6a9af8621dbf8ba4c3f50335ede68a87c16b5a352e50aef504b381",
-  "themeColorsSha256": "76555ec1263a84062df245969069249a4cd0052d3f6171199bd0259b62fd4b86",
+  "source": "themeSignalVariables(colors, theme.signal?.[mode]) from noli/apps/web/src/themePalette.ts for every built-in theme and appearance (getThemeColorsForAppearance), taken at Noli 2080dd9f5 with its shared themeColors solver. After a submodule bump that changes them, rerun that call for the pinned web client and replace these values. Never regenerated to make a test pass.",
+  "solverSha256": "02df8f1a270c6418fdbea5f7e0c4857cbb768d044cc141b40b195f5512a036db",
+  "themeColorsSha256": "d7188ba15e0e5fd55b47defc299ecd15ad9d21c0d2979e31d80c064011299883",
   "themes": {
     "evergruv light": {
       "litInk": "#637100",

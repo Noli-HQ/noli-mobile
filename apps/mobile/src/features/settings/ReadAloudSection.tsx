@@ -3,19 +3,18 @@ import * as Option from "effect/Option";
 import * as Speech from "expo-speech";
 import { plural, part, T, useGT } from "gt-react-native";
 import { AppState, Platform, ScrollView, TextInput, View } from "react-native";
+import { AuthSettingsWriteScope } from "@noli/contracts/auth";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import {
-  AuthSettingsWriteScope,
-  CLOUD_SPEECH_PROVIDER_NAMES,
   CloudSpeechSynthesisProvider,
   READ_ALOUD_LABELS,
   READ_ALOUD_SPEEDS,
   EMPTY_SPEECH_SYNTHESIS_CATALOG,
-  type CloudSpeechKeys,
-  type EnvironmentId,
   type ReadAloudSettings,
   type SpeechSynthesisCatalog,
   WORD_TIMING_MODEL_ID,
-} from "@noli/contracts";
+} from "@noli/contracts/readAloud";
+import { CLOUD_SPEECH_PROVIDER_NAMES, type CloudSpeechKeys } from "@noli/contracts/speech";
 import {
   cancelSpeechSynthesisModelDownload,
   downloadSpeechSynthesisModel,

@@ -2,14 +2,11 @@ import {
   resolveProviderSkillSourceKind,
   type ProviderSkillSourceKind,
 } from "@noli/client-runtime/providerSkills";
-import type {
-  EnvironmentId,
-  EnvironmentMachineKind,
-  PullRequestContextMetadata,
-  ScopedThreadRef,
-  ServerProviderSkill,
-  ServerProviderSlashCommand,
-} from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { PullRequestContextMetadata } from "@noli/contracts/composerContext";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@noli/contracts/environment";
+import type { ServerProviderSkill, ServerProviderSlashCommand } from "@noli/contracts/server";
+import type { KnownMachineIconId } from "@noli/contracts/machineIcons";
 import type { ComposerTriggerKind } from "@noli/shared/composerTrigger";
 import { formatProviderSkillDisplayName } from "@noli/shared/inlineSkills";
 import { msg, useMessages } from "gt-react-native";
@@ -19,7 +16,7 @@ import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-n
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { FocusMark, useFocusMark } from "../../components/ui/FocusMark";
-import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
+import { MachineIcon } from "../../components/MachineIcon";
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
 import { ProviderInstanceIcon } from "../../components/ProviderIcon";
@@ -56,6 +53,7 @@ export type ComposerCommandItem =
       readonly type: "environment";
       readonly environmentId: EnvironmentId;
       readonly machine: EnvironmentMachineKind;
+      readonly icon: KnownMachineIconId;
       readonly label: string;
       readonly description: string;
     }
@@ -126,11 +124,10 @@ function itemIcon(item: ComposerCommandItem): AppSymbolName | null {
       return SKILL_SOURCE_SYMBOL_BY_KIND[resolveProviderSkillSourceKind(item.skill)];
     case "path":
     case "model":
+    case "environment":
       return null;
     case "thread":
       return "text.bubble";
-    case "environment":
-      return ENVIRONMENT_MACHINE_SYMBOLS[item.machine];
   }
 }
 
@@ -217,6 +214,14 @@ const CommandRow = memo(function CommandRow(props: {
           accentColor={props.item.option.providerBadge?.accentColor}
           model={props.item.option.slug}
           size={16}
+        />
+      ) : props.item.type === "environment" ? (
+        <MachineIcon
+          icon={props.item.icon}
+          size={14}
+          tintColorClassName={
+            focus.focused ? "accent-instrument-lit-foreground" : "accent-icon-subtle"
+          }
         />
       ) : iconName ? (
         <SymbolView

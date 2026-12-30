@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react";
 
 import { scopedThreadKey } from "../../lib/scopedEntities";

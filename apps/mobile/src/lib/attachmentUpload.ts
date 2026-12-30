@@ -8,16 +8,14 @@ import {
 import { runAtomCommand, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
 import { msg } from "gt-react-native";
 import { translatableDetail, translatableError } from "@noli/client-runtime/errors";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import type {
   ChatFileAttachment,
   ChatImageAttachment,
-  EnvironmentId,
   UploadChatImageAttachment,
-} from "@noli/contracts";
-import {
-  AuthOrchestrationOperateScope,
-  PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES,
-} from "@noli/contracts";
+} from "@noli/contracts/chatAttachment";
+import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
+import { PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES } from "@noli/contracts/chatAttachment";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 

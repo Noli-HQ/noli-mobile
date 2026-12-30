@@ -1,4 +1,5 @@
-import { AUTO_EFFORT_CHOICE_ID, type ProviderOptionDescriptor } from "@noli/contracts";
+import { AUTO_EFFORT_CHOICE_ID } from "@noli/contracts/autoSelection";
+import type { ProviderOptionDescriptor } from "@noli/contracts/model";
 import { isReasoningSelect } from "@noli/client-runtime/model-traits";
 import { effortMeterRank } from "../../lib/effortMeter";
 import { SymbolView } from "../ui/AppSymbol";

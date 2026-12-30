@@ -1,4 +1,5 @@
-import { AUTO_EFFORT_CHOICE_ID, type ProviderOptionDescriptor } from "@noli/contracts";
+import { AUTO_EFFORT_CHOICE_ID } from "@noli/contracts/autoSelection";
+import type { ProviderOptionDescriptor } from "@noli/contracts/model";
 import { REASONING_EFFORT_OPTION_IDS } from "@noli/client-runtime/state/thread-execution";
 import { getDescriptorStringValue, isReasoningSelect } from "@noli/client-runtime/model-traits";
 import { DEFAULT_VARIANT_CHOICE_ID } from "@noli/shared/model";

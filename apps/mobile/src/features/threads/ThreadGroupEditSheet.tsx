@@ -6,9 +6,10 @@ import {
   groupIconSvg,
   groupIconColorLabels,
 } from "@noli/client-runtime/thread-group-editor";
-import { ProjectIconColor, type ProjectIconOverride, type ThreadGroup } from "@noli/contracts";
+import type { ThreadGroup } from "@noli/contracts/orchestrationV2";
+import { ProjectIconColor, type ProjectIconOverride } from "@noli/contracts/project";
 import { PROJECT_ICON_COLORS } from "@noli/shared/mobileTheme";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";

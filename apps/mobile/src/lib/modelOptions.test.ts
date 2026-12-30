@@ -1,15 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  RETIRED_AUTO_MODEL_INSTANCE_ID,
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ModelSelection,
-  type ServerConfig,
-  type ServerSettings,
-} from "@noli/contracts";
+import { RETIRED_AUTO_MODEL_INSTANCE_ID } from "@noli/contracts/autoSelection";
+import { ProjectId } from "@noli/contracts/baseSchemas";
+import type { ModelSelection } from "@noli/contracts/modelSelection";
+import { ProviderDriverKind, ProviderInstanceId } from "@noli/contracts/providerInstance";
+import type { ServerConfig } from "@noli/contracts/server";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@noli/contracts/settings";
 
 import {
   buildAccountChoice,

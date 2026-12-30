@@ -1,6 +1,7 @@
 import { type EnvironmentConnectionPhase } from "@noli/client-runtime/connection";
 import type { MarkedText } from "@noli/client-runtime/errors";
-import { EnvironmentId, ThreadId, type ServerConfig } from "@noli/contracts";
+import { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { ServerConfig } from "@noli/contracts/server";
 
 export interface EnvironmentRuntimeState {
   readonly connectionState: EnvironmentConnectionPhase;

@@ -1,10 +1,5 @@
-import {
-  friendInviteUrl,
-  type EnvironmentId,
-  type FriendsState,
-  type GuestShareId,
-  type ThreadId,
-} from "@noli/contracts";
+import type { EnvironmentId, GuestShareId, ThreadId } from "@noli/contracts/baseSchemas";
+import { friendInviteUrl, type FriendsState } from "@noli/contracts/friends";
 import { useGT, useLocale } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";

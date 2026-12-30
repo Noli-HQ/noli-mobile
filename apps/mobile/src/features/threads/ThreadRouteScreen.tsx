@@ -28,21 +28,19 @@ import {
 } from "react";
 import { useGT, useMessages } from "gt-react-native";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  isProviderNativeSubagentThread,
-  MessageId,
-  type RunId,
-  ThreadId,
-  type ProjectScript,
-} from "@noli/contracts";
+} from "@noli/contracts/auth";
+import { EnvironmentId, MessageId, type RunId, ThreadId } from "@noli/contracts/baseSchemas";
+import { isProviderNativeSubagentThread } from "@noli/contracts/orchestrationV2";
+import type { ProjectScript } from "@noli/contracts/project";
+import { DEFAULT_SERVER_SETTINGS } from "@noli/contracts/settings";
 import {
   projectScriptCwd,
   projectScriptRuntimeEnv,

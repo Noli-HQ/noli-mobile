@@ -5,12 +5,12 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import {
   withProviderUsageAccess,
-  type EnvironmentId,
   type ProviderUsageAccess,
-  type UsageAccessRequest,
-} from "@noli/contracts";
+} from "@noli/contracts/providerInstance";
+import type { UsageAccessRequest } from "@noli/contracts/usage";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";

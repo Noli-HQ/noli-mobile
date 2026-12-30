@@ -1,6 +1,6 @@
 import type { DeviceHubAccess } from "@noli/client-runtime/device/hub-access";
 import { isMarked } from "@noli/client-runtime/errors";
-import type { DevicePlatform } from "@noli/contracts";
+import type { DevicePlatform } from "@noli/contracts/device";
 import type { PlatformOSType } from "react-native";
 
 export interface DeviceStreamConfiguration {

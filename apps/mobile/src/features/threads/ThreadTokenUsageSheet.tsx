@@ -1,7 +1,7 @@
 import { formatUsageCost } from "../../lib/usageAmounts";
 import { useAtomValue } from "@effect/atom-react";
 import type { ThreadCostAmount, ThreadStatsDisplay } from "@noli/client-runtime/state/thread-stats";
-import type { ScopedThreadRef } from "@noli/contracts";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
 import { formatCount, formatLocale } from "@noli/shared/usageFormat";
 import { useGT } from "gt-react-native";
 import { useState } from "react";

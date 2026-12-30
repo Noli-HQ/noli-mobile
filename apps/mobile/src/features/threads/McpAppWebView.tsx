@@ -1,7 +1,7 @@
 import { Button } from "../../components/ui/Button";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import * as Dialog from "../../components/ui/Dialog";
-import type { EnvironmentId, ThreadId, TurnItemId } from "@noli/contracts";
+import type { EnvironmentId, ThreadId, TurnItemId } from "@noli/contracts/baseSchemas";
 import {
   makeMcpAppHost,
   McpAppHostRefusal,
@@ -13,7 +13,7 @@ import {
 } from "@noli/client-runtime/mcp-apps";
 import { scopeThreadRef } from "@noli/client-runtime/environment";
 import { squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
-import { CommandId, MessageId } from "@noli/contracts";
+import { CommandId, MessageId } from "@noli/contracts/baseSchemas";
 import {
   mcpAppAllowAttribute,
   mcpAppFileName,
@@ -22,7 +22,7 @@ import {
 } from "@noli/shared/mcpApp";
 import { parseThreadLinkHref } from "@noli/shared/threadLinks";
 import * as Predicate from "effect/Predicate";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import Constants from "expo-constants";
 import { msg, T, useGT, Var } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";

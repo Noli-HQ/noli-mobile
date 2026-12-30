@@ -4,7 +4,9 @@ import {
   type AtomCommandResult,
 } from "@noli/client-runtime/state/runtime";
 import * as Effect from "effect/Effect";
-import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { Alert, AppState } from "react-native";
 

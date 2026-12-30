@@ -1,10 +1,7 @@
 import { labeledModels, modelOnProvider } from "./modelIdentity";
-import type {
-  ComposerContextRecord,
-  EnvironmentId,
-  ServerProviderModel,
-  ThreadId,
-} from "@noli/contracts";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@noli/contracts/composerContext";
+import type { ServerProviderModel } from "@noli/contracts/server";
 import {
   composerChipSizeSuffix,
   contextChipIcon,

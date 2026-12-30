@@ -5,12 +5,12 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
-import {
-  isManagedSettingPath,
-  type ProviderInstanceId,
-  type ProviderInstanceMutation,
-  type ServerProvider,
-} from "@noli/contracts";
+import { isManagedSettingPath } from "@noli/contracts/managedPolicy";
+import type {
+  ProviderInstanceId,
+  ProviderInstanceMutation,
+} from "@noli/contracts/providerInstance";
+import type { ServerProvider } from "@noli/contracts/server";
 import { useRef, useState } from "react";
 import { TextInput, View } from "react-native";
 import { m } from "../../i18n/messages";

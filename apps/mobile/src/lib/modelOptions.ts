@@ -8,19 +8,15 @@ import {
 import { msg } from "gt-react-native";
 import { m } from "../i18n/messages";
 
-import type {
-  ModelCapabilities,
-  ModelSelection,
-  ProjectId,
-  RuntimeMode,
-  ServerConfig as NoliServerConfig,
-} from "@noli/contracts";
-import {
-  accountIdOfInstance,
-  isManagedDriverAllowed,
-  isProviderDriverKind,
-  resolveProjectProviderInstanceEnabled,
-} from "@noli/contracts";
+import type { ProjectId } from "@noli/contracts/baseSchemas";
+import type { ModelCapabilities } from "@noli/contracts/model";
+import type { ModelSelection } from "@noli/contracts/modelSelection";
+import type { RuntimeMode } from "@noli/contracts/providerPolicy";
+import type { ServerConfig as NoliServerConfig } from "@noli/contracts/server";
+import { accountIdOfInstance } from "@noli/contracts/accounts";
+import { isManagedDriverAllowed } from "@noli/contracts/managedPolicy";
+import { isProviderDriverKind } from "@noli/contracts/providerInstance";
+import { resolveProjectProviderInstanceEnabled } from "@noli/contracts/settings";
 import {
   buildExplicitProviderOptionSelectionsFromDescriptors,
   getProviderOptionDescriptors,

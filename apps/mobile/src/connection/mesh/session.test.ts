@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -29,6 +29,9 @@ describe("readSessionAnswer", () => {
       _tag: "granted",
       token: "token",
     });
+    expect(
+      readSessionAnswer(grant({ protocolVersions: [2], forwardedGuard: true, machineLook: true })),
+    ).toEqual({ _tag: "granted", token: "token", takesLook: true });
     // A grant that states no versions shares none that is known: the server must update.
     expect(readSessionAnswer(grant({ forwardedGuard: true }))).toEqual({
       _tag: "skew",

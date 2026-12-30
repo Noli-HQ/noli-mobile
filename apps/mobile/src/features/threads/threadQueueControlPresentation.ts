@@ -1,4 +1,4 @@
-import type { EnvironmentId, RunId, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, RunId, ThreadId } from "@noli/contracts/baseSchemas";
 import { msg } from "gt-react-native";
 import { assistantCitationsToPlainText } from "@noli/shared/assistantCitations";
 import {

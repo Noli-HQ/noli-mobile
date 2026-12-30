@@ -1,4 +1,5 @@
-import type { AssetResource, EnvironmentId, ThreadId } from "@noli/contracts";
+import type { AssetResource } from "@noli/contracts/assets";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import { useMemo } from "react";
 
 import { useAssetUrlState, useRefreshAssetUrl } from "../../state/assets";

@@ -1,6 +1,7 @@
-import type { EnvironmentId, ServerConfig } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { ServerConfig } from "@noli/contracts/server";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-react-native";
 
 import { m } from "../i18n/messages";

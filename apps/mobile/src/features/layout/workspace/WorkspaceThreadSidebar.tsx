@@ -1,5 +1,5 @@
 import type { EnvironmentProject, EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
-import { EnvironmentId, ThreadId } from "@noli/contracts";
+import { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import { useNavigation, useNavigationState } from "@react-navigation/native";
 import { use } from "react";
 

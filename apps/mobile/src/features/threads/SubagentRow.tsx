@@ -6,7 +6,8 @@ import {
 } from "@noli/client-runtime/state/provider-instance-display";
 import { resolveSubagentMetadata } from "@noli/client-runtime/state/subagent-display";
 import { formatSubagentEffort } from "@noli/client-runtime/state/thread-execution";
-import type { EnvironmentId, OrchestrationV2Subagent } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { OrchestrationV2Subagent } from "@noli/contracts/orchestrationV2";
 import { msg, T, useMessages, Var } from "gt-react-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";

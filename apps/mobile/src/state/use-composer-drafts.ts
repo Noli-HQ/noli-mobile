@@ -3,29 +3,39 @@ import { msg } from "gt-react-native";
 import { m } from "../i18n/messages";
 import {
   EnvironmentId as EnvironmentIdSchema,
-  ModelSelection as ModelSelectionSchema,
+  ForwardCompatibleArray,
+  ProjectId as ProjectIdSchema,
+  type EnvironmentId,
+  type ProjectId,
+  type ThreadId,
+} from "@noli/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@noli/contracts/chatAttachment";
+import {
   ComposerContextId,
   ComposerContextRecord,
   COMPOSER_CONTEXT_MAX_RECORDS,
-  ForwardCompatibleArray,
   OrchestrationMessageContext,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  ProjectId as ProjectIdSchema,
-  ProviderInteractionMode as ProviderInteractionModeSchema,
+} from "@noli/contracts/composerContext";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
+import {
   ProviderOptionSelection as ProviderOptionSelectionSchema,
-  RuntimeMode as RuntimeModeSchema,
-  type EnvironmentId,
-  type ModelSelection,
-  type ProjectId,
-  type ProviderInteractionMode,
   type ProviderOptionSelection,
+} from "@noli/contracts/model";
+import {
+  ModelSelection as ModelSelectionSchema,
+  type ModelSelection,
+} from "@noli/contracts/modelSelection";
+import {
+  ProviderInteractionMode as ProviderInteractionModeSchema,
+  RuntimeMode as RuntimeModeSchema,
+  type ProviderInteractionMode,
   type RuntimeMode,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@noli/contracts";
+} from "@noli/contracts/providerPolicy";
 import * as Schema from "effect/Schema";
 import { useEffect, useState } from "react";
-import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Option from "effect/Option";
 import { parseScopedThreadKey, scopedThreadKey } from "@noli/client-runtime/environment";
 import type {

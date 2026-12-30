@@ -2,12 +2,10 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { Button } from "../../components/ui/Button";
 import type { EnvironmentProject, EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
 import { LegendList } from "@legendapp/list/react-native";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  resolveEnvironmentMachineKind,
-} from "@noli/contracts";
+import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import { resolveMachineIcon } from "@noli/contracts/server";
+import type { KnownMachineIconId } from "@noli/contracts/machineIcons";
 import { useNavigation } from "@react-navigation/native";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppBar } from "../../components/ui/AppBar";
@@ -22,7 +20,7 @@ import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSw
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { EmptyState } from "../../components/ui/EmptyState";
-import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { MachineIcon } from "../../components/MachineIcon";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { RelativeTime } from "../../components/RelativeTime";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
@@ -124,7 +122,7 @@ type ArchivedThreadListItem =
       readonly kind: "project";
       readonly key: string;
       readonly environmentLabel: string | null;
-      readonly environmentMachine: EnvironmentMachineKind;
+      readonly environmentMachine: KnownMachineIconId;
       readonly isFirstGroup: boolean;
       readonly project: EnvironmentProject;
     }
@@ -139,7 +137,7 @@ type ArchivedThreadListItem =
 
 function ProjectGroupLabel(props: {
   readonly environmentLabel: string | null;
-  readonly environmentMachine: EnvironmentMachineKind;
+  readonly environmentMachine: KnownMachineIconId;
   readonly project: EnvironmentProject;
 }) {
   return (
@@ -157,8 +155,8 @@ function ProjectGroupLabel(props: {
       </Text>
       {props.environmentLabel ? (
         <View className="max-w-[42%] flex-row items-center gap-1">
-          <EnvironmentMachineSymbol
-            kind={props.environmentMachine}
+          <MachineIcon
+            icon={props.environmentMachine}
             size={10}
             tintColorClassName="accent-foreground-tertiary"
           />
@@ -320,7 +318,7 @@ export function ArchivedThreadsScreen(props: {
         kind: "project",
         key: `${group.key}:project`,
         environmentLabel,
-        environmentMachine: resolveEnvironmentMachineKind(
+        environmentMachine: resolveMachineIcon(
           serverConfigs.get(group.project.environmentId) ?? null,
         ),
         isFirstGroup: groupIndex === 0,

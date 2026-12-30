@@ -5,7 +5,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   type AuthSessionState,
-} from "@noli/contracts";
+} from "@noli/contracts/auth";
 import { describe, expect, it } from "vite-plus/test";
 
 import { canSavePlan } from "./planSave";

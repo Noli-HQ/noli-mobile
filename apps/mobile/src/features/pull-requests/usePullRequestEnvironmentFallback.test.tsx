@@ -1,6 +1,6 @@
 import type { EnvironmentConnectionPhase } from "@noli/client-runtime/connection";
 import type { EnvironmentProject } from "@noli/client-runtime/state/models";
-import { EnvironmentId } from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { act, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";

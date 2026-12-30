@@ -1,5 +1,5 @@
 import { T, useGT } from "gt-react-native";
-import type { EnvironmentId, ThreadId, TurnItemId } from "@noli/contracts";
+import type { EnvironmentId, ThreadId, TurnItemId } from "@noli/contracts/baseSchemas";
 import { TERMINAL_PALETTES, terminalOutputSpans } from "@noli/shared/terminalOutput";
 import type React from "react";
 import { useMemo, useRef } from "react";

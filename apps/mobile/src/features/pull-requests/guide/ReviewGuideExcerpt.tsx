@@ -2,7 +2,7 @@ import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import type { FileDiffMetadata } from "@pierre/diffs";
-import type { PullRequestReviewGuideExcerpt } from "@noli/contracts";
+import type { PullRequestReviewGuideExcerpt } from "@noli/contracts/pullRequestReviewGuide";
 import { excerptRows, fileDiffRows, rowsToPatch } from "@noli/client-runtime/review-guide-tour";
 import { AppText as Text } from "../../../components/ui/AppText";
 import { SymbolView } from "../../../components/ui/AppSymbol";

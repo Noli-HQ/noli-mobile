@@ -1,10 +1,8 @@
-import {
-  AccountId,
-  ClientServerSettingsPatch,
-  EnvironmentId,
-  ProviderDriverKind,
-} from "@noli/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { AccountId } from "@noli/contracts/accounts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
+import { ProviderDriverKind } from "@noli/contracts/providerInstance";
+import { ClientServerSettingsPatch } from "@noli/contracts/settings";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 import { usageAnswer } from "../../state/usage-answer";

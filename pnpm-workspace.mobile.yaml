@@ -125,4 +125,4 @@ permissions:
     skills: false
 
 minimumReleaseAgeExclude:
-  - "gt-react-native@12.0.0-samsara.21"
+  - "gt-react-native@12.0.0"

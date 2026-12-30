@@ -1,3 +1,5 @@
+import { useAtomValue } from "@effect/atom-react";
+import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";
 
@@ -12,13 +14,16 @@ import {
   meshStateResetTargets,
   resetMeshIdentity,
 } from "../../connection/mesh/machines";
+import { MachineIcon } from "../../components/MachineIcon";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { SettingsRow } from "../settings/components/SettingsRow";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { cancelBrowserSignIn } from "./browser-sign-in";
 import { confirmResetIdentity, confirmStateResetAcknowledged } from "./confirmations";
 import { type MeshCommands, settled } from "./hooks";
 import { stateResetCopy } from "./stage";
-import { THIS_DEVICE_SYMBOL } from "../../lib/thisDeviceSymbol";
+import { machineLookLabel } from "@noli/client-runtime/machine-icon-labels";
+import { deviceLookAtom, detectedDeviceLook } from "../../state/device-look";
 
 /**
  * Mesh Core replaced this phone's identity. Until the user acknowledges it, the machines paired
@@ -69,6 +74,9 @@ export function IdentitySection(props: {
   readonly commands: MeshCommands;
 }) {
   const gt = useGT();
+  const resolve = useMessages();
+  const navigation = useNavigation();
+  const look = useAtomValue(deviceLookAtom) ?? detectedDeviceLook;
   const reset = useAtomCommand(resetMeshIdentity, "mesh reset identity");
   const targets = useAtomCommand(meshResetTargets, "mesh reset targets");
   const { commands, status } = props;
@@ -77,9 +85,15 @@ export function IdentitySection(props: {
       title={gt`Identity`}
       footer={gt`Lost this device? On each machine, revoke it in Noli › Settings › Noli Mesh, and remove it from your remote access server if you signed in. A device that is offline can't be erased from here.`}
     >
+      <SettingsRow
+        leading={<MachineIcon {...look} size={24} tintColorClassName="accent-icon" />}
+        label={gt`Icon`}
+        value={machineLookLabel(look, resolve)}
+        onPress={() => navigation.navigate("SettingsDeviceIcon")}
+      />
       {status?.instance_id ? (
         <ListRowLayout
-          icon={THIS_DEVICE_SYMBOL}
+          icon="info.circle"
           label={gt`This device's ID`}
           meta={
             <Text selectable textRole="caption" className="font-mono text-foreground-muted">

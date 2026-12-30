@@ -6,15 +6,15 @@ import {
   meshConnectionId,
   meshUpdateRequiredError,
 } from "@noli/client-runtime/connection";
+import { ExecutionEnvironmentDescriptor } from "@noli/contracts/environment";
 import {
-  ExecutionEnvironmentDescriptor,
   MESH_PROTOCOL_RANGE,
   MeshSessionGrant,
   MeshSessionRefusal,
   MeshSessionRequest,
   type MeshUpdateRequired,
   selectMeshProtocolVersion,
-} from "@noli/contracts";
+} from "@noli/contracts/mesh";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react-native";
@@ -44,7 +44,8 @@ export const sessionRequestBody = (clientVersion: string): string =>
  * skew. Any other status, a 403 included, is `refused` (no session, not a verdict).
  */
 export type SessionAnswer =
-  | { readonly _tag: "granted"; readonly token: string }
+  /** `takesLook`: the machine shows this device by the look it is sent (`look-announcer.ts`). */
+  | { readonly _tag: "granted"; readonly token: string; readonly takesLook?: true }
   | { readonly _tag: "skew"; readonly code: MeshUpdateRequired; readonly serverVersion: string }
   | { readonly _tag: "refused" }
   | { readonly _tag: "malformed" };
@@ -86,7 +87,11 @@ export function readSessionAnswer(answer: ExchangeAnswer): SessionAnswer {
   if (grant.value.forwardedGuard !== true) {
     return { _tag: "skew", code: "server_update_required", serverVersion };
   }
-  return { _tag: "granted", token: grant.value.bearerToken };
+  return {
+    _tag: "granted",
+    token: grant.value.bearerToken,
+    ...(grant.value.machineLook === true ? { takesLook: true } : {}),
+  };
 }
 
 /** The machine's descriptor from `GET /.well-known/noli/environment`, if it answered one. */

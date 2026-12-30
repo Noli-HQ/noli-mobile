@@ -8,16 +8,15 @@ import {
   isAtomCommandOutcomeUnknown,
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import type {
   DockerAccessList,
   DockerContainerState,
   DockerLane,
   DockerResourceKey,
-  EnvironmentId,
-  ThreadId,
-} from "@noli/contracts";
+} from "@noli/contracts/docker";
 import { formatBytes } from "@noli/shared/formatBytes";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";

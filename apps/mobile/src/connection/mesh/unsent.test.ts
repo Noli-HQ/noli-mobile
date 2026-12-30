@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId, ProviderInstanceId } from "@noli/contracts";
+import { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
+import { ProviderInstanceId } from "@noli/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { DraftComposerImageAttachment } from "../../lib/composerImages";

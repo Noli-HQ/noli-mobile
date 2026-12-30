@@ -16,7 +16,8 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { AppText as Text } from "../../components/ui/AppText";
 import { m } from "../../i18n/messages";
 import { useProjects } from "../../state/entities";

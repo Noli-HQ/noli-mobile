@@ -2,11 +2,13 @@ import { AppState } from "react-native";
 
 import {
   DESCRIPTOR_PATH,
+  LOOK_PATH,
   NoliMesh,
   NoliMeshMachines,
   SESSION_PATH,
   UPDATE_PATH,
 } from "../../../modules/noli-mesh";
+import type { DeviceLook } from "../../lib/deviceLook";
 import { whenLegacyWipeDone } from "../../lib/storageGate";
 import { afterWipe } from "./after-wipe";
 import type { MeshNative } from "./follower";
@@ -96,6 +98,14 @@ export const liveMeshNative: MeshNative = {
       online: status.peers.filter((peer) => peer.online).map((peer) => peer.instance_id),
     })),
 };
+
+/** Tells a paired server how this device shows. Not a session, so no answer ends its connection. */
+export const sendDeviceLook = (instanceId: string, look: DeviceLook) =>
+  NoliMeshMachines.exchange(instanceId, {
+    method: "POST",
+    path: LOOK_PATH,
+    body: JSON.stringify({ icon: look.icon, badge: look.badge }),
+  });
 
 /** A paired server's own update status and request, over the same unforwarded exchange. */
 export const liveServerUpdate = {

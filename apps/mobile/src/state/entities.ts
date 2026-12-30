@@ -7,14 +7,10 @@ import type {
   EnvironmentThread,
   EnvironmentThreadShell,
 } from "@noli/client-runtime/state/shell";
-import {
-  allowsPreviewTunnel,
-  EnvironmentId,
-  ThreadId,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-  type ServerConfig,
-} from "@noli/contracts";
+import { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@noli/contracts/environment";
+import { allowsPreviewTunnel } from "@noli/contracts/managedPolicy";
+import type { ServerConfig } from "@noli/contracts/server";
 import { scopeThreadRef } from "@noli/client-runtime/environment";
 import { quietThreadShellList } from "@noli/client-runtime/state/threads";
 import {
@@ -26,7 +22,8 @@ import {
 } from "@noli/shared/threadLinks";
 import { relabelThreadLinks } from "@noli/shared/threadLinksCopy";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, useGT, useMessages } from "gt-react-native";
 
 import { orchestrationEnvironment } from "./orchestration";

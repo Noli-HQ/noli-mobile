@@ -1,14 +1,14 @@
 import { fileAttachmentTooLargeMessage } from "@noli/client-runtime/state/attachments";
 import { errorDisplayMessage } from "@noli/client-runtime/errors";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import {
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-  type EnvironmentId,
   type PastedTextAttachmentSource,
   type UploadChatImageAttachment,
-} from "@noli/contracts";
+} from "@noli/contracts/chatAttachment";
 import type { AttachmentUploadStatus } from "@noli/client-runtime/state/attachment-uploads";
 import type { ImagePickerResult } from "expo-image-picker";
 import type { DocumentPickerResult } from "expo-document-picker";

@@ -30,12 +30,8 @@ import * as Option from "effect/Option";
 import { useRef, useState } from "react";
 import { usePreparedConnection } from "./session";
 
-import {
-  type EnvironmentId,
-  type ProviderApprovalDecision,
-  type RuntimeRequestId,
-  type ThreadId,
-} from "@noli/contracts";
+import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { ProviderApprovalDecision } from "@noli/contracts/providerPolicy";
 import {
   type PendingThreadRequests,
   type ThreadUserInputQuestion,
@@ -48,8 +44,8 @@ import {
   unsentCustomAnswers,
   userInputDraftKey,
 } from "@noli/client-runtime/state/thread-requests";
-import { AuthOrchestrationOperateScope } from "@noli/contracts";
-import { Atom } from "effect/reactivity";
+import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentThreadDetails, threadEnvironment } from "./threads";
 import {
@@ -434,7 +430,7 @@ export function useSelectedThreadRequests() {
     if (userInputResponsesInFlight.current.has(responseKey)) return;
     const attachmentsByQuestionId = new Map<
       string,
-      import("@noli/contracts").UserInputAttachments[string]
+      import("@noli/contracts/providerPolicy").UserInputAttachments[string]
     >();
     for (const question of activePendingUserInput.questions) {
       const key = questionAttachmentDraftKey(

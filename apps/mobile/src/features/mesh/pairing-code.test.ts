@@ -1,4 +1,4 @@
-import { encodeMeshPairingHint } from "@noli/contracts";
+import { encodeMeshPairingHint } from "@noli/contracts/mesh";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { MeshPeer, NodeStatus } from "../../../modules/noli-mesh";

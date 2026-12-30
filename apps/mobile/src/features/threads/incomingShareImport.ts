@@ -1,4 +1,5 @@
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { msg, plural, part } from "gt-react-native";
 
 import { m } from "../../i18n/messages";

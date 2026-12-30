@@ -1,5 +1,5 @@
 import { safeErrorLogAttributes } from "@noli/client-runtime/errors";
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 
 import type { ProtectedDocuments } from "../persistence/protected-documents";
 

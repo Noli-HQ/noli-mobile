@@ -6,13 +6,9 @@ import {
   type KnownTerminalSession,
   type TerminalSessionState,
 } from "@noli/client-runtime/state/terminal";
-import {
-  AuthTerminalReadScope,
-  AuthTerminalOperateScope,
-  ThreadId,
-  type EnvironmentId,
-  type TerminalAttachInput,
-} from "@noli/contracts";
+import { AuthTerminalReadScope, AuthTerminalOperateScope } from "@noli/contracts/auth";
+import { ThreadId, type EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { TerminalAttachInput } from "@noli/contracts/terminal";
 import { useMemo } from "react";
 
 import { useEnvironmentQuery } from "./query";

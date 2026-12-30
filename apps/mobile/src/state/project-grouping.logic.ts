@@ -1,5 +1,5 @@
 import type { ProjectGroupingSettings } from "@noli/client-runtime/state/project-grouping";
-import type { SidebarProjectGroupingMode } from "@noli/contracts";
+import type { SidebarProjectGroupingMode } from "@noli/contracts/settings";
 
 import type { Preferences } from "../persistence/mobile-preferences";
 

@@ -8,6 +8,7 @@ import Foundation
 /// allowed, and the check lives here, in native code:
 ///
 /// - `POST /api/mesh/session`: the session grant;
+/// - `POST /api/mesh/look`: how this phone shows on the machine, never a session;
 /// - `GET` and `POST /api/mesh/update`: the server's update status and request;
 /// - `GET /.well-known/noli/environment`: the server's descriptor.
 public struct MeshExchangeRequest: Equatable, Sendable {
@@ -16,12 +17,14 @@ public struct MeshExchangeRequest: Equatable, Sendable {
     public let body: String?
 
     public static let sessionPath = "/api/mesh/session"
+    public static let lookPath = "/api/mesh/look"
     public static let updatePath = "/api/mesh/update"
     public static let descriptorPath = "/.well-known/noli/environment"
 
     /// Method and path pairs an exchange may use, exactly.
     public static let allowed: Set<String> = [
         "POST \(sessionPath)",
+        "POST \(lookPath)",
         "GET \(updatePath)",
         "POST \(updatePath)",
         "GET \(descriptorPath)"

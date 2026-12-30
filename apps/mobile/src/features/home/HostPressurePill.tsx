@@ -13,17 +13,16 @@ import {
 } from "@noli/client-runtime/host-pressure-dismissals";
 import { hostReportsMoveBlockers, threadCanMoveNow } from "@noli/client-runtime/state/peerLinks";
 import { isAtomCommandInterrupted } from "@noli/client-runtime/state/runtime";
+import type { EnvironmentId, RunId } from "@noli/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   HOST_PRESSURE_KINDS,
   type HostPressure,
   type HostPressureAgent,
   type HostPressureKind,
-  type RunId,
   hostPressureRanking,
-} from "@noli/contracts";
+} from "@noli/contracts/resourceTelemetry";
 import { formatBytes } from "@noli/shared/formatBytes";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
 import { createContext, use, useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";

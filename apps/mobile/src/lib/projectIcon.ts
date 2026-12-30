@@ -1,5 +1,5 @@
 import { isScratchProject } from "@noli/client-runtime/state/projects";
-import { ProjectIconColor, type ProjectIconOverride } from "@noli/contracts";
+import { ProjectIconColor, type ProjectIconOverride } from "@noli/contracts/project";
 import { isProjectFaviconFallbackUrl } from "@noli/shared/projectFavicon";
 import { projectMonogram } from "@noli/shared/projectMonogram";
 import type { AppSymbolName } from "../components/ui/AppSymbol";

@@ -13,16 +13,16 @@ import {
   resolveProviderInstanceDisplayName,
   shouldShowInstanceBadge,
 } from "@noli/client-runtime/state/provider-instance-display";
-import { resolveEnvironmentMachineKind } from "@noli/contracts";
+import { resolveMachineIcon } from "@noli/contracts/server";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { ModelSelection } from "@noli/contracts/modelSelection";
 import type {
-  EnvironmentId,
-  ModelSelection,
   OrchestrationV2ModelSwitch,
   OrchestrationV2ProjectedTurnItem,
-  ProviderInstanceId,
-  ServerProvider,
-} from "@noli/contracts";
-import { Atom } from "effect/reactivity";
+} from "@noli/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@noli/contracts/providerInstance";
+import type { ServerProvider } from "@noli/contracts/server";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT } from "gt-react-native";
 import { useMemo } from "react";
 import { Pressable, View, type ColorValue } from "react-native";
@@ -30,7 +30,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
 import { environmentThreadDetails } from "../../state/threads";
-import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { MachineIcon } from "../../components/MachineIcon";
 import { useEnvironments } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { ThreadContextDivider } from "./thread-context-divider";
@@ -73,8 +73,8 @@ export function ThreadMovedDivider(props: {
   const to = find(props.toEnvironmentId);
   const endpoint = (environment: NonNullable<typeof from>) => (
     <View className="max-w-full flex-row items-center gap-1.5">
-      <EnvironmentMachineSymbol
-        kind={resolveEnvironmentMachineKind(environment.serverConfig)}
+      <MachineIcon
+        icon={resolveMachineIcon(environment.serverConfig)}
         size={12}
         tintColorClassName="accent-foreground-muted"
       />

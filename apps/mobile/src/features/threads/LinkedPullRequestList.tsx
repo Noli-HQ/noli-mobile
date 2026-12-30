@@ -1,5 +1,5 @@
 import type { EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
-import type { ThreadPullRequestLink } from "@noli/contracts";
+import type { ThreadPullRequestLink } from "@noli/contracts/threadPullRequest";
 import { sourceControlClients } from "@noli/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import {

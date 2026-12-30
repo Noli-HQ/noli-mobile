@@ -7,18 +7,17 @@ import {
 } from "@noli/client-runtime/connection";
 import { errorDisplayMessage } from "@noli/client-runtime/errors";
 import { settlePromise, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
-import {
-  AuthOrchestrationReadScope,
-  resolveEnvironmentMachineKind,
-  type EnvironmentId,
-} from "@noli/contracts";
+import { AuthOrchestrationReadScope } from "@noli/contracts/auth";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import { resolveMachineBadge, resolveMachineIcon } from "@noli/contracts/server";
 import { useNavigation } from "@react-navigation/native";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
 import { useContext, useRef, useState } from "react";
 import { View } from "react-native";
 
-import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { MachineIcon } from "../../components/MachineIcon";
+import { machineLookLabel } from "@noli/client-runtime/machine-icon-labels";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
@@ -274,9 +273,9 @@ export function MeshMachineDetailContent(props: MeshMachineDetailContentProps) {
             <View className="flex-row items-start justify-between gap-3">
               <View className="min-w-0 flex-1 flex-row items-start gap-2.5">
                 <View className="pt-0.5">
-                  <EnvironmentMachineSymbol
-                    kind={node.deviceKind}
-                    size={18}
+                  <MachineIcon
+                    {...node.look}
+                    size={32}
                     tintColorClassName="accent-foreground-muted"
                   />
                 </View>
@@ -489,9 +488,10 @@ function LegacyEnvironmentHeader(props: {
     <View className="flex-row items-start justify-between gap-3 px-4 py-3.5">
       <View className="min-w-0 flex-1 flex-row items-start gap-2.5">
         <View className="pt-0.5">
-          <EnvironmentMachineSymbol
-            kind={resolveEnvironmentMachineKind(config)}
-            size={18}
+          <MachineIcon
+            icon={resolveMachineIcon(config)}
+            badge={resolveMachineBadge(config)}
+            size={32}
             tintColorClassName="accent-foreground-muted"
           />
         </View>
@@ -545,6 +545,7 @@ function RegisteredConnectionExtras(props: {
   );
 
   const env = props.environment;
+  const look = { icon: resolveMachineIcon(config), badge: resolveMachineBadge(config) };
   const connected = env?.isEnabled === true && env.connectionState === "connected";
   const unsupported = env?.connectionState === "unsupported";
   const enabled = env?.isEnabled === true && !unsupported;
@@ -604,6 +605,17 @@ function RegisteredConnectionExtras(props: {
           value={env.isPinned}
           onValueChange={(pinned) =>
             void connections.onSetEnvironmentPinned(props.environmentId, pinned)
+          }
+        />
+      ) : null}
+
+      {!props.inSheet && config?.environment.capabilities.machineIcons === true ? (
+        <SettingsRow
+          leading={<MachineIcon {...look} size={24} tintColorClassName="accent-icon" />}
+          label={gt`Icon`}
+          value={machineLookLabel(look, resolve)}
+          onPress={() =>
+            navigation.navigate("SettingsMachineIcon", { environmentId: props.environmentId })
           }
         />
       ) : null}

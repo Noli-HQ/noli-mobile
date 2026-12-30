@@ -1,16 +1,12 @@
 import { mergeLedgers, type LedgerAnswer } from "@noli/client-runtime/state/fleet-ledger";
 import type { EnvironmentProject } from "@noli/client-runtime/state/shell";
-import {
-  AuthOrchestrationReadScope,
-  EnvironmentAuthorizationError,
-  EnvironmentId,
-  type FleetUsageSummary,
-  ProjectId,
-  ProviderDriverKind,
-  SourceControlProviderKind,
-} from "@noli/contracts";
+import { AuthOrchestrationReadScope, EnvironmentAuthorizationError } from "@noli/contracts/auth";
+import { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
+import type { FleetUsageSummary } from "@noli/contracts/fleetUsage";
+import { ProviderDriverKind } from "@noli/contracts/providerInstance";
+import { SourceControlProviderKind } from "@noli/contracts/sourceControl";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it } from "vite-plus/test";
 
 import { previousTranscript, transcriptAnswer, usageAnswer } from "./usage-answer";

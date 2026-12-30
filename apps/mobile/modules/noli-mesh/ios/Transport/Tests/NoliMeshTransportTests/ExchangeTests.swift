@@ -10,12 +10,14 @@ final class ExchangeTests: XCTestCase {
     }
 
     func testOnlyTheAllowedRequestsAreBuilt() throws {
-        for (method, path) in [("POST", "/api/mesh/session"), ("GET", "/api/mesh/update"),
+        for (method, path) in [("POST", "/api/mesh/session"), ("POST", "/api/mesh/look"), ("GET", "/api/mesh/update"),
                                ("POST", "/api/mesh/update"), ("GET", "/.well-known/noli/environment")] {
             XCTAssertNoThrow(try MeshExchangeRequest(method: method, path: path, body: method == "POST" ? "{}" : nil))
         }
         let refused: [(String, String)] = [
             ("GET", "/api/mesh/session"),
+            ("GET", "/api/mesh/look"),
+            ("POST", "/api/mesh/look/"),
             ("POST", "/.well-known/noli/environment"),
             ("GET", "/ws"),
             ("GET", "/api/orchestration"),

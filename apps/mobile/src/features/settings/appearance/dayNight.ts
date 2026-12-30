@@ -1,5 +1,5 @@
 import { daylightAt, type Daylight } from "@noli/shared/daylight";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { MobileThemeMode } from "../../../lib/mobileTheme";
 

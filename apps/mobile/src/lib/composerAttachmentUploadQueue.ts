@@ -1,4 +1,5 @@
-import { EnvironmentId, type ServerConfig } from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { ServerConfig } from "@noli/contracts/server";
 import { fileAttachmentTooLargeMessage } from "@noli/client-runtime/state/attachments";
 import type { AttachmentUploadStatus } from "@noli/client-runtime/state/attachment-uploads";
 import { msg } from "gt-react-native";

@@ -1,4 +1,4 @@
-import { UsageLimitAction } from "@noli/contracts";
+import { UsageLimitAction } from "@noli/contracts/accountRouting";
 import { msg, useGT, useMessages } from "gt-react-native";
 
 import { ControlPill } from "../../components/ui/ControlPill";

@@ -1,10 +1,6 @@
-import {
-  AccountId,
-  accountInstanceId,
-  ProviderInstanceId,
-  type AccountRecord,
-  type ServerProvider,
-} from "@noli/contracts";
+import { AccountId, accountInstanceId, type AccountRecord } from "@noli/contracts/accounts";
+import { ProviderInstanceId } from "@noli/contracts/providerInstance";
+import type { ServerProvider } from "@noli/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import { DEFAULT_SERVER_SETTINGS } from "@noli/contracts/settings";

@@ -1,4 +1,4 @@
-import { CommandId, EnvironmentId, ThreadId } from "@noli/contracts";
+import { CommandId, EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

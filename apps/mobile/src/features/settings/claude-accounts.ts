@@ -3,16 +3,15 @@ import {
   deriveAvailableInstanceId,
   deriveInstanceId,
 } from "@noli/client-runtime/provider-instance-ids";
+import { isManagedSettingPath, type ManagedPolicySummary } from "@noli/contracts/managedPolicy";
 import {
   defaultInstanceIdForDriver,
-  isManagedSettingPath,
   ProviderDriverKind,
   ProviderInstanceId,
-  type ManagedPolicySummary,
   type ProviderInstanceConfig,
   type ProviderInstanceMutation,
-  type ServerSettings,
-} from "@noli/contracts";
+} from "@noli/contracts/providerInstance";
+import type { ServerSettings } from "@noli/contracts/settings";
 
 import { m } from "../../i18n/messages";
 

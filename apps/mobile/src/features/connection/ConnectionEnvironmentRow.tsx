@@ -2,12 +2,13 @@ import { msg, useGT, useMessages } from "gt-react-native";
 import { ConnectionTraceId } from "./ConnectionTraceId";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { hasSavedBearerRoute, hostFreezeNotice } from "@noli/client-runtime/connection";
-import { type EnvironmentId, resolveEnvironmentMachineKind } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import { resolveMachineIcon } from "@noli/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { Pressable, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
-import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { MachineIcon } from "../../components/MachineIcon";
 import { IconButton } from "../../components/ui/IconButton";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { cn } from "../../lib/cn";
@@ -96,8 +97,8 @@ export function ConnectionEnvironmentRow(props: {
               pulse={isRetrying}
               size={8}
             />
-            <EnvironmentMachineSymbol
-              kind={resolveEnvironmentMachineKind(serverConfig)}
+            <MachineIcon
+              icon={resolveMachineIcon(serverConfig)}
               size={14}
               tintColorClassName="accent-foreground-muted"
             />

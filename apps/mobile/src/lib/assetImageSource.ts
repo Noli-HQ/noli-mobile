@@ -1,9 +1,6 @@
 import { sourceControlClients } from "@noli/client-runtime/source-control-clients";
-import {
-  SOURCE_CONTROL_MEDIA_ASSET,
-  type AssetResource,
-  type EnvironmentId,
-} from "@noli/contracts";
+import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@noli/contracts/assets";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import type { ImageSource } from "expo-image";
 
 /**

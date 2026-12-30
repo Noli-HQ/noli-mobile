@@ -1,7 +1,8 @@
 import { parseThreadKey, threadKey } from "@noli/client-runtime/state/entities";
 import type { EnvironmentThread } from "@noli/client-runtime/state/shell";
-import type { ScopedThreadRef } from "@noli/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import * as Haptics from "expo-haptics";
 
 import { mobilePreferencesAtom } from "../../state/preferences";

@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { errorDisplayMessage } from "@noli/client-runtime/errors";
 import type { AtomCommandResult } from "@noli/client-runtime/state/runtime";
 import {

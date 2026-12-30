@@ -1,4 +1,4 @@
-import type { FleetUsageBucket } from "@noli/contracts";
+import type { FleetUsageBucket } from "@noli/contracts/fleetUsage";
 import type { FleetLedger } from "@noli/client-runtime/state/fleet-ledger";
 import { BRAILLE_CELL, ICON_DOT_RADIUS } from "@noli/shared/brand/braille";
 import { COLUMN_PITCH, meterShareColumns, sparklineLevels } from "@noli/shared/brand/meter";

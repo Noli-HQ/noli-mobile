@@ -1,10 +1,8 @@
 import { getPromptControlledTraits, getTraitSelectChange } from "@noli/client-runtime/model-traits";
-import {
-  ProviderInstanceId,
-  type ManagedPolicySummary,
-  type ProviderOptionDescriptor,
-  type RuntimeMode,
-} from "@noli/contracts";
+import type { ManagedPolicySummary } from "@noli/contracts/managedPolicy";
+import type { ProviderOptionDescriptor } from "@noli/contracts/model";
+import { ProviderInstanceId } from "@noli/contracts/providerInstance";
+import type { RuntimeMode } from "@noli/contracts/providerPolicy";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

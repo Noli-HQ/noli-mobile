@@ -18,15 +18,13 @@ import {
 import { threadFamilyRead, type ThreadFamilyRead } from "@noli/client-runtime/state/threads";
 import { deriveThreadTitleSeed } from "@noli/client-runtime/operations";
 import { managedRuntimeModeDenial } from "@noli/client-runtime/contract-labels";
+import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
+import { CommandId, MessageId, type EnvironmentId } from "@noli/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@noli/contracts/chatAttachment";
 import {
-  AuthOrchestrationOperateScope,
-  CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
-  MessageId,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  type EnvironmentId,
-} from "@noli/contracts";
+} from "@noli/contracts/providerPolicy";
 import { buildTemporaryWorktreeBranchName } from "@noli/shared/git";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -36,7 +34,8 @@ import * as Fiber from "effect/Fiber";
 import * as Latch from "effect/Latch";
 import * as Schema from "effect/Schema";
 import { EnvironmentRpcUnavailableError } from "@noli/client-runtime/rpc";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, select } from "gt-react-native";
 import { m } from "../i18n/messages";
 

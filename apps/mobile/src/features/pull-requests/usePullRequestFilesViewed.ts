@@ -2,7 +2,7 @@ import { errorDisplayMessage } from "@noli/client-runtime/errors";
 import { usePullRequestConnected } from "./usePullRequestConnected";
 import { RegistryContext, useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
-import type { PullRequestDetail } from "@noli/contracts";
+import type { PullRequestDetail } from "@noli/contracts/pullRequest";
 import { msg } from "gt-react-native";
 import { use, useState } from "react";
 import {

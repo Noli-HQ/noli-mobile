@@ -5,7 +5,7 @@ import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import * as Dialog from "../../components/ui/Dialog";
-import { AuthOrchestrationOperateScope } from "@noli/contracts";
+import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
 import { planProjectRemoval } from "@noli/client-runtime/state/projects";
 import {
   isAtomCommandInterrupted,

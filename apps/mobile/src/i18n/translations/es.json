@@ -7778,7 +7778,6 @@
   "6049a47a1e4338ef": ["Activar ", ["product"]],
   "61be2fe9cc349856": "Obtener un enlace de inicio de sesión",
   "c7a54d0e57f8d32b": "Obtener un enlace de inicio de sesión nuevo",
-  "1ec9e6020e819ea2": "Use custom server",
   "6c390880cf54ff81": "Change control server",
   "3945df5ce3096fc9": ["Sign out of ", ["server"]],
   "9a1ad35810f33d16": "Iniciar sesión en Tailscale",
@@ -11288,6 +11287,9 @@
     ["server"],
     ". Check your server's server_url setting and try again."
   ],
+  "f176c3f0bcef7d02": ["Connected on this network and through ", ["server"], "."],
+  "0734d9f11ddafdc0": "Connected on this network.",
+  "78b7dab3cbafb8f5": ["Connected through ", ["server"], "."],
   "dc3efd230fd7c520": "Remote access",
   "22061afc7cad5f74": "Dirección de la página que abrió tu navegador",
   "08ace06c89b1257e": "Terminar de iniciar sesión",

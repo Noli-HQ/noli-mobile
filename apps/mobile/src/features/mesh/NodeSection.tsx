@@ -268,7 +268,7 @@ export function NodeSection(props: {
       case "failed":
         return remote.detail ?? gt`Error on ${{ server: remote.serverLabel }}`;
       case "off":
-        return controlUrl === "" ? gt`Off` : remote.serverLabel;
+        return gt`Not connected`;
     }
   })();
 
@@ -328,9 +328,24 @@ export function NodeSection(props: {
       ? gt`Sign-in link did not match ${{ server: remote.serverLabel }}. Check your server's server_url setting and try again.`
       : null;
 
+  const sectionFooter = (() => {
+    if (stage.kind === "online") {
+      if (effectiveLan.kind === "online" && remote.kind === "online") {
+        return gt`Connected on this network and through ${{ server: remote.serverLabel }}.`;
+      }
+      if (effectiveLan.kind === "online") {
+        return gt`Connected on this network.`;
+      }
+      if (remote.kind === "online") {
+        return gt`Connected through ${{ server: remote.serverLabel }}.`;
+      }
+    }
+    return copy.body;
+  })();
+
   return (
     <View className="gap-4">
-      <SettingsSection title={gt`This device`} footer={copy.body}>
+      <SettingsSection title={gt`This device`} footer={sectionFooter}>
         <ListRowLayout
           icon={THIS_DEVICE_SYMBOL}
           label={copy.title}
@@ -409,7 +424,7 @@ export function NodeSection(props: {
 
             <ListActionRow
               icon="server.rack"
-              label={remote.kind === "off" ? gt`Use custom server` : gt`Change control server`}
+              label={gt`Change control server`}
               disabled={commands.busy !== null || status === null}
               onPress={() => setServerSheetOpen(true)}
             />

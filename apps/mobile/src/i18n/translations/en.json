@@ -7640,7 +7640,6 @@
   "6049a47a1e4338ef": ["Turn on ", ["product"]],
   "61be2fe9cc349856": "Get a sign-in link",
   "c7a54d0e57f8d32b": "Get a new sign-in link",
-  "1ec9e6020e819ea2": "Use custom server",
   "6c390880cf54ff81": "Change control server",
   "3945df5ce3096fc9": ["Sign out of ", ["server"]],
   "9a1ad35810f33d16": "Sign in to Tailscale",
@@ -11132,6 +11131,9 @@
     ["server"],
     ". Check your server's server_url setting and try again."
   ],
+  "f176c3f0bcef7d02": ["Connected on this network and through ", ["server"], "."],
+  "0734d9f11ddafdc0": "Connected on this network.",
+  "78b7dab3cbafb8f5": ["Connected through ", ["server"], "."],
   "dc3efd230fd7c520": "Remote access",
   "22061afc7cad5f74": "Address of the page your browser opened",
   "08ace06c89b1257e": "Finish sign-in",

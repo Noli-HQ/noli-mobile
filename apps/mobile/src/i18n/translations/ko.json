@@ -7217,7 +7217,6 @@
   "6049a47a1e4338ef": [["product"], " 켜기"],
   "61be2fe9cc349856": "로그인 링크 받기",
   "c7a54d0e57f8d32b": "새 로그인 링크 받기",
-  "1ec9e6020e819ea2": "Use custom server",
   "6c390880cf54ff81": "Change control server",
   "3945df5ce3096fc9": ["Sign out of ", ["server"]],
   "9a1ad35810f33d16": "Tailscale에 로그인",
@@ -10608,6 +10607,9 @@
     ["server"],
     ". Check your server's server_url setting and try again."
   ],
+  "f176c3f0bcef7d02": ["Connected on this network and through ", ["server"], "."],
+  "0734d9f11ddafdc0": "Connected on this network.",
+  "78b7dab3cbafb8f5": ["Connected through ", ["server"], "."],
   "dc3efd230fd7c520": "Remote access",
   "22061afc7cad5f74": "브라우저가 연 페이지의 주소",
   "08ace06c89b1257e": "로그인 완료",

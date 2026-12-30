@@ -10,7 +10,7 @@ import {
   type OlderSettledScope,
 } from "@noli/client-runtime/state/threads";
 import type { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useMemo, useState } from "react";
 
 import { appAtomRegistry } from "./atom-registry";

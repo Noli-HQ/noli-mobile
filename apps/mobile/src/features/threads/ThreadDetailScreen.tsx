@@ -1,3 +1,4 @@
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { NativeImagePaste } from "../../state/use-composer-attachment-actions";
 import { FORK_UNAVAILABLE } from "@noli/client-runtime/state/composer-dispatch";
 import { watchShownPage } from "./threadForkNavigation";
@@ -20,7 +21,8 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { mobilePreferencesAtom } from "../../state/preferences";
@@ -72,7 +74,7 @@ import type { ThreadGuestShare } from "@noli/contracts/guestShare";
 import type { UsageLimitsReport } from "@noli/contracts/providerUsageLimits";
 import type { ServerConfig as NoliServerConfig } from "@noli/contracts/server";
 import {
-  appendCodexArtifactTemplateUsePrompt,
+  codexArtifactTemplatePromptToAppend,
   type CodexArtifactTemplate,
 } from "@noli/shared/codexArtifactTemplates";
 import {
@@ -480,6 +482,7 @@ function ThreadDetailBody(
 ) {
   const gt = useGT();
   const messages = useMessages();
+  const formattingLocale = useFormattingLocale();
   const usesNativeWorkspaceColumns = useNativeWorkspaceColumnsSupported();
   const deviceType = useDeviceType();
   const workspace = useWorkspaceTabs();
@@ -921,7 +924,12 @@ function ThreadDetailBody(
   const statusLines = [backgroundLine, lifecycleLine].filter((line) => line !== null);
   const goalPresentation =
     props.selectedThread.goal !== null && contentPresentationKind === "ready"
-      ? presentProviderGoal(props.selectedThread.goal, props.activeThreadBusy, messages)
+      ? presentProviderGoal(
+          props.selectedThread.goal,
+          props.activeThreadBusy,
+          messages,
+          formattingLocale,
+        )
       : null;
   const goalControls =
     props.selectedThread.goal !== null
@@ -1609,7 +1617,11 @@ function ThreadDetailBody(
   const handleUseArtifactTemplate = (template: CodexArtifactTemplate) => {
     const draftMessage =
       props.composerDraftKey === null ? "" : getComposerDraftSnapshot(props.composerDraftKey).text;
-    const nextDraft = appendCodexArtifactTemplateUsePrompt(draftMessage, template);
+    const prompt = codexArtifactTemplatePromptToAppend(draftMessage, template);
+    const nextDraft =
+      prompt === null
+        ? draftMessage
+        : `${draftMessage}${draftMessage === "" || /\s$/.test(draftMessage) ? "" : " "}${prompt}`;
     if (nextDraft !== draftMessage) props.onChangeDraftMessage(nextDraft);
     requestAnimationFrame(() => {
       composerEditorRef.current?.focus();

@@ -6,7 +6,7 @@ import {
 } from "@noli/client-runtime/pull-request-editing";
 import { squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
 import type { PullRequestDetail } from "@noli/contracts/pullRequest";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import * as Dialog from "../../components/ui/Dialog";

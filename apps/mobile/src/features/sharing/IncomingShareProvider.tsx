@@ -13,7 +13,7 @@ import {
   type SharePayload,
 } from "expo-sharing";
 import { msg } from "gt-react-native";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useSyncExternalStore } from "react";
 import { Linking, Platform } from "react-native";
 import { CommonActions } from "@react-navigation/native";

@@ -2,7 +2,7 @@ import { threadPullRequestLinkMode } from "@noli/client-runtime/thread-pull-requ
 import type { PullRequestDetail } from "@noli/contracts/pullRequest";
 import { sourceControlClients } from "@noli/client-runtime/source-control-clients";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useMemo } from "react";
 import { useEnvironmentServerConfig, useNavigationThreadShells } from "../../state/entities";
 import { pullRequestStackAtom } from "../../state/pull-requests";

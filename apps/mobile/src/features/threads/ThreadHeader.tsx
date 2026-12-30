@@ -18,7 +18,7 @@ import { AuthOrchestrationReadScope, AuthOrchestrationOperateScope } from "@noli
 import { EnvironmentId } from "@noli/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@noli/contracts/environment";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Platform } from "react-native";
 
 import * as Dialog from "../../components/ui/Dialog";

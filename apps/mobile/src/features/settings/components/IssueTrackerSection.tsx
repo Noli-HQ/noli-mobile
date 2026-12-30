@@ -10,7 +10,7 @@ import {
 import { squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
 import type { IssueTrackerConnection, IssueTrackerConnectionList } from "@noli/contracts/issue";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";

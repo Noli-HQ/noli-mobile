@@ -1,6 +1,6 @@
 import type { UsageModelFilter } from "@noli/contracts/usage";
 import * as Equal from "effect/Equal";
-import type { AsyncResult } from "effect/reactivity";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 
 /** A live stream can stay waiting after a successful emission. Accept that
  * value, including while reconnecting, but never a failure's previousSuccess.

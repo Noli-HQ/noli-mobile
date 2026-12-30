@@ -4,7 +4,7 @@ import type { ModelSelection } from "@noli/contracts/modelSelection";
 import { PREWALK_PLANNER_DRIVERS } from "@noli/contracts/orchestrationV2";
 import type { ProviderInstanceId } from "@noli/contracts/providerInstance";
 import type { ServerConfig, ServerProvider } from "@noli/contracts/server";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "./atom-registry";
 

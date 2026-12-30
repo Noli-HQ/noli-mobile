@@ -12,7 +12,7 @@ import {
 } from "@noli/contracts/baseSchemas";
 import { OrchestrationDispatchCommandError } from "@noli/contracts/orchestrationDispatch";
 import { ProviderInstanceId } from "@noli/contracts/providerInstance";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as RpcClientError from "effect/rpc/RpcClientError";
 import * as Socket from "effect/socket/Socket";
 import { onTestFinished } from "vite-plus/test";

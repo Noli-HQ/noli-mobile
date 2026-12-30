@@ -1,5 +1,5 @@
 import { enabledEnvironmentIds } from "@noli/client-runtime/state/connections";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "../connection/catalog";
 import { environmentServerConfigsAtom } from "./server";

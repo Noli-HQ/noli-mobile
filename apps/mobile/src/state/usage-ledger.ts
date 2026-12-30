@@ -19,7 +19,7 @@ import { isProviderDriverKind, type ProviderDriverKind } from "@noli/contracts/p
 import { WS_METHODS } from "@noli/contracts/rpc";
 import { formatModelSlugName } from "@noli/shared/model";
 import * as Equal from "effect/Equal";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT, useMessages } from "gt-react-native";
 import { use, useMemo } from "react";
 

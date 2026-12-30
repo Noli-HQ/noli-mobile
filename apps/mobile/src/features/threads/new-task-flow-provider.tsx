@@ -24,7 +24,7 @@ import { messageThreadReferences } from "../../lib/thread-references";
 import { readServesThreadReferences } from "../../state/thread-references";
 import { isTriagePrompt, replaceTriagePlaybookLink } from "@noli/shared/triagePrompt";
 import * as Arr from "effect/Array";
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 
 import { useProjects, useServerConfigs, useThreadShells } from "../../state/entities";
 import type { TurnCommandMetadata } from "../../lib/commandMetadata";
@@ -375,7 +375,7 @@ export function NewTaskFlowProvider(
     projects.some((project) => project.environmentId === selectedEnvironmentIdOverride)
       ? selectedEnvironmentIdOverride
       : (projects[0]?.environmentId ?? null));
-  const projectsForEnvironment = pipe(
+  const projectsForEnvironment = Function.pipe(
     projects,
     Arr.filter((project) => project.environmentId === selectedEnvironmentId),
   );
@@ -448,7 +448,7 @@ export function NewTaskFlowProvider(
   });
   const branchesLoading = branchState.isPending && branchState.data === null;
   const allBranchRefs = branchState.refs;
-  const availableBranches = pipe(
+  const availableBranches = Function.pipe(
     allBranchRefs,
     Arr.filter((branch) => !branch.isRemote),
   );

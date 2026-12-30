@@ -22,7 +22,7 @@ import {
 } from "@noli/shared/mcpApp";
 import { parseThreadLinkHref } from "@noli/shared/threadLinks";
 import * as Predicate from "effect/Predicate";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import Constants from "expo-constants";
 import { msg, T, useGT, Var } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";

@@ -5,7 +5,7 @@ import type { ScopedThreadRef } from "@noli/contracts/environment";
 import type { LinkedPrompt } from "@noli/shared/promptLinks";
 import { parseThreadLinkPrompt } from "@noli/shared/promptLinksCopy";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-react-native";
 
 import { m } from "../../i18n/messages";

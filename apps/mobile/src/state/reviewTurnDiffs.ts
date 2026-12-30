@@ -2,7 +2,8 @@ import { reviewTurnDiffText } from "@noli/client-runtime/state/thread-repositori
 import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import type { OrchestrationGetTurnDiffResult } from "@noli/contracts/checkpointDiff";
 import * as Effect from "effect/Effect";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 const EMPTY_TURN_DIFFS = Object.freeze<Readonly<Record<number, string>>>({});
 

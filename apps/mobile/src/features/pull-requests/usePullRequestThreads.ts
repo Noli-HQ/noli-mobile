@@ -1,7 +1,7 @@
 import { errorDisplayMessage } from "@noli/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import { visibleLinkedThreads } from "@noli/client-runtime/state/threads";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, select } from "gt-react-native";
 import { settlePromise, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
 import * as Dialog from "../../components/ui/Dialog";

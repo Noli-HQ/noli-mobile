@@ -4,8 +4,8 @@ import {
 } from "./acknowledged-thread-messages";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
-import { AsyncResult } from "effect/reactivity";
-import { RpcClientError } from "effect/rpc";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as RpcClientError from "effect/rpc/RpcClientError";
 import { EnvironmentRpcUnavailableError } from "@noli/client-runtime/rpc";
 import * as TestClock from "effect/testing/TestClock";
 import {

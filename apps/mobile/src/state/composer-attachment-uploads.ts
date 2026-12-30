@@ -9,7 +9,7 @@ import {
   createAttachmentUploadRegistry,
 } from "@noli/client-runtime/state/attachment-uploads";
 import { verifyPersistedAttachmentUpload } from "@noli/client-runtime/state/attachments";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { uploadComposerAttachment } from "../lib/attachmentUpload";
 import { retainComposerAttachmentFileForPreview } from "../lib/composerAttachmentPreviewRetention";

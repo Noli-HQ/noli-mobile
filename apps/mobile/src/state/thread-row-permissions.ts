@@ -7,7 +7,8 @@ import {
 } from "@noli/contracts/auth";
 import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import type { ServerConfig } from "@noli/contracts/server";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 export interface ThreadRowPermissions {
   readonly canOperateThread: boolean;

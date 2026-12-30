@@ -6,7 +6,8 @@ import { wholeUploadPercent } from "@noli/client-runtime/upload-progress";
 import { imageMimeType } from "@noli/shared/image";
 import { videoMimeType } from "@noli/shared/video";
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { Image, Pressable, ScrollView, View } from "react-native";
 import { useEffect, useRef } from "react";
 

@@ -135,7 +135,6 @@ import { threadCanArchive } from "../home/threadArchive";
 import { threadCanMoveNow, threadCanStartHandoff } from "@noli/client-runtime/state/peerLinks";
 import {
   THREAD_LIST_SETTLED_PAGE_COUNT,
-  threadListShowMoreAccessibilityLabel,
   resolveThreadListSnoozeGateExpiryMs,
   resolveThreadListSnoozeMenuSelection,
   resolveThreadListSnoozePresets,
@@ -144,8 +143,11 @@ import {
   resolveThreadListStatus,
   resolveThreadListProviderStack,
   layoutThreadListRowMenuActions,
-  threadListRowAccessibilityLabel,
   type ThreadListStatus,
+} from "@noli/client-runtime/state/thread-list";
+import {
+  threadListShowMoreAccessibilityLabel,
+  threadListRowAccessibilityLabel,
 } from "./threadList";
 import { QueuedMessageIcon } from "./queued-message-icon";
 import { shouldFadeThreadRow } from "./thread-row-emphasis";
@@ -2008,15 +2010,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         setCustomSnoozeOpen(true);
         return;
       }
-      const snoozeSelection = resolveThreadListSnoozeMenuSelection(
-        {
-          event: nativeEvent.event,
-          displayedPresets: snoozePresets,
-          now: new Date(),
-          presets: props.snoozePresets,
-        },
-        m,
-      );
+      const snoozeSelection = resolveThreadListSnoozeMenuSelection({
+        event: nativeEvent.event,
+        displayedPresets: snoozePresets,
+        now: new Date(),
+        presets: props.snoozePresets,
+        resolve: m,
+      });
       if (snoozeSelection._tag === "selected") {
         handleSnooze(snoozeSelection.preset.snoozedUntil);
       } else if (snoozeSelection._tag === "expired") {

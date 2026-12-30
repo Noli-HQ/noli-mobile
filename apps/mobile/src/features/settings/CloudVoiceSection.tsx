@@ -24,7 +24,7 @@ import {
   type CloudSpeechModel,
 } from "@noli/contracts/speech";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ScrollView, TextInput, View } from "react-native";
 import { Sheet } from "../../components/ui/Sheet";

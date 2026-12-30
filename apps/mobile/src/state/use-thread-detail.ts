@@ -5,7 +5,7 @@ import type { EnvironmentThread } from "@noli/client-runtime/state/shell";
 import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@noli/contracts/environment";
 import type { OrchestrationV2ThreadProjection } from "@noli/contracts/orchestrationV2";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentThreadDetails, useEnvironmentThread } from "./threads";
 import { useThreadSelection } from "./use-thread-selection";

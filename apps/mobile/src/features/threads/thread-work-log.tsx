@@ -61,7 +61,7 @@ import { ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE } from "@noli/contr
 import type { ToolActivityIcon } from "@noli/contracts/providerRuntime";
 import type { ServerSettings } from "@noli/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import * as DateTime from "effect/DateTime";
 import { scopeThreadRef } from "@noli/client-runtime/environment";
 import { workspacePreparationRetryRunIds } from "@noli/client-runtime/state/turn-item-presentation";
@@ -69,7 +69,7 @@ import { serverEnvironment } from "../../state/server";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
-import { toolActivityFaviconUrl } from "@noli/shared/favicon";
+import { inlineFavicon } from "../../lib/inlineFavicon";
 import { isAgentMcpServerOff } from "@noli/shared/agentTools";
 import { useMarkdownCodeHighlight } from "./markdownCodeHighlightState";
 import { highlightCommand, type HighlightedLines, withTokenStarts } from "../../lib/highlights";
@@ -1907,7 +1907,10 @@ function ToolActivityIconView(props: {
     return <WorkLogIcon icon={props.fallback} color={props.fallbackColor} />;
   }
   if (props.icon._tag === "website") {
-    const source = toolActivityFaviconUrl(props.icon, props.themeAppearance);
+    const source = inlineFavicon(
+      { light: props.icon.faviconUrl, dark: props.icon.faviconUrlDark },
+      props.themeAppearance,
+    );
     return source ? (
       <ToolActivityImage
         key={source}
@@ -1922,8 +1925,8 @@ function ToolActivityIconView(props: {
   }
   if (props.icon._tag === "themed-logo") {
     // Like favicons, only inline logos load: a remote one would be a third-party request.
-    const source = toolActivityFaviconUrl(
-      { faviconUrl: props.icon.logoUrl, faviconUrlDark: props.icon.logoUrlDark },
+    const source = inlineFavicon(
+      { light: props.icon.logoUrl, dark: props.icon.logoUrlDark },
       props.themeAppearance,
     );
     return source ? (

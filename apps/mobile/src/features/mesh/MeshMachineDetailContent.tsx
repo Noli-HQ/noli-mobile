@@ -11,7 +11,7 @@ import { AuthOrchestrationReadScope } from "@noli/contracts/auth";
 import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { resolveEnvironmentMachineKind } from "@noli/contracts/server";
 import { useNavigation } from "@react-navigation/native";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
 import { useContext, useRef, useState } from "react";
 import { View } from "react-native";

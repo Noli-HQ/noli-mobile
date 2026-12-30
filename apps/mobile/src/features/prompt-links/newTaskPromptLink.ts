@@ -30,7 +30,8 @@ import {
   type PromptLinkRepository,
   promptLinkRepositoryName,
 } from "@noli/shared/promptLinks";
-import { Atom, type AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-react-native";
 
 import { m } from "../../i18n/messages";

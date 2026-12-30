@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 
 import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { appAtomRegistry } from "../../state/atom-registry";

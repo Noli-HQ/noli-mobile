@@ -16,7 +16,7 @@ import type {
   DockerResourceKey,
 } from "@noli/contracts/docker";
 import { formatBytes } from "@noli/shared/formatBytes";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";

@@ -8,7 +8,7 @@ import type { ComposerTextPaste } from "../../native/NoliComposerEditor.types";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
 import { settlePromise, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Option from "effect/Option";
 import { isSkillReloadCommand } from "@noli/client-runtime/providerSkills";
 import { serverEnvironment } from "../../state/server";

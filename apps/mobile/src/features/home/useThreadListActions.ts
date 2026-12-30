@@ -39,7 +39,7 @@ import {
   createThreadMovePlanner,
   threadDropLifecycle,
 } from "../threads/threadOrder";
-import { getThreadListOrderedSection } from "../threads/threadList";
+import { getThreadListOrderedSection } from "@noli/client-runtime/state/thread-list";
 import { threadCanArchive } from "./threadArchive";
 import { resolveThreadTitleRename } from "../threads/thread-title-rename";
 import { useStableCallback } from "../../lib/useStableCallback";

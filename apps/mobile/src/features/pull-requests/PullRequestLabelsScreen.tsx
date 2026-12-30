@@ -13,7 +13,7 @@ import {
   toggleSelection,
 } from "@noli/client-runtime/pull-request-selection";
 import type { PullRequestLabelCandidate } from "@noli/contracts/pullRequest";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { Platform, View } from "react-native";

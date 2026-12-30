@@ -10,7 +10,7 @@ import {
 import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@noli/contracts/environment";
 import type { EnvironmentThread } from "@noli/client-runtime/state/shell";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";

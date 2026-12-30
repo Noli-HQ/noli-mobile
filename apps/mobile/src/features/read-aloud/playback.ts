@@ -9,7 +9,7 @@ import { speakSpeechMath } from "@noli/client-runtime/voice-input";
 import { markdownMathRanges } from "@noli/shared/markdownMath";
 import { spokenWordAt, type SpeakMath } from "@noli/shared/read-aloud";
 import { getLocale, getNativeLocales, msg } from "gt-react-native";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { createAudioPlayer } from "expo-audio";
 import * as Speech from "expo-speech";
 import * as Option from "effect/Option";

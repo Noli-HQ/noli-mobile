@@ -6,7 +6,7 @@ import { sourceControlClients } from "@noli/client-runtime/source-control-client
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import type { PullRequestDetail, PullRequestMergeMethod } from "@noli/contracts/pullRequest";
 import { resolveProjectSettings } from "@noli/shared/projectSettings";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages, select, part, plural } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";

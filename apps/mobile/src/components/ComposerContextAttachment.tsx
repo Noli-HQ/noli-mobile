@@ -4,7 +4,7 @@ import { m } from "../i18n/messages";
 
 import { Button } from "./ui/Button";
 import { settlePromise, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Dialog from "./ui/Dialog";
 import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import type { ComposerContextRecord } from "@noli/contracts/composerContext";

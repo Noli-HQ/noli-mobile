@@ -1,3 +1,4 @@
+import { viewedImageMarkdownSource } from "@noli/shared/markdownLinks";
 import { useThreadChipIcons } from "./useThreadChipIcons";
 import { SentPromptMark } from "./SentPromptMark";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
@@ -142,7 +143,6 @@ import { classifyMarkdownImageSource } from "@noli/client-runtime/markdown-image
 import {
   contextCompactionTokenCounts,
   resolveViewedImageAsset,
-  viewedImageMarkdownSource,
 } from "@noli/client-runtime/work-log/presentation";
 import {
   renderCodexInlineDirectivesAsMarkdown,

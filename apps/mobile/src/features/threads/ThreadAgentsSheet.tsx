@@ -20,7 +20,7 @@ import { deriveSubagentElapsedMs } from "@noli/shared/orchestrationTiming";
 import { formatDuration } from "@noli/shared/orchestrationTimingCopy";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import * as DateTime from "effect/DateTime";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import * as Haptics from "expo-haptics";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react-native";
 import { use } from "react";

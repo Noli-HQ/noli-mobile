@@ -6,7 +6,7 @@ import {
 } from "@noli/client-runtime/link-request";
 import { createPeerLinkEnvironmentAtoms } from "@noli/client-runtime/state/peerLinks";
 import type { EnvironmentId } from "@noli/contracts/baseSchemas";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useContext, useEffect, useEffectEvent, useMemo } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";

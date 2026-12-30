@@ -133,6 +133,7 @@ function mergedUsage(
       modelPricedShare: 1,
       unpricedShare: 0,
       cacheSavingsUsd: 0,
+      cacheSavingsStatus: "complete",
     },
     categoryCost: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, unsplit: costUsd },
     speedCost: { standard: costUsd, fast: 0, ultrafast: 0, premium: 0 },
@@ -520,10 +521,8 @@ describe("condenseMergedUsageModels", () => {
     const merged = mergeUsage([complete, newerPartial], USAGE_CONTRACT_VERSION);
     expect(merged.costUsd).toBe(12);
     expect(merged.records).toBe(5);
-    expect(merged.models.map((entry) => entry.model).sort()).toEqual([
-      "gemini-4-neon-h",
-      "gemini-4-neon-high",
-    ]);
+    // Noli's merge folds Antigravity's variants itself now; condensing again changes nothing.
+    expect(merged.models.map((entry) => entry.model)).toEqual(["gemini-4-neon"]);
 
     const condensed = condenseMergedUsageModels(merged);
     expect(condensed.costUsd).toBe(12);
@@ -581,9 +580,8 @@ describe("condenseMergedUsageModels", () => {
     const merged = mergeUsage([oldComplete, newerServerPartial], USAGE_CONTRACT_VERSION);
     const condensed = condenseMergedUsageModels(merged);
 
-    // Pinned @noli/shared/usageMerge sees distinct raw bucket keys across mixed server versions
-    // on the same fingerprint; post-merge condensation stays consistent with merged totals.
-    expect(merged.costUsd).toBe(10);
+    // The merge reads both servers' names for one model as the same usage, so it counts once.
+    expect(merged.costUsd).toBe(5);
     expect(condensed.costUsd).toBe(merged.costUsd);
     expect(condensed.models).toHaveLength(1);
     expect(condensed.models[0]).toMatchObject({

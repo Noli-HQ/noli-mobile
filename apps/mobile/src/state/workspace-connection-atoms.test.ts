@@ -9,7 +9,8 @@ import type { EnvironmentShellSummary } from "@noli/client-runtime/state/shell";
 import { EnvironmentId } from "@noli/contracts/baseSchemas";
 import type { ServerConfig } from "@noli/contracts/server";
 import * as Option from "effect/Option";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { createWorkspaceConnectionAtoms } from "./workspace-connection-atoms";
 import { projectWorkspaceState } from "./workspaceModel";

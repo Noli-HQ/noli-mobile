@@ -32,7 +32,7 @@ import {
 } from "@noli/client-runtime/thread-row-preview-threads";
 import { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@noli/contracts/providerInstance";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";

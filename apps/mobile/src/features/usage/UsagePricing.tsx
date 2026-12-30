@@ -4,7 +4,7 @@ import { AuthOrchestrationReadScope, AuthSettingsWriteScope } from "@noli/contra
 import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { DEFAULT_SERVER_SETTINGS } from "@noli/contracts/settings";
 import { formatUsd } from "@noli/shared/usageFormat";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
 import { View } from "react-native";

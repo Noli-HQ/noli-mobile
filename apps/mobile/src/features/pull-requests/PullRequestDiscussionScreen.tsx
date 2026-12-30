@@ -11,7 +11,7 @@ import {
   type AtomCommandResult,
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   pullRequestConversationThreads,
   type PullRequestThreadComment,

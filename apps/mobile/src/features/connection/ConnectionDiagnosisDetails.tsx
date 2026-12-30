@@ -9,7 +9,7 @@ import {
 } from "@noli/client-runtime/connection";
 import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import Constants from "expo-constants";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";

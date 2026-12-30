@@ -10,7 +10,8 @@ import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import type { PullRequestListInput, PullRequestRef } from "@noli/contracts/pullRequest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { observePullRequestSummary } from "./pull-request-observations";
 import {

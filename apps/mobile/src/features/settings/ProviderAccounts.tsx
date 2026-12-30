@@ -12,7 +12,8 @@ import { isManagedSettingPath, isManagedDriverAllowed } from "@noli/contracts/ma
 import { PROVIDER_DISPLAY_NAMES } from "@noli/contracts/model";
 import type { MenuAction } from "@react-native-menu/menu";
 import * as Effect from "effect/Effect";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT } from "gt-react-native";
 import { useRef } from "react";
 import { View } from "react-native";

@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { AtomCommandResult } from "@noli/client-runtime/state/runtime";
 import type { RoutingPolicy } from "@noli/contracts/accountRouting";
 import type { EnvironmentId } from "@noli/contracts/baseSchemas";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT } from "gt-react-native";
 
 import * as Dialog from "../components/ui/Dialog";

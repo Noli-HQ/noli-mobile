@@ -15,7 +15,7 @@ import { resolveUserMessagePresentation } from "@noli/client-runtime/user-messag
 import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
 import type { EnvironmentId, RunId, ThreadId } from "@noli/contracts/baseSchemas";
 import type { ChatAttachment } from "@noli/contracts/chatAttachment";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import { msg, T, useGT, useMessages } from "gt-react-native";

@@ -22,7 +22,7 @@ import type {
 } from "@noli/contracts/orchestrationV2";
 import type { ProviderInstanceId } from "@noli/contracts/providerInstance";
 import type { ServerProvider } from "@noli/contracts/server";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT } from "gt-react-native";
 import { useMemo } from "react";
 import { Pressable, View, type ColorValue } from "react-native";

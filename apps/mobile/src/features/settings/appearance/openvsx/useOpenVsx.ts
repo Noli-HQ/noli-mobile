@@ -6,7 +6,7 @@ import { createContext, use, useEffect, useRef, useState } from "react";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../../../state/preferences";
 import { useAtomCommand } from "../../../../state/use-atom-command";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   installTheme,
   searchThemes,

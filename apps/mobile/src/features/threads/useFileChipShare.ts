@@ -4,7 +4,7 @@ import { resolveAssetUrl } from "@noli/client-runtime/state/assets";
 import { settlePromise, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
 import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Haptics from "expo-haptics";
 import { msg, useGT } from "gt-react-native";
 import { m } from "../../i18n/messages";

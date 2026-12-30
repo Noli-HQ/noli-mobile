@@ -34,7 +34,8 @@ import * as Fiber from "effect/Fiber";
 import * as Latch from "effect/Latch";
 import * as Schema from "effect/Schema";
 import { EnvironmentRpcUnavailableError } from "@noli/client-runtime/rpc";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, select } from "gt-react-native";
 import { m } from "../i18n/messages";
 

@@ -22,7 +22,7 @@ import {
   hostPressureRanking,
 } from "@noli/contracts/resourceTelemetry";
 import { formatBytes } from "@noli/shared/formatBytes";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
 import { createContext, use, useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";

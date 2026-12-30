@@ -7,7 +7,7 @@ import {
 import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import type { PullRequestSummary } from "@noli/contracts/pullRequest";
 import * as Effect from "effect/Effect";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useMessages } from "gt-react-native";
 import { use, useMemo } from "react";
 

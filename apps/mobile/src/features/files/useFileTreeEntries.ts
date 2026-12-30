@@ -6,7 +6,7 @@ import { ProjectListEntriesError, type ProjectEntry } from "@noli/contracts/proj
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-react-native";
 
 import { environmentCatalog } from "../../connection/catalog";

@@ -45,7 +45,7 @@ import {
   userInputDraftKey,
 } from "@noli/client-runtime/state/thread-requests";
 import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentThreadDetails, threadEnvironment } from "./threads";
 import {

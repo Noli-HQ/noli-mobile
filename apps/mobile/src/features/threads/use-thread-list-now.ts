@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { useNowAfter, useNowMinuteMs } from "../../lib/clock";
-import { nextSnoozeWakeAfter } from "./threadList";
+import { nextSnoozeWakeAfter } from "@noli/client-runtime/state/thread-list";
 
 /**
  * The thread list's clock as an ISO timestamp. It advances on each wall-clock

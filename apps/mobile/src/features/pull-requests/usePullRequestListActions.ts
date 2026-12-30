@@ -8,7 +8,8 @@ import {
 } from "@noli/client-runtime/state/runtime";
 import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import type { PullRequestAction } from "@noli/contracts/pullRequest";
-import { Atom, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages, select as gtSelect } from "gt-react-native";
 import { use, useRef, useState } from "react";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";

@@ -3,7 +3,7 @@ import type { EnvironmentThreadStructure } from "@noli/client-runtime/state/mode
 import type { EnvironmentId, ProjectId, ThreadId } from "@noli/contracts/baseSchemas";
 import type { DockerAccessList, DockerLane } from "@noli/contracts/docker";
 import type { ScopedThreadRef } from "@noli/contracts/environment";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { dockerEnvironment } from "../../state/docker";

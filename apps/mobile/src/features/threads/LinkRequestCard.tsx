@@ -1,3 +1,4 @@
+import { MACHINE_ICONS } from "@noli/contracts/machineIcons";
 import { useAtomValue } from "@effect/atom-react";
 import {
   type LinkableMachine,
@@ -382,7 +383,8 @@ function MachineRow(props: {
       onPress={props.onPress}
     >
       <EnvironmentMachineSymbol
-        kind={machine.machine}
+        // The machine kind it falls back to, until the app draws every icon.
+        kind={MACHINE_ICONS[machine.machine].kind ?? "server"}
         size={18}
         tintColorClassName="accent-foreground-muted"
       />

@@ -1,5 +1,5 @@
 import { settlePromise, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import { formatDiffCount } from "@noli/client-runtime/diff-count";
 import { LegendList } from "@legendapp/list/react-native";

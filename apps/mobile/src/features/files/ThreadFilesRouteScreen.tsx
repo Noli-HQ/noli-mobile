@@ -17,7 +17,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { AssetResource } from "@noli/contracts/assets";
 import { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import { ProjectReadFileError, type ProjectReadFileResult } from "@noli/contracts/project";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import { FILE_COMMENT_SECTION_TITLE } from "@noli/shared/reviewCommentFormat";
 import { videoMimeType } from "@noli/shared/video";

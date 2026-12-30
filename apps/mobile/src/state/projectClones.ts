@@ -3,7 +3,8 @@ import { parseScopedProjectKey, scopedProjectKey } from "@noli/client-runtime/en
 import type { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@noli/contracts/environment";
 import type { ProjectCloneSnapshot } from "@noli/contracts/projectClone";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "./atom-registry";
 import { serverEnvironment } from "./server";

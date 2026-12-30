@@ -5,7 +5,7 @@ import {
   DEFAULT_PROVIDER_INTERACTION_MODE,
   type RuntimeMode,
 } from "@noli/contracts/providerPolicy";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";

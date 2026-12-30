@@ -9,7 +9,7 @@ import {
 import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import type { FriendsState } from "@noli/contracts/friends";
 import { useIsFocused } from "@react-navigation/native";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Option from "effect/Option";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";

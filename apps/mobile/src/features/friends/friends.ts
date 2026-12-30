@@ -8,7 +8,8 @@ import {
 import type { ThreadGuestMessage, ThreadGuestShare } from "@noli/contracts/guestShare";
 import type { OrchestrationV2AppThread } from "@noli/contracts/orchestrationV2";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 export type Connection = FriendsState["connections"][number];
 export type Friend = FriendsState["friends"][number];

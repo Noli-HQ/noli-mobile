@@ -20,7 +20,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { pickableProjectGroups } from "@noli/client-runtime/state/project-grouping";
 import { settlePromise, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
 import {

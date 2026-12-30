@@ -3,7 +3,7 @@ import {
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
 import { errorDisplayMessage } from "@noli/client-runtime/errors";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
 import { limitRecoveryOwnsSnooze } from "@noli/client-runtime/state/thread-execution";
 import type { EnvironmentId } from "@noli/contracts/baseSchemas";

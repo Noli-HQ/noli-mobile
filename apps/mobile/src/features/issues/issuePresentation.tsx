@@ -5,7 +5,7 @@ import {
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
 import type { IssueDetail, IssueLabel, IssueState } from "@noli/contracts/issue";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, useMessages } from "gt-react-native";
 import { View } from "react-native";
 

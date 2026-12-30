@@ -4,7 +4,7 @@
       "bundles": ["mobile"],
       "license": "MIT",
       "name": "Built-in color themes (Evergruv, Ayu, Catppuccin, Dracula, GitHub Theme, Gruvbox, Night Owl, Nord, One Dark Pro, Rosé Pine, Solarized, Tokyo Night)",
-      "sourceUrl": "https://github.com/Noli-HQ/noli/blob/c13ceb9165c55093271ef3580445824363a5a3ae/NOTICE",
+      "sourceUrl": "https://github.com/Noli-HQ/noli/blob/dff33ea576c13a7b222779b64f6c48a4dca2dcba/NOTICE",
       "generatedNotices": [
         {
           "licenseId": "MIT",
@@ -337,6 +337,15 @@
     }
   ],
   "packageOverrides": [
+    {
+      "name": "@microsoft/copilot-sdk",
+      "version": "2.0.16",
+      "sourceUrl": "https://github.com/github/copilot-sdk",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright GitHub, Inc."]
+      }
+    },
     {
       "name": "entities",
       "version": "8.1.0",

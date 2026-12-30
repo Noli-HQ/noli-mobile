@@ -3,7 +3,7 @@ import { connectionCatalogDisplayUrl } from "@noli/client-runtime/connection";
 import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import type { ServerConfig } from "@noli/contracts/server";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { SavedRemoteConnection } from "../lib/connection";
 import type { EnvironmentRuntimeState } from "./remote-runtime-types";

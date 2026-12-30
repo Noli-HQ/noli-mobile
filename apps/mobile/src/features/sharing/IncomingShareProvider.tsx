@@ -3,7 +3,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { m } from "../../i18n/messages";
 import Constants from "expo-constants";
 import * as Crypto from "expo-crypto";
-import { EnvironmentId, PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@noli/contracts";
+import { EnvironmentId, PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES } from "@noli/contracts";
 import {
   clearSharedPayloads,
   getResolvedSharedPayloadsAsync,
@@ -51,6 +51,7 @@ import { makeIncomingShareImports } from "../threads/incomingShareImport";
 import { liveNewTaskFlowKeys, newTaskFlowKey } from "../threads/new-task-flow-state";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { serverEnvironment } from "../../state/server";
+import { environmentSession } from "../../state/session";
 import {
   getComposerDraftSnapshot,
   mergeComposerDraftContent,
@@ -469,7 +470,7 @@ const incomingShareInbox = new IncomingShareInbox({
         const persistedUri = await persistComposerAttachmentFile(
           uri,
           name,
-          PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+          PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
         );
         persistedUris.add(persistedUri);
         return persistedUri;
@@ -763,13 +764,15 @@ export const incomingShareImports = makeIncomingShareImports({
   readDraft: getComposerDraftSnapshot,
   undoMerge: undoComposerDraftMerge,
   mergeIntoDraft: mergeComposerDraftContent,
-  selectAttachments: (share, environmentId) =>
-    selectIncomingShareAttachmentsForServer({
+  selectAttachments: (share, environmentId) => {
+    const id = EnvironmentId.make(environmentId);
+    const connection = appAtomRegistry.get(environmentSession.preparedConnectionValueAtom(id));
+    return selectIncomingShareAttachmentsForServer({
       attachments: share.attachments,
-      serverConfig: appAtomRegistry.get(
-        serverEnvironment.configValueAtom(EnvironmentId.make(environmentId)),
-      ),
-    }),
+      serverConfig: appAtomRegistry.get(serverEnvironment.configValueAtom(id)),
+      connection: connection._tag === "Some" ? connection.value : null,
+    });
+  },
   releaseUnusedAttachments: scheduleUnusedComposerAttachmentCleanup,
   onWarnings: (warnings) => {
     Dialog.alert(m(msg("Some shared content was skipped")), warnings.join("\n"));

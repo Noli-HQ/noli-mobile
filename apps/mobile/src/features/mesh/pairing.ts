@@ -1,4 +1,4 @@
-import type { MeshPeer, NodeStatus, Pairing } from "../../../modules/noli-mesh";
+import type { MeshPeer, NodeStatus, Pairing, PeerTransport } from "../../../modules/noli-mesh";
 import type { NodeStage } from "./stage";
 
 /**
@@ -23,20 +23,21 @@ export function pairingOutcomes(
   pairings: readonly Pairing[],
   dismissed: ReadonlySet<string>,
 ): PairingOutcome[] {
-  const byPeer = new Map<string, Pairing>();
+  const byMachine = new Map<string, Pairing>();
   for (const pairing of pairings) {
     if (pairing.direction !== "outgoing") continue;
-    const current = byPeer.get(pairing.peer_id);
+    const key = pairing.instance_id || pairing.peer_id || pairing.request_id;
+    const current = byMachine.get(key);
     if (
       current === undefined ||
       (isActive(pairing) && !isActive(current)) ||
       (isActive(pairing) === isActive(current) && pairing.expires_ms > current.expires_ms)
     ) {
-      byPeer.set(pairing.peer_id, pairing);
+      byMachine.set(key, pairing);
     }
   }
   const outcomes: PairingOutcome[] = [];
-  for (const pairing of byPeer.values()) {
+  for (const pairing of byMachine.values()) {
     if (isActive(pairing)) {
       outcomes.push({ kind: "active", pairing });
       continue;
@@ -94,6 +95,7 @@ export interface DiscoveredEntry {
   readonly instanceId: string;
   readonly peerId: string;
   readonly name: string;
+  readonly transports?: readonly PeerTransport[];
   /** A paired machine with this name or tailnet device: this one answers with another key. */
   readonly matches: string | null;
   /** That paired machine answers now too, so this is another machine, not it after a reset. */
@@ -106,8 +108,8 @@ export interface PickerList {
 }
 
 /**
- * The peer a Pair again pairs now: the machine it names, paired or not (its pin is replaced on
- * completion), once Mesh Core reports it online and no other command runs.
+ * The canonical 64-hex `instance_id` a Pair again pairs now: Mesh Core verifies `instance_id`
+ * against the peer's TLS SPKI across both LAN (`peer_id === ""`) and Tailscale/Headscale.
  */
 export function pairAgainTarget(
   instanceId: string | undefined,
@@ -115,22 +117,19 @@ export function pairAgainTarget(
   busy: boolean,
 ): string | null {
   if (instanceId === undefined || instanceId === "" || busy) return null;
-  // A pinned machine is paired again only on the peer its pin names: another peer giving that
-  // instance id is not it, so while the pinned one is offline it is waited for.
+  // When a pinned Tailscale peer_id is known, verify the peer's entry matches either that pinned
+  // peer_id or is reachable over LAN under the same TLS-verified instance_id.
   const pinnedPeer = status.servers.find((server) => server.instance_id === instanceId)?.peer_id;
-  if (pinnedPeer !== undefined && pinnedPeer !== "") {
-    const pinned = status.peers.find((candidate) => candidate.peer_id === pinnedPeer);
-    return pinned?.online === true ? pinnedPeer : null;
-  }
-  const named = status.peers.filter(
-    (candidate) => candidate.instance_id === instanceId && candidate.peer_id !== "",
+  const match = status.peers.find(
+    (candidate) =>
+      candidate.instance_id === instanceId &&
+      candidate.online &&
+      (pinnedPeer === undefined ||
+        pinnedPeer === "" ||
+        candidate.peer_id === pinnedPeer ||
+        candidate.transports?.includes("lan") === true),
   );
-  return (
-    (
-      named.find((candidate) => candidate.paired && candidate.online) ??
-      named.find((candidate) => candidate.online)
-    )?.peer_id ?? null
-  );
+  return match?.instance_id ?? null;
 }
 
 /** Paired machines, then the Noli machines discovery found, each by name. Keyed by instance id. */
@@ -161,6 +160,7 @@ export function pickerList(status: NodeStatus): PickerList {
         instanceId: peer.instance_id,
         peerId: peer.peer_id,
         name: peer.name,
+        ...(peer.transports === undefined ? {} : { transports: peer.transports }),
         matches: match?.name ?? null,
         matchOnline:
           match !== undefined &&
@@ -168,6 +168,34 @@ export function pickerList(status: NodeStatus): PickerList {
       };
     });
   return { paired, discovered };
+}
+
+export interface DiscoveryOps {
+  readonly discover: () => Promise<void>;
+  readonly discoverLan: () => Promise<void>;
+}
+
+/**
+ * Automatic discovery on opening the picker runs strictly over remote Tailscale/Headscale.
+ * Unpaired LAN probing (`discoverLan`) is never triggered automatically.
+ */
+export function shouldAutoDiscoverRemote(status: NodeStatus): boolean {
+  return status.tailscale.state === "online";
+}
+
+export async function runAutoDiscovery(status: NodeStatus, ops: DiscoveryOps): Promise<boolean> {
+  if (!shouldAutoDiscoverRemote(status)) return false;
+  await ops.discover();
+  return true;
+}
+
+export async function runManualDiscovery(status: NodeStatus, ops: DiscoveryOps): Promise<boolean> {
+  const tasks: Promise<void>[] = [];
+  if (status.tailscale.state === "online") tasks.push(ops.discover());
+  if (status.lan.state === "online") tasks.push(ops.discoverLan());
+  if (tasks.length === 0) return false;
+  await Promise.all(tasks);
+  return true;
 }
 
 /**
@@ -195,6 +223,9 @@ export function pairingStep(input: {
   readonly outcomes: readonly PairingOutcome[];
   readonly started: ReadonlySet<string>;
   readonly confirmed: string | null;
+  /** When true (First Run), holds on step "node" while remote access is not online so LAN-only users can choose remote sign-in or proceed manually. */
+  readonly holdOnNode?: boolean;
+  readonly remoteOnline?: boolean;
 }): PairingStep {
   const confirmed = input.outcomes.find(
     (outcome) => outcome.pairing.request_id === input.confirmed,
@@ -204,6 +235,7 @@ export function pairingStep(input: {
   const active = input.outcomes.find((outcome) => outcome.kind === "active");
   if (active !== undefined) return { step: "compare", pairing: active.pairing };
   if (!nodeReady(input)) return { step: "node" };
+  if (input.holdOnNode === true && input.remoteOnline !== true) return { step: "node" };
   const ended = input.outcomes.find((outcome) => input.started.has(outcome.pairing.request_id));
   if (ended !== undefined) return { step: "ended", outcome: ended };
   return { step: "pick" };

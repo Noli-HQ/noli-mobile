@@ -608,4 +608,54 @@ describe("prepareTurnAttachments", () => {
       );
     }),
   );
+
+  it.effect(
+    "does not trigger premature 10 s origin stall checks during >10 s server EOF finalization on a 2 GiB upload",
+    () =>
+      Effect.gen(function* () {
+        vi.useFakeTimers();
+        try {
+          const TWO_GIB = 2_147_483_648n;
+          const finish = Promise.withResolvers<{ status: number; body: string; headers: {} }>();
+          const progressValues: number[] = [];
+          mocks.upload.mockImplementationOnce(
+            async (
+              _uri: string,
+              _url: string,
+              options: {
+                onProgress?: (event: { bytesSent: bigint; totalBytes: bigint }) => void;
+              },
+            ) => {
+              options.onProgress?.({ bytesSent: TWO_GIB / 2n, totalBytes: TWO_GIB });
+              options.onProgress?.({ bytesSent: TWO_GIB, totalBytes: TWO_GIB });
+              return finish.promise;
+            },
+          );
+          const largeFile = {
+            ...file,
+            name: "archive-2g.zip",
+            sizeBytes: Number(TWO_GIB),
+          };
+          const fiber = yield* Effect.forkChild(
+            uploadComposerAttachment(environmentId, largeFile, (progress) =>
+              progressValues.push(progress),
+            ),
+          );
+          yield* Effect.promise(() => vi.advanceTimersByTimeAsync(25_000));
+          expect(mocks.runAtomCommand).not.toHaveBeenCalledWith(
+            expect.anything(),
+            mocks.checkHttpOrigin,
+            expect.anything(),
+            expect.anything(),
+          );
+          finish.resolve({ status: 204, body: "", headers: {} });
+          const uploadedId = yield* Fiber.join(fiber);
+          expect(uploadedId).toBe(MINTED_ID);
+          expect(progressValues).toEqual([0.5, 1]);
+          expect(mocks.upload).toHaveBeenCalledTimes(1);
+        } finally {
+          vi.useRealTimers();
+        }
+      }),
+  );
 });

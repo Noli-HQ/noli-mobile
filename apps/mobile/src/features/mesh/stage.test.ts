@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { NodeStatus } from "../../../modules/noli-mesh";
-import { nodeStage, stageCopy, stateResetCopy } from "./stage";
+import {
+  controlServerLabel,
+  lanStage,
+  nodeStage,
+  remoteStage,
+  resolveBrowserHandoff,
+  stageCopy,
+  stateResetCopy,
+} from "./stage";
 
 const status = (overrides: Partial<NodeStatus>): NodeStatus => ({
   enabled: true,
@@ -14,6 +22,19 @@ const status = (overrides: Partial<NodeStatus>): NodeStatus => ({
   servers: [],
   controllers: [],
   pairings: [],
+  tailscale: {
+    enabled: overrides.enabled ?? true,
+    state:
+      overrides.state === "suspended_unrecognized" ? "disabled" : (overrides.state ?? "starting"),
+    control_url: "",
+    auth_url: overrides.auth_url ?? null,
+    error: overrides.error ?? null,
+  },
+  lan: {
+    enabled: false,
+    state: "disabled",
+    error: null,
+  },
   ...overrides,
 });
 
@@ -100,5 +121,174 @@ describe("the phone's node stage", () => {
 
   it("explains each state reset and what follows", () => {
     expect(stateResetCopy("protected_key_missing")).toMatch(/new identity.*pair them again/);
+  });
+
+  it("derives independent lanStage and remoteStage plus Headscale copy", () => {
+    expect(controlServerLabel("")).toBe("Tailscale");
+    expect(controlServerLabel("https://hs.example.com:8443")).toBe("hs.example.com:8443");
+
+    const lanOnly = status({
+      enabled: true,
+      state: "online",
+      tailscale: {
+        enabled: false,
+        state: "disabled",
+        control_url: "",
+        auth_url: null,
+        error: null,
+      },
+      lan: { enabled: true, state: "online", port: 7443, error: null },
+    });
+    expect(lanStage(lanOnly)).toEqual({ kind: "online" });
+    expect(lanStage(lanOnly, "denied", true)).toEqual({
+      kind: "permissionDenied",
+      canAskAgain: true,
+    });
+    expect(remoteStage(lanOnly)).toEqual({ kind: "off", serverLabel: "Tailscale" });
+
+    const hsApproval = status({
+      enabled: true,
+      state: "needs_approval",
+      tailscale: {
+        enabled: true,
+        state: "needs_approval",
+        control_url: "https://hs.example.com",
+        auth_url: null,
+        error: null,
+      },
+      lan: { enabled: true, state: "online", error: null },
+    });
+    expect(remoteStage(hsApproval)).toEqual({
+      kind: "approval",
+      serverLabel: "hs.example.com",
+    });
+    const approvalCopy = stageCopy(
+      { kind: "approval" },
+      "iPhone",
+      undefined,
+      "https://hs.example.com",
+    );
+    expect(approvalCopy.title).toBe("Waiting for server approval");
+    expect(approvalCopy.body).toContain("hs.example.com");
+    expect(approvalCopy.body).not.toContain("Tailscale admin console");
+  });
+
+  it("surfaces LAN permission denial even when lan.enabled is still false", () => {
+    const disabledLan = status({
+      enabled: false,
+      state: "disabled",
+      lan: { enabled: false, state: "disabled", error: null },
+    });
+    expect(lanStage(disabledLan, "denied", true)).toEqual({
+      kind: "permissionDenied",
+      canAskAgain: true,
+    });
+    expect(lanStage(disabledLan, "denied", false)).toEqual({
+      kind: "permissionDenied",
+      canAskAgain: false,
+    });
+  });
+
+  it("preserves Go-reported Headscale errors in starting and needs_login states", () => {
+    const keyRejected = status({
+      enabled: true,
+      state: "needs_login",
+      tailscale: {
+        enabled: true,
+        state: "needs_login",
+        control_url: "https://hs.example.com",
+        auth_url: null,
+        error: "Pre-auth key was rejected by control server.",
+      },
+    });
+    expect(remoteStage(keyRejected)).toEqual({
+      kind: "signIn",
+      serverLabel: "hs.example.com",
+      authUrl: null,
+      authUrlError: null,
+      detail: "Pre-auth key was rejected by control server.",
+    });
+
+    const untrustedTls = status({
+      enabled: true,
+      state: "starting",
+      tailscale: {
+        enabled: true,
+        state: "starting",
+        control_url: "https://hs.example.com",
+        auth_url: null,
+        error: "control server TLS certificate is not trusted by this device",
+      },
+    });
+    expect(remoteStage(untrustedTls)).toEqual({
+      kind: "starting",
+      serverLabel: "hs.example.com",
+      detail: "control server TLS certificate is not trusted by this device",
+    });
+  });
+
+  it("drives browser sign-in handoff cleanly across already-present URLs, switches, and errors", () => {
+    const pendingSwitch = {
+      id: 1,
+      targetControlUrl: "https://hs.example.com",
+      previousControlUrl: "",
+    };
+    const hsAuth = "https://hs.example.com/register/abc";
+
+    // Still showing the old server while setControlServer is propagating: wait.
+    expect(
+      resolveBrowserHandoff(pendingSwitch, {
+        controlUrl: "",
+        remote: {
+          kind: "signIn",
+          serverLabel: "Tailscale",
+          authUrl: AUTH,
+          authUrlError: null,
+          detail: null,
+        },
+      }),
+    ).toEqual({ action: "wait" });
+
+    // Target server matches and URL is already present: open immediately.
+    expect(
+      resolveBrowserHandoff(pendingSwitch, {
+        controlUrl: "https://hs.example.com",
+        remote: {
+          kind: "signIn",
+          serverLabel: "hs.example.com",
+          authUrl: hsAuth,
+          authUrlError: null,
+          detail: null,
+        },
+      }),
+    ).toEqual({ action: "open", url: hsAuth });
+
+    // Go reports a server_url mismatch / pre-auth error on target server: cancel.
+    expect(
+      resolveBrowserHandoff(pendingSwitch, {
+        controlUrl: "https://hs.example.com",
+        remote: {
+          kind: "signIn",
+          serverLabel: "hs.example.com",
+          authUrl: null,
+          authUrlError: null,
+          detail: "Sign-in URL mismatch",
+        },
+      }),
+    ).toEqual({ action: "cancel" });
+
+    // Switched to a third server: cancel.
+    expect(
+      resolveBrowserHandoff(pendingSwitch, {
+        controlUrl: "https://other.example.com",
+        remote: {
+          kind: "signIn",
+          serverLabel: "other.example.com",
+          authUrl: "https://other.example.com/register/xyz",
+          authUrlError: null,
+          detail: null,
+        },
+      }),
+    ).toEqual({ action: "cancel" });
   });
 });

@@ -126,6 +126,51 @@ export const turnOnMesh = createRuntimeCommand(connectionAtomRuntime, {
   }),
 });
 
+export const setLanEnabledMesh = createRuntimeCommand(connectionAtomRuntime, {
+  label: "mesh.setLanEnabled",
+  scheduler,
+  concurrency: { mode: "serial", key: () => "mesh-machines" },
+  execute: Effect.fn("mesh.setLanEnabled")(function* (enabled: boolean) {
+    return yield* (yield* MeshFollowerService).setLanEnabled(enabled);
+  }),
+});
+
+export const loginMesh = createRuntimeCommand(connectionAtomRuntime, {
+  label: "mesh.login",
+  scheduler,
+  concurrency: { mode: "serial", key: () => "mesh-machines" },
+  execute: Effect.fn("mesh.login")(function* () {
+    return yield* (yield* MeshFollowerService).login;
+  }),
+});
+
+export const enableMeshWithAuthKey = createRuntimeCommand(connectionAtomRuntime, {
+  label: "mesh.enableWithAuthKey",
+  scheduler,
+  concurrency: { mode: "serial", key: () => "mesh-machines" },
+  execute: Effect.fn("mesh.enableWithAuthKey")(function* (authKey: string) {
+    return yield* (yield* MeshFollowerService).enableWithAuthKey(authKey);
+  }),
+});
+
+export const setMeshControlServer = createRuntimeCommand(connectionAtomRuntime, {
+  label: "mesh.setControlServer",
+  scheduler,
+  concurrency: { mode: "serial", key: () => "mesh-machines" },
+  execute: Effect.fn("mesh.setControlServer")(function* (controlUrl: string) {
+    return yield* (yield* MeshFollowerService).setControlServer(controlUrl);
+  }),
+});
+
+export const signOutMeshTailscale = createRuntimeCommand(connectionAtomRuntime, {
+  label: "mesh.tailscaleSignOut",
+  scheduler,
+  concurrency: { mode: "serial", key: () => "mesh-machines" },
+  execute: Effect.fn("mesh.tailscaleSignOut")(function* () {
+    return yield* (yield* MeshFollowerService).tailscaleSignOut;
+  }),
+});
+
 /** The bindings a reset of this phone's identity deletes, to count before asking. */
 export const meshResetTargets = createRuntimeCommand(connectionAtomRuntime, {
   label: "mesh.resetTargets",

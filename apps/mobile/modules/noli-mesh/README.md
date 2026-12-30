@@ -12,7 +12,7 @@ node apps/mobile/modules/noli-mesh/scripts/mesh-core.mts fetch ios android
 
 This needs `python3`. The package lands in `vendor/mesh-core/<platform>`, which git ignores.
 
-The module needs `mobile_c_abi` 2 exactly, for the forwarded dial (`noli_mesh_dial_forwarded`). The lock, `pod install` (from the header), the Android build (the JNI shim) and `ios-tests.sh` each refuse any other, and at launch the node refuses a library whose ABI differs from its header (`abi_mismatch`).
+The module needs `mobile_c_abi` 3 exactly, for LAN-direct discovery/pairing, independent LAN/remote controls, and custom Headscale coordination servers (in addition to `noli_mesh_dial_forwarded`). The lock, `pod install` (from the header), the Android build (the JNI shim) and `ios-tests.sh` each refuse any other, and at launch the node refuses a library whose ABI differs from its header (`abi_mismatch`).
 
 Starting with Mesh Core 0.2.3, shipped mobile builds:
 

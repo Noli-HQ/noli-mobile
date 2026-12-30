@@ -1,10 +1,11 @@
 import { isRetiredAutoModel } from "../lib/retiredAutoModel";
 import { msg } from "gt-react-native";
 import { m } from "../i18n/messages";
+import { fileAttachmentTooLargeMessage } from "@noli/client-runtime/state/attachments";
 import {
-  clampFileAttachmentUploadBytes,
-  fileAttachmentTooLargeMessage,
-} from "@noli/client-runtime/state/attachments";
+  resolveFileAttachmentUploadLimit,
+  type UploadRouteConnection,
+} from "../lib/fileAttachmentUploadLimit";
 import {
   CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -240,8 +241,18 @@ export type ThreadOutboxDispatchStep =
 
 export function resolveThreadOutboxDispatchStep(input: {
   readonly deliveryAction: ThreadOutboxDeliveryAction;
-  readonly fileAttachments: ReadonlyArray<{ readonly name: string; readonly sizeBytes: number }>;
-  readonly serverConfig: { readonly maxFileUploadBytes: number | undefined } | null;
+  readonly environmentId?: EnvironmentId;
+  readonly fileAttachments: ReadonlyArray<{
+    readonly name: string;
+    readonly sizeBytes: number;
+    readonly uploadedAttachmentId?: string;
+    readonly uploadEnvironmentId?: EnvironmentId;
+  }>;
+  readonly serverConfig: {
+    readonly maxFileUploadBytes: number | undefined;
+    readonly tailscalePeer?: true;
+  } | null;
+  readonly connection?: UploadRouteConnection | null;
 }): ThreadOutboxDispatchStep {
   if (input.deliveryAction !== "send") {
     return { step: input.deliveryAction };
@@ -249,19 +260,46 @@ export function resolveThreadOutboxDispatchStep(input: {
   if (input.serverConfig === null) {
     return { step: "retry" };
   }
-  if (input.fileAttachments.length === 0) {
+  const pendingFiles = input.fileAttachments.filter(
+    (attachment) =>
+      attachment.uploadedAttachmentId === undefined ||
+      (input.environmentId !== undefined && attachment.uploadEnvironmentId !== input.environmentId),
+  );
+  if (pendingFiles.length === 0) {
     return { step: "send" };
   }
-  const maxBytes = input.serverConfig.maxFileUploadBytes;
-  if (maxBytes === undefined) {
+  const limit = resolveFileAttachmentUploadLimit(
+    input.serverConfig.maxFileUploadBytes === undefined
+      ? {}
+      : {
+          fileAttachments: {
+            maxUploadBytes: input.serverConfig.maxFileUploadBytes,
+            ...(input.serverConfig.tailscalePeer ? { tailscalePeer: true as const } : {}),
+          },
+        },
+    input.connection ?? null,
+  );
+  if (limit.status === "unsupported") {
     return { step: "restore", reason: m(msg("This server does not support file attachments.")) };
   }
-  const effectiveMaxBytes = clampFileAttachmentUploadBytes(maxBytes);
-  const oversized = input.fileAttachments.find(
-    (attachment) => attachment.sizeBytes > effectiveMaxBytes,
-  );
+  if (limit.status === "unknown-route") {
+    const exceedsAdvertised = pendingFiles.find(
+      (attachment) => attachment.sizeBytes > limit.advertisedMaxBytes,
+    );
+    if (exceedsAdvertised) {
+      return {
+        step: "restore",
+        reason: fileAttachmentTooLargeMessage(exceedsAdvertised.name, limit.advertisedMaxBytes),
+      };
+    }
+    const needsRouteCheck = pendingFiles.some(
+      (attachment) => attachment.sizeBytes > limit.baseMaxBytes,
+    );
+    return needsRouteCheck ? { step: "retry" } : { step: "send" };
+  }
+  const oversized = pendingFiles.find((attachment) => attachment.sizeBytes > limit.maxBytes);
   return oversized
-    ? { step: "restore", reason: fileAttachmentTooLargeMessage(oversized.name, effectiveMaxBytes) }
+    ? { step: "restore", reason: fileAttachmentTooLargeMessage(oversized.name, limit.maxBytes) }
     : { step: "send" };
 }
 

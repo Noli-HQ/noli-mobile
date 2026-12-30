@@ -7,16 +7,26 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
 import {
+  type LanPermissionState,
   type NetworkAvailability,
   type NodeStatus,
   NoliMesh,
+  NoliMeshLanPermission,
   NoliMeshNetwork,
   useMeshStatus,
 } from "../../../modules/noli-mesh";
 import { startMesh } from "../../connection/mesh/machines";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { describeProblem, type MeshAction, problemCode, type Problem } from "./problems";
-import { type NodeStage, nodeStage, type StartFailure } from "./stage";
+import {
+  type LanStage,
+  type NodeStage,
+  type RemoteStage,
+  lanStage,
+  nodeStage,
+  remoteStage,
+  type StartFailure,
+} from "./stage";
 
 /** An atom command's value, or its failure thrown, for `useMeshCommands().run`. */
 export async function settled<A, E>(pending: Promise<AtomCommandResult<A, E>>): Promise<A> {
@@ -127,9 +137,62 @@ function useMeshNetwork(active: boolean): NetworkAvailability {
   return network;
 }
 
+function useLanPermission(active: boolean): {
+  readonly status: LanPermissionState;
+  readonly canAskAgain: boolean;
+  readonly required: boolean;
+} {
+  const [state, setState] = useState<{
+    readonly status: LanPermissionState;
+    readonly canAskAgain: boolean;
+    readonly required: boolean;
+  }>({ status: "undetermined", canAskAgain: false, required: false });
+  // oxlint-disable-next-line noli/no-unreasoned-state-sync -- follows native local-network permission changes and foreground return
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    const read = () => {
+      NoliMesh.diagnostics().then(
+        (diagnostics) => {
+          if (!live) return;
+          setState((prev) => ({
+            status: diagnostics.lanPermission ?? prev.status,
+            canAskAgain: diagnostics.lanPermissionCanAskAgain ?? prev.canAskAgain,
+            required: diagnostics.lanPermissionRequired ?? prev.required,
+          }));
+        },
+        () => undefined,
+      );
+    };
+    read();
+    const stop = NoliMeshLanPermission.subscribe((event) => {
+      if (live) {
+        setState((prev) => ({
+          ...prev,
+          status: event.status,
+          canAskAgain: event.canAskAgain ?? prev.canAskAgain,
+        }));
+      }
+    });
+    const appState = AppState.addEventListener("change", (next) => {
+      if (next === "active") read();
+    });
+    return () => {
+      live = false;
+      stop();
+      appState.remove();
+    };
+  }, [active]);
+  return state;
+}
+
 export interface NodeView {
   readonly status: NodeStatus | null;
   readonly stage: NodeStage;
+  readonly lan: LanStage;
+  readonly lanPermissionRequired: boolean;
+  readonly remote: RemoteStage;
+  readonly network: NetworkAvailability;
   /** Opens the node again after a failed start. */
   readonly retryStart: () => Promise<void>;
 }
@@ -143,11 +206,23 @@ export function useNodeView(): NodeView {
     if (!starts.attempted) void startNode();
   }, []);
   const status = snapshot?.status ?? null;
-  const network = useMeshNetwork(status?.state !== "online");
+  const lan = useLanPermission(status !== null);
+  const resolvedLan = lanStage(status, lan.status, lan.canAskAgain);
+  const resolvedRemote = remoteStage(status);
+  const watchNetwork =
+    status === null ||
+    (status.lan.enabled && resolvedLan.kind !== "online") ||
+    (status.tailscale.enabled && resolvedRemote.kind !== "online") ||
+    status.state !== "online";
+  const network = useMeshNetwork(watchNetwork);
   const stale = failure !== null && snapshot !== null && snapshot.seq !== failure.seq;
   return {
     status,
     stage: nodeStage({ status, startFailure: stale ? null : failure, network }),
+    lan: resolvedLan,
+    lanPermissionRequired: lan.required,
+    remote: resolvedRemote,
+    network,
     retryStart: startNode,
   };
 }

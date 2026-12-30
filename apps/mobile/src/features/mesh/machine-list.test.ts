@@ -54,6 +54,18 @@ const status = (overrides: Partial<NodeStatus>): NodeStatus => ({
   servers: [],
   controllers: [],
   pairings: [],
+  tailscale: {
+    enabled: true,
+    state: "online",
+    control_url: "",
+    auth_url: null,
+    error: null,
+  },
+  lan: {
+    enabled: false,
+    state: "disabled",
+    error: null,
+  },
   ...overrides,
 });
 

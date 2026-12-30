@@ -8,9 +8,11 @@ const imageFiles = new Map<string, string>();
 const mocks = vi.hoisted(() => ({
   documentUri: "file:///documents",
   cacheUri: "file:///caches",
+  availableDiskSpace: undefined as number | undefined,
   pickFile: vi.fn(),
   pickMedia: vi.fn(),
   copy: vi.fn(),
+  move: vi.fn(),
   delete: vi.fn(),
   open: vi.fn(),
   size: vi.fn(),
@@ -65,6 +67,15 @@ vi.mock("expo-file-system", () => {
       if (bytes !== undefined) imageFiles.set(destination.uri, bytes);
     }
 
+    async move(destination: File): Promise<void> {
+      await mocks.move(this.uri, destination.uri);
+      const bytes = imageFiles.get(this.uri);
+      if (bytes !== undefined) {
+        imageFiles.set(destination.uri, bytes);
+        imageFiles.delete(this.uri);
+      }
+    }
+
     async base64(): Promise<string> {
       return mocks.readBase64(this.uri);
     }
@@ -84,6 +95,9 @@ vi.mock("expo-file-system", () => {
       },
       get cache() {
         return { uri: mocks.cacheUri };
+      },
+      get availableDiskSpace() {
+        return mocks.availableDiskSpace;
       },
     },
   };
@@ -126,9 +140,11 @@ describe("composer file attachments", () => {
   beforeEach(() => {
     mocks.documentUri = "file:///documents";
     mocks.cacheUri = "file:///caches";
+    mocks.availableDiskSpace = undefined;
     mocks.pickFile.mockReset();
     mocks.pickMedia.mockReset();
     mocks.copy.mockReset();
+    mocks.move.mockReset();
     mocks.delete.mockReset();
     mocks.open.mockReset();
     mocks.size.mockReset();
@@ -764,5 +780,153 @@ describe("composer file attachments", () => {
     expect(mocks.delete.mock.calls).toEqual([
       [`${mocks.documentUri}/noli-composer-attachments/${fileName}`],
     ]);
+  });
+
+  it("supports exact 2^31 direct files and rejects 2^31 + 1, checks >50 MiB disk space, and moves owned picker cache files", async () => {
+    const TWO_GIB = 2 * 1024 * 1024 * 1024;
+    const HUNDRED_MIB = 100 * 1024 * 1024;
+    const docUri = "file:///caches/DocumentPicker/11111111-1111-4111-8111-111111111111.zip";
+    const overUri = "file:///caches/DocumentPicker/22222222-2222-4222-8222-222222222222.bin";
+    const clipUri = "file:///caches/DocumentPicker/33333333-3333-4333-8333-333333333333.zip";
+    const fallbackUri = "file:///caches/DocumentPicker/44444444-4444-4444-8444-444444444444.zip";
+    const tinyUri = "file:///caches/DocumentPicker/55555555-5555-4555-8555-555555555555.txt";
+    mocks.size.mockImplementation((uri: string) =>
+      uri === docUri || uri.endsWith("huge.zip")
+        ? TWO_GIB
+        : uri === overUri
+          ? TWO_GIB + 1
+          : HUNDRED_MIB,
+    );
+    mocks.availableDiskSpace = TWO_GIB * 3;
+    mocks.pickFile.mockResolvedValueOnce({
+      canceled: false,
+      assets: [
+        { uri: docUri, name: "huge.zip", mimeType: "application/zip", size: TWO_GIB },
+        {
+          uri: overUri,
+          name: "over.bin",
+          mimeType: "application/octet-stream",
+          size: TWO_GIB + 1,
+        },
+      ],
+    });
+
+    const result = await pickComposerFiles({ existingCount: 0, maxBytes: TWO_GIB });
+    expect(result.files).toHaveLength(1);
+    expect(result.files[0]?.sizeBytes).toBe(TWO_GIB);
+    expect(result.error).toBe("'over.bin' exceeds the 2048 MB attachment limit.");
+    // Owned DocumentPicker cache file used move instead of copy!
+    expect(mocks.move).toHaveBeenCalledWith(docUri, `${STORED}-huge.zip`);
+    expect(mocks.copy).not.toHaveBeenCalledWith(docUri, expect.anything());
+
+    // Insufficient disk space rejects >50 MiB file cleanly before copying.
+    mocks.move.mockReset();
+    mocks.copy.mockReset();
+    mocks.availableDiskSpace = HUNDRED_MIB; // < HUNDRED_MIB + 64 MiB
+    mocks.pickFile.mockResolvedValueOnce({
+      canceled: false,
+      assets: [
+        {
+          uri: clipUri,
+          name: "clip.zip",
+          mimeType: "application/zip",
+          size: HUNDRED_MIB,
+        },
+      ],
+    });
+    const noSpace = await pickComposerFiles({ existingCount: 0, maxBytes: TWO_GIB });
+    expect(noSpace.files).toEqual([]);
+    expect(noSpace.error).toBe("Not enough storage space on this device to attach 'clip.zip'.");
+    expect(mocks.move).not.toHaveBeenCalled();
+    expect(mocks.copy).not.toHaveBeenCalled();
+
+    // Move -> copy fallback re-checks 2 * size + 64 MiB headroom.
+    mocks.availableDiskSpace = HUNDRED_MIB + 80 * 1024 * 1024; // enough for 1x move, NOT 2x copy
+    mocks.move.mockRejectedValueOnce(new Error("EXDEV"));
+    mocks.pickFile.mockResolvedValueOnce({
+      canceled: false,
+      assets: [
+        {
+          uri: fallbackUri,
+          name: "fallback.zip",
+          mimeType: "application/zip",
+          size: HUNDRED_MIB,
+        },
+      ],
+    });
+    const fallbackNoSpace = await pickComposerFiles({ existingCount: 0, maxBytes: TWO_GIB });
+    expect(fallbackNoSpace.files).toEqual([]);
+    expect(fallbackNoSpace.error).toBe(
+      "Not enough storage space on this device to attach 'fallback.zip'.",
+    );
+    expect(mocks.copy).not.toHaveBeenCalled();
+
+    // Small <= 50 MiB file is NOT blocked by the 64 MiB large-file headroom check.
+    mocks.availableDiskSpace = 10 * 1024 * 1024;
+    sizeOtherFilesAs(42);
+    mocks.move.mockReset();
+    mocks.pickFile.mockResolvedValueOnce({
+      canceled: false,
+      assets: [
+        {
+          uri: tinyUri,
+          name: "tiny.txt",
+          mimeType: "text/plain",
+          size: 42,
+        },
+      ],
+    });
+    const smallOk = await pickComposerFiles({ existingCount: 0, maxBytes: TWO_GIB });
+    expect(smallOk.error).toBeNull();
+    expect(smallOk.files).toHaveLength(1);
+  });
+
+  it("moves owned ImagePicker cache videos and deletes each asset immediately after sealing", async () => {
+    const TWO_GIB = 2 * 1024 * 1024 * 1024;
+    const video1 = "file:///caches/ImagePicker/66666666-6666-4666-8666-666666666666.mov";
+    const video2 = "file:///caches/ImagePicker/77777777-7777-4777-8777-777777777777.mov";
+    const events: string[] = [];
+    mocks.availableDiskSpace = TWO_GIB * 3;
+    mocks.size.mockReturnValue(200 * 1024 * 1024);
+    mocks.move.mockImplementation(async (from: string) => {
+      events.push(`move:${from}`);
+    });
+    mocks.delete.mockImplementation((uri: string) => {
+      events.push(`delete:${uri}`);
+    });
+    mocks.pickMedia.mockResolvedValueOnce({
+      canceled: false,
+      assets: [
+        {
+          uri: video1,
+          type: "video",
+          fileName: "clip1.mov",
+          mimeType: "video/quicktime",
+          fileSize: 200 * 1024 * 1024,
+          width: 1920,
+          height: 1080,
+        },
+        {
+          uri: video2,
+          type: "video",
+          fileName: "clip2.mov",
+          mimeType: "video/quicktime",
+          fileSize: 200 * 1024 * 1024,
+          width: 1920,
+          height: 1080,
+        },
+      ],
+    });
+
+    const res = await pickComposerMedia({
+      existingCount: 0,
+      source: "library",
+      maxVideoBytes: TWO_GIB,
+    });
+    expect(res.error).toBeNull();
+    expect(res.attachments).toHaveLength(2);
+    // clip1 cache is cleaned BEFORE clip2 begins moving!
+    expect(events.indexOf(`delete:${video1}`)).toBeGreaterThan(-1);
+    expect(events.indexOf(`delete:${video1}`)).toBeLessThan(events.indexOf(`move:${video2}`));
   });
 });

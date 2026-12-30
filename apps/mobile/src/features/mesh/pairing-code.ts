@@ -25,7 +25,12 @@ export function readPairingCode(text: string, nowMs: number): PairingCode {
  * id matches exactly, never one by its name. Mesh Core checks that id against the peer's key.
  */
 export type CodeMatch =
-  | { readonly kind: "found"; readonly peerId: string; readonly name: string }
+  | {
+      readonly kind: "found";
+      readonly instanceId: string;
+      readonly peerId: string;
+      readonly name: string;
+    }
   | { readonly kind: "paired"; readonly name: string }
   | { readonly kind: "looking" }
   | { readonly kind: "notFound" };
@@ -45,16 +50,18 @@ export function matchPairingCode(
   const peer = status.peers.find(
     (candidate) => candidate.instance_id === instanceId && candidate.online && !candidate.paired,
   );
-  if (peer !== undefined) return { kind: "found", peerId: peer.peer_id, name: peer.name };
+  if (peer !== undefined) {
+    return { kind: "found", instanceId: peer.instance_id, peerId: peer.peer_id, name: peer.name };
+  }
   return discovering ? { kind: "looking" } : { kind: "notFound" };
 }
 
 /**
- * The peer a scan pairs now: the one its code named, once no other command runs. A discovery
- * still under way would refuse the pairing as busy, so it waits for that to settle.
+ * The canonical 64-hex `instance_id` a scan pairs now: the one its code named, once no other
+ * command runs. Works uniformly for both LAN-only (`peer_id === ""`) and Tailscale/Headscale peers.
  */
 export function scanPairTarget(match: CodeMatch | null, busy: boolean): string | null {
-  return match?.kind === "found" && !busy ? match.peerId : null;
+  return match?.kind === "found" && !busy ? match.instanceId : null;
 }
 
 /** Why a scanned code was refused, as the user reads it. */

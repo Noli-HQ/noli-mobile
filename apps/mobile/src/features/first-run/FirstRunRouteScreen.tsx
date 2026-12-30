@@ -10,11 +10,7 @@ import { IconButton } from "../../components/ui/IconButton";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomValue } from "@effect/atom-react";
 import { environmentCatalog } from "../../connection/catalog";
-import {
-  pendingMachinesAtom,
-  storedMachinesAtom,
-  turnOnMesh,
-} from "../../connection/mesh/machines";
+import { pendingMachinesAtom, storedMachinesAtom } from "../../connection/mesh/machines";
 import { useHardwareBack } from "../../lib/backHandler";
 import { saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -45,7 +41,6 @@ export function FirstRunRouteScreen() {
   const route = useRoute();
   const insets = useSafeAreaInsets();
   const save = useAtomCommand(saveMobilePreferences);
-  const turnOn = useAtomCommand(turnOnMesh, "mesh turn on");
   const [pairing, setPairing] = useState(false);
   const [rail, setRail] = useState(1);
   const gt = useGT();
@@ -65,11 +60,10 @@ export function FirstRunRouteScreen() {
         ? { ...CommonActions.goBack(), source: route.key, target: navigation.getState()?.key }
         : CommonActions.reset({ index: 0, routes: [{ name: "Home" }] }),
     );
-  // "Get started" is the consent to join: the node starts (section 7, step 2), through the
-  // follower and so after the storage gate's wipe, and the Mesh step shows how it goes.
+  // "Get started" opens the transport step without pre-enabling Tailscale or LAN so LAN-only
+  // and Headscale users emit zero Tailscale packets before choosing a transport.
   const start = () => {
     setPairing(true);
-    void turnOn(undefined);
   };
   const back = () => {
     setPairing(false);
@@ -191,6 +185,7 @@ function FirstRunPairing(props: {
       />
       <PairingFlow
         scanCodes
+        holdOnNode
         onStep={(next: PairingFlowStep, outcome?: PairingOutcome) => {
           const nextEnded = next === "ended" ? (outcome ?? null) : null;
           setEnded(nextEnded);
@@ -260,7 +255,7 @@ function StepHeading(props: {
     ) : null;
   }
   const detail: Partial<Record<FirstRunStep, string>> = {
-    mesh: gt`This device joins your tailnet, so it can reach the machines where Noli runs.`,
+    mesh: gt`Connect over your local network or sign in for remote access to reach the machines where Noli runs.`,
     pick: gt`Choose the machine this device pairs with.`,
     approve: gt`Approve this device on the machine, checking its emoji against these.`,
     confirm: gt`Check that the emoji match on both devices, then confirm.`,

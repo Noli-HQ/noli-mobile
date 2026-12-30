@@ -19,6 +19,7 @@ import { ThreadId } from "@noli/contracts";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
+import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import { pickableProjectGroups } from "@noli/client-runtime/state/project-grouping";
 import { settlePromise, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
@@ -73,6 +74,7 @@ import {
 import { useEnvironmentServerConfig, useProjects } from "../../state/entities";
 import { useProjectClone } from "../../state/projectClones";
 import { projectEnvironment } from "../../state/projects";
+import { usePreparedConnection } from "../../state/session";
 import { sourceControlEnvironment } from "../../state/sourceControl";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ProjectCloneBanner } from "./ProjectCloneBanner";
@@ -269,6 +271,9 @@ export function NewTaskDraftScreen(props: {
     }
   };
   const uploadStates = useAtomValue(composerAttachmentUploadsAtom);
+  const selectedPreparedConnection = Option.getOrNull(
+    usePreparedConnection(selectedProject?.environmentId ?? null),
+  );
   const attachmentBlockReason = selectedProject
     ? composerAttachmentUploadBlockReason(
         {
@@ -276,6 +281,7 @@ export function NewTaskDraftScreen(props: {
           attachments: flow.attachments,
           connected: environmentConnected,
           serverConfig: selectedEnvironmentServerConfig,
+          connection: selectedPreparedConnection,
           states: uploadStates,
         },
         m,
@@ -288,6 +294,7 @@ export function NewTaskDraftScreen(props: {
       environmentId: selectedProject.environmentId,
       attachments: flow.attachments,
       serverConfig: selectedEnvironmentServerConfig,
+      connection: selectedPreparedConnection,
       states: uploadStates,
     });
   const queuesInsteadOfStarting = !environmentConnected || attachmentsUploading;
@@ -616,6 +623,7 @@ export function NewTaskDraftScreen(props: {
   } = useComposerAttachmentActions({
     draftKey: flow.draftKey,
     serverConfig: selectedEnvironmentServerConfig,
+    connection: selectedPreparedConnection,
     locked: isComposerInteractionLocked,
   });
 

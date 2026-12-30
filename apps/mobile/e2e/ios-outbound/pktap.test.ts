@@ -301,7 +301,7 @@ describe("reading a PKTAP capture of the iOS Simulator", () => {
       "frame.darwin.process_info.pid in {4100, 4200} || frame.darwin.process_info.epid in {4100, 4200}",
     );
     expect(displayFilter([4100], { tcp: [7, 9], udp: [] })).toBe(
-      '(frame.darwin.process_info.pid in {4100} || frame.darwin.process_info.epid in {4100}) || tcp.stream in {7, 9} || frame.darwin.process_info.pname in {"ping", "ping6", "dig"} || (dns.flags.response == 1 && !mdns)',
+      '(frame.darwin.process_info.pid in {4100} || frame.darwin.process_info.epid in {4100}) || tcp.stream in {7, 9} || frame.darwin.process_info.pname in {"ping", "ping6", "dig"} || (frame.darwin.process_info.pname == "mDNSResponder" && udp.dstport == 5353 && (ip.dst == 224.0.0.251 || ipv6.dst == ff02::fb) && dns.flags.response == 0 && dns.qry.name matches "(?i)_noli-mesh\\\\._tcp") || (dns.flags.response == 1 && !mdns)',
     );
   });
 

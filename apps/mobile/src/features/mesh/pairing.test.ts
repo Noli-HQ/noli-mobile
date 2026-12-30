@@ -13,6 +13,9 @@ import {
   pairingStep,
   pickerList,
   requestIdOf,
+  runAutoDiscovery,
+  runManualDiscovery,
+  shouldAutoDiscoverRemote,
   type PairingOutcome,
 } from "./pairing";
 import type { NodeStage } from "./stage";
@@ -56,6 +59,18 @@ const status = (overrides: Partial<NodeStatus>): NodeStatus => ({
   servers: [],
   controllers: [],
   pairings: [],
+  tailscale: {
+    enabled: true,
+    state: "online",
+    control_url: "",
+    auth_url: null,
+    error: null,
+  },
+  lan: {
+    enabled: false,
+    state: "disabled",
+    error: null,
+  },
   ...overrides,
 });
 
@@ -89,6 +104,86 @@ describe("pairing outcomes", () => {
     expect(pairingOutcomes([ended], new Set([ended.request_id]))).toEqual([]);
     const active = pairing({ state: "approved" });
     expect(pairingOutcomes([active], new Set([active.request_id]))).toHaveLength(1);
+  });
+
+  it("keeps LAN-only peers with empty peer_id independent by instance_id", () => {
+    const lanA = pairing({
+      request_id: "r1",
+      peer_id: "",
+      instance_id: A,
+      name: "studio-lan",
+      state: "pending",
+      expires_ms: 100,
+    });
+    const lanB = pairing({
+      request_id: "r2",
+      peer_id: "",
+      instance_id: B,
+      name: "laptop-lan",
+      state: "complete",
+      expires_ms: 200,
+    });
+    const outcomes = pairingOutcomes([lanA, lanB], NONE);
+    expect(outcomes).toHaveLength(2);
+    expect(outcomes.map((o) => [o.pairing.instance_id, o.kind])).toEqual([
+      [A, "active"],
+      [B, "paired"],
+    ]);
+  });
+
+  it("updates duplicate instance_id retries cleanly and falls back to peer_id/request_id when identity is absent", () => {
+    const first = pairing({
+      request_id: "r1",
+      peer_id: "",
+      instance_id: A,
+      state: "expired",
+      expires_ms: 100,
+    });
+    const retry = pairing({
+      request_id: "r2",
+      peer_id: "",
+      instance_id: A,
+      state: "pending",
+      expires_ms: 200,
+    });
+    expect(pairingOutcomes([first, retry], NONE)).toEqual([
+      expect.objectContaining({ kind: "active", pairing: retry }),
+    ]);
+
+    // ABI 2 compatibility when instance_id is empty: deduplicate by peer_id, else isolate by request_id.
+    const abi2Old = pairing({
+      request_id: "r3",
+      peer_id: "peer-x",
+      instance_id: "",
+      state: "expired",
+      expires_ms: 10,
+    });
+    const abi2New = pairing({
+      request_id: "r4",
+      peer_id: "peer-x",
+      instance_id: "",
+      state: "error",
+      expires_ms: 20,
+      error: "rejected",
+    });
+    const orphan1 = pairing({
+      request_id: "r5",
+      peer_id: "",
+      instance_id: "",
+      state: "error",
+      expires_ms: 30,
+      error: "err1",
+    });
+    const orphan2 = pairing({
+      request_id: "r6",
+      peer_id: "",
+      instance_id: "",
+      state: "expired",
+      expires_ms: 40,
+    });
+    expect(
+      pairingOutcomes([abi2Old, abi2New, orphan1, orphan2], NONE).map((o) => o.pairing.request_id),
+    ).toEqual(["r4", "r5", "r6"]);
   });
 });
 
@@ -160,15 +255,97 @@ describe("the machine picker", () => {
       [C, "studio", true],
     ]);
   });
+
+  it("lists unpaired LAN-only peers (empty peer_id) by canonical instance_id with transports", () => {
+    const list = pickerList(
+      status({
+        servers: [{ instance_id: A, peer_id: "", name: "desk-lan" }],
+        peers: [
+          peer({
+            peer_id: "",
+            instance_id: A,
+            name: "desk-lan",
+            paired: true,
+            transports: ["lan"],
+          }),
+          peer({
+            peer_id: "",
+            instance_id: B,
+            name: "studio-lan",
+            paired: false,
+            transports: ["lan"],
+          }),
+        ],
+      }),
+    );
+    expect(list.paired).toEqual([{ instanceId: A, name: "desk-lan", online: true }]);
+    expect(list.discovered).toEqual([
+      {
+        instanceId: B,
+        peerId: "",
+        name: "studio-lan",
+        transports: ["lan"],
+        matches: null,
+        matchOnline: false,
+      },
+    ]);
+  });
+
+  it("never auto-calls discoverLan in LAN-only or dual-transport mode and runs manual discovery across active transports", async () => {
+    const discover = vi.fn(async () => undefined);
+    const discoverLan = vi.fn(async () => undefined);
+
+    const lanOnly = status({
+      tailscale: {
+        enabled: false,
+        state: "disabled",
+        control_url: "",
+        auth_url: null,
+        error: null,
+      },
+      lan: { enabled: true, state: "online", port: 7443, error: null },
+    });
+    expect(shouldAutoDiscoverRemote(lanOnly)).toBe(false);
+    expect(await runAutoDiscovery(lanOnly, { discover, discoverLan })).toBe(false);
+    expect(discover).not.toHaveBeenCalled();
+    expect(discoverLan).not.toHaveBeenCalled();
+
+    expect(await runManualDiscovery(lanOnly, { discover, discoverLan })).toBe(true);
+    expect(discoverLan).toHaveBeenCalledTimes(1);
+    expect(discover).not.toHaveBeenCalled();
+
+    discover.mockClear();
+    discoverLan.mockClear();
+
+    const dual = status({
+      tailscale: {
+        enabled: true,
+        state: "online",
+        control_url: "https://hs.example.com",
+        auth_url: null,
+        error: null,
+      },
+      lan: { enabled: true, state: "online", port: 7443, error: null },
+    });
+    expect(shouldAutoDiscoverRemote(dual)).toBe(true);
+    expect(await runAutoDiscovery(dual, { discover, discoverLan })).toBe(true);
+    expect(discover).toHaveBeenCalledTimes(1);
+    expect(discoverLan).not.toHaveBeenCalled();
+
+    discover.mockClear();
+    expect(await runManualDiscovery(dual, { discover, discoverLan })).toBe(true);
+    expect(discover).toHaveBeenCalledTimes(1);
+    expect(discoverLan).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("pairing a machine again", () => {
-  it("pairs the machine named, though it is paired, once it is online and nothing else runs", () => {
+  it("pairs the machine named by canonical instance_id, once it is online and nothing else runs", () => {
     const paired = status({
       servers: [{ instance_id: A, peer_id: "peer-a", name: "studio" }],
       peers: [peer({ paired: true }), peer({ peer_id: "peer-b", instance_id: B, name: "laptop" })],
     });
-    expect(pairAgainTarget(A, paired, false)).toBe("peer-a");
+    expect(pairAgainTarget(A, paired, false)).toBe(A);
     // Another command under way would refuse it as busy; it waits.
     expect(pairAgainTarget(A, paired, true)).toBeNull();
     // Offline, unknown, or no machine named: nothing yet.
@@ -178,15 +355,15 @@ describe("pairing a machine again", () => {
     expect(pairAgainTarget(undefined, paired, false)).toBeNull();
   });
 
-  it("prefers the pinned entry of that machine, and never a peer with no id", () => {
+  it("prefers the pinned entry and supports LAN-only peers with empty peer_id", () => {
     const listed = status({
       peers: [
         peer({ peer_id: "peer-other", paired: false }),
         peer({ peer_id: "peer-a", paired: true }),
       ],
     });
-    expect(pairAgainTarget(A, listed, false)).toBe("peer-a");
-    // The pinned entry offline, another peer giving its id online: waited for, not passed over.
+    expect(pairAgainTarget(A, listed, false)).toBe(A);
+    // The pinned entry offline, another Tailscale-only peer giving its id online: waited for.
     const pinnedAway = status({
       servers: [{ instance_id: A, peer_id: "peer-a", name: "studio" }],
       peers: [
@@ -195,15 +372,58 @@ describe("pairing a machine again", () => {
       ],
     });
     expect(pairAgainTarget(A, pinnedAway, false)).toBeNull();
-    // Online on its pin's peer, it is that peer, whatever another one claims.
+    // Online on its pin's peer, returns canonical instance_id.
     const pinnedHere = status({
       servers: [{ instance_id: A, peer_id: "peer-a", name: "studio" }],
       peers: [peer({ peer_id: "peer-other" }), peer({ peer_id: "peer-a", paired: true })],
     });
-    expect(pairAgainTarget(A, pinnedHere, false)).toBe("peer-a");
+    expect(pairAgainTarget(A, pinnedHere, false)).toBe(A);
+    // LAN-only peer (peer_id === "") is paired again by canonical instance_id.
     expect(
-      pairAgainTarget(A, status({ peers: [peer({ peer_id: "", paired: true })] }), false),
-    ).toBeNull();
+      pairAgainTarget(
+        A,
+        status({
+          servers: [{ instance_id: A, peer_id: "", name: "studio" }],
+          peers: [peer({ peer_id: "", paired: true, transports: ["lan"] })],
+        }),
+        false,
+      ),
+    ).toBe(A);
+  });
+});
+
+describe("holdOnNode first-run transitions", () => {
+  it("holds Step 2 while LAN is online without remote, and auto-advances when remote is online", () => {
+    expect(
+      pairingStep({
+        stage: ONLINE,
+        outcomes: [],
+        started: NONE,
+        confirmed: null,
+        holdOnNode: true,
+        remoteOnline: false,
+      }),
+    ).toEqual({ step: "node" });
+    expect(
+      pairingStep({
+        stage: ONLINE,
+        outcomes: [],
+        started: NONE,
+        confirmed: null,
+        holdOnNode: true,
+        remoteOnline: true,
+      }),
+    ).toEqual({ step: "pick" });
+    expect(
+      pairingStep({
+        stage: ONLINE,
+        outcomes: [],
+        started: NONE,
+        confirmed: null,
+        holdOnNode: false,
+        remoteOnline: false,
+      }),
+    ).toEqual({ step: "pick" });
   });
 });
 

@@ -7,6 +7,8 @@ import type { ServerConfig } from "@noli/contracts";
 import type { ZipTreeRow } from "./zipTree";
 
 const files = vi.hoisted(() => new Map<string, Uint8Array>());
+const fileSizes = vi.hoisted(() => new Map<string, number>());
+const arrayBufferReads = vi.hoisted(() => vi.fn());
 const navigation = vi.hoisted(() => ({ remove: null as (() => void) | null }));
 const server = vi.hoisted(() => ({
   capabilities: { repositoryIdentity: false } as ServerConfig["environment"]["capabilities"],
@@ -16,6 +18,10 @@ const server = vi.hoisted(() => ({
 vi.mock("../../state/entities", () => ({
   useEnvironmentServerConfig: () => ({ environment: { capabilities: server.capabilities } }),
 }));
+vi.mock("../../state/session", async () => {
+  const Option = await import("effect/Option");
+  return { usePreparedConnection: () => Option.none() };
+});
 vi.mock("../../state/assets", () => ({
   useRefreshAssetUrl: () => server.refresh,
   useFreshAssetUrl: () => AsyncResult.success({ url: "file:///first.zip", authorizedAt: 0 }),
@@ -87,9 +93,10 @@ vi.mock("expo-file-system", () => ({
       return false;
     }
     get size() {
-      return files.get(this.uri)?.byteLength ?? null;
+      return fileSizes.get(this.uri) ?? files.get(this.uri)?.byteLength ?? null;
     }
     async arrayBuffer() {
+      arrayBufferReads(this.uri);
       const bytes = files.get(this.uri);
       if (!bytes) throw new Error(`Missing ZIP fixture: ${this.uri}`);
       return Uint8Array.from(bytes).buffer;
@@ -164,6 +171,8 @@ function setup() {
   // boundedZip yields on setTimeout once a slow runner spends 50ms reading, so settle drives both.
   vi.useFakeTimers({ toFake: ["setImmediate", "clearImmediate", "setTimeout", "clearTimeout"] });
   files.clear();
+  fileSizes.clear();
+  arrayBufferReads.mockReset();
   navigation.remove = null;
   server.capabilities = { repositoryIdentity: false };
   server.refresh.mockClear();
@@ -265,4 +274,26 @@ it("opens an oversized ZIP chat attachment after the user confirms", async () =>
     (button) => button.textContent === "Add to chat",
   );
   expect(add?.disabled).toBe(false);
+});
+
+it("refuses to read a local >50 MiB draft ZIP into memory and hides Load anyway", async () => {
+  const screen = setup();
+  const hugeUri = "file:///documents/draft-2g.zip";
+  fileSizes.set(hugeUri, 200 * 1024 * 1024);
+
+  await screen.render({
+    ...screen.props,
+    uri: hugeUri,
+    isLocal: true,
+    sizeBytes: 0, // Even if caller passes stale sizeBytes, actual File.size is checked before arrayBuffer().
+  });
+
+  await screen.settle(() =>
+    expect(screen.container.textContent).toContain("This file is too large to preview."),
+  );
+  expect(arrayBufferReads).not.toHaveBeenCalled();
+  const load = Array.from(screen.container.querySelectorAll("button")).find(
+    (button) => button.textContent === "Load anyway",
+  );
+  expect(load).toBeUndefined();
 });

@@ -1,6 +1,7 @@
 import { CommandId, EnvironmentId, MessageId, ThreadId } from "@noli/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import { afterEach, beforeEach, vi } from "vite-plus/test";
 
 type UploadOptions = {
@@ -18,11 +19,17 @@ const native = vi.hoisted(() => ({
   nextId: 0,
   nextUuid: 0,
   remove: Symbol("remove"),
+  activateKeepAwake: vi.fn(async () => undefined),
+  deactivateKeepAwake: vi.fn(async () => undefined),
   transfer:
     vi.fn<(uri: string, url: string, options: UploadOptions) => Promise<{ status: number }>>(),
 }));
 
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
+vi.mock("expo-keep-awake", () => ({
+  activateKeepAwakeAsync: native.activateKeepAwake,
+  deactivateKeepAwake: native.deactivateKeepAwake,
+}));
 vi.mock("@effect/atom-react", () => ({
   useAtomValue: (atom: Parameters<typeof appAtomRegistry.get>[0]) => appAtomRegistry.get(atom),
 }));
@@ -201,7 +208,11 @@ import {
   composerAttachmentUploadRequests,
   composerAttachmentUploadsAtom,
   createComposerAttachmentUploadWorker,
+  hasActiveLargeComposerUpload,
+  uploadComposerAttachmentShared,
 } from "./composer-attachment-uploads";
+import { composerStripAttachments } from "../lib/composerImages";
+import { setComposerAttachmentStoreForTests } from "../lib/composerAttachmentStore";
 import {
   enqueueThreadOutboxMessage,
   flattenQueuedThreadMessages,
@@ -285,6 +296,7 @@ function sendInput() {
     attachments: drafts.getComposerDraftSnapshot(draftKey).attachments,
     connected: true,
     serverConfig: config,
+    connection: null,
     states: appAtomRegistry.get(composerAttachmentUploadsAtom),
   };
 }
@@ -319,6 +331,8 @@ beforeEach(async () => {
   await drafts.flushComposerDrafts();
   await threadOutboxManager.load();
   native.transfer.mockReset();
+  native.activateKeepAwake.mockClear();
+  native.deactivateKeepAwake.mockClear();
   native.transfer.mockImplementation(async (uri, url, options) => {
     const bytes = native.files.get(uri)!;
     options.onProgress?.({ bytesSent: bytes.length, totalBytes: bytes.length });
@@ -421,3 +435,248 @@ it("uploads draft attachments for threads whose ids contain colons", () => {
     keys.map((key) => [key, environmentId]),
   );
 });
+
+it.effect(
+  "caps large (>50 MiB) uploads at 2 concurrent without starving small files, shares slots on outbox join, and ref-counts keep-awake",
+  () =>
+    Effect.gen(function* () {
+      const { BearerConnectionTarget } = yield* Effect.promise(
+        () => import("@noli/client-runtime/connection"),
+      );
+      setComposerAttachmentStoreForTests({
+        directory: () => ({ root: "file:///documents", name: "noli-composer-attachments" }),
+        seal: async () => {},
+        acquire: async () => null,
+        remove: async () => {},
+      });
+      try {
+        const LARGE = 100 * 1024 * 1024;
+        const TWO_GIB = 2 * 1024 * 1024 * 1024;
+        const directConn = {
+          target: new BearerConnectionTarget({
+            environmentId,
+            connectionId: "mesh-1",
+            label: "Studio",
+          }),
+          httpBaseUrl: "http://127.0.0.1:4321",
+        };
+        const directConfig = {
+          environment: { capabilities: { fileAttachments: { maxUploadBytes: TWO_GIB } } },
+        };
+        const mkFile = (id: string, name: string, sizeBytes: number): DraftComposerAttachment => {
+          const uri = `file:///documents/${id}`;
+          native.files.set(uri, new Uint8Array([1, 2, 3]));
+          return {
+            id,
+            type: "file",
+            name,
+            mimeType: "application/zip",
+            sizeBytes,
+            fileUri: uri,
+          };
+        };
+        const large1 = mkFile("large-1", "a.zip", LARGE);
+        const large2 = mkFile("large-2", "b.zip", LARGE);
+        const large3 = mkFile("large-3", "c.zip", LARGE);
+        const small1 = mkFile("small-1", "note.txt", 1024);
+
+        const started: string[] = [];
+        const gates = new Map<string, PromiseWithResolvers<{ status: number }>>();
+        native.transfer.mockImplementation(async (uri, url) => {
+          const id = uri.split("/").at(-1)!;
+          started.push(id);
+          const gate = Promise.withResolvers<{ status: number }>();
+          gates.set(id, gate);
+          const res = await gate.promise;
+          native.server.set(url.split("/").at(-1)!, native.files.get(uri)!);
+          return res;
+        });
+
+        appAtomRegistry.set(drafts.composerDraftsAtom, {
+          [draftKey]: { text: "", attachments: [large1, large2, large3, small1] },
+        });
+        yield* Effect.promise(() => drafts.flushComposerDrafts());
+        const directRequestsAtom = Atom.make((get) =>
+          composerAttachmentUploadRequests({
+            drafts: get(drafts.composerDraftUploadSourcesAtom),
+            queuedMessagesByThreadKey: {},
+            editingQueuedMessageIds: {},
+            knownEnvironmentIds: [environmentId],
+            connectedEnvironmentIds: new Set([environmentId]),
+            operableEnvironmentIds: new Set([environmentId]),
+            serverConfigs: new Map([[environmentId, directConfig]]),
+            connections: new Map([[environmentId, directConn]]),
+          }),
+        );
+
+        const { queue, dispose } = createComposerAttachmentUploadWorker(directRequestsAtom);
+        disposeWorker = dispose;
+        yield* Effect.promise(() => vi.waitFor(() => expect(started).toContain("small-1")));
+
+        // Exactly 2 large files started, 3rd large file deferred, and small-1 ran immediately on the 3rd slot!
+        expect(started.filter((id) => id.startsWith("large-"))).toEqual(["large-1", "large-2"]);
+        expect(started).toContain("small-1");
+        expect(native.activateKeepAwake).toHaveBeenCalledWith("noli-large-attachment-upload");
+
+        // Non-media 100 MiB .zip is excluded from stripAttachments, yet hasActiveLargeComposerUpload is true!
+        const states = appAtomRegistry.get(composerAttachmentUploadsAtom);
+        expect(
+          composerStripAttachments(
+            [large1],
+            (att) => states[composerAttachmentUploadKey(environmentId, att.id)],
+          ),
+        ).toEqual([]);
+        expect(hasActiveLargeComposerUpload(environmentId, [large1], states)).toBe(true);
+        expect(hasActiveLargeComposerUpload(environmentId, [large3], states)).toBe(true);
+
+        // Joining large-1 via outbox shared upload uses the same single slot (does not launch large-3).
+        const joinedFiber = yield* Effect.forkChild(
+          uploadComposerAttachmentShared(environmentId, large1),
+        );
+        expect(started.filter((id) => id.startsWith("large-"))).toEqual(["large-1", "large-2"]);
+
+        // Complete small-1 and large-1 -> large-3 now starts!
+        gates.get("small-1")!.resolve({ status: 204 });
+        gates.get("large-1")!.resolve({ status: 204 });
+        yield* Fiber.join(joinedFiber);
+        yield* Effect.promise(() => vi.waitFor(() => expect(started).toContain("large-3")));
+
+        // Finish remaining large uploads -> keep-awake deactivates and notice hides.
+        gates.get("large-2")!.resolve({ status: 204 });
+        gates.get("large-3")!.resolve({ status: 204 });
+        yield* Effect.promise(() => queue.settled());
+        yield* Effect.promise(() =>
+          vi.waitFor(() =>
+            expect(native.deactivateKeepAwake).toHaveBeenCalledWith("noli-large-attachment-upload"),
+          ),
+        );
+        expect(
+          hasActiveLargeComposerUpload(
+            environmentId,
+            [large1, large2, large3],
+            appAtomRegistry.get(composerAttachmentUploadsAtom),
+          ),
+        ).toBe(false);
+      } finally {
+        setComposerAttachmentStoreForTests(undefined);
+      }
+    }),
+);
+
+it.effect(
+  "interrupts waiting 3rd large outbox uploads promptly, cancels waiters on dispose, and defers large retry without exceeding 2 concurrent",
+  () =>
+    Effect.gen(function* () {
+      const { BearerConnectionTarget } = yield* Effect.promise(
+        () => import("@noli/client-runtime/connection"),
+      );
+      setComposerAttachmentStoreForTests({
+        directory: () => ({ root: "file:///documents", name: "noli-composer-attachments" }),
+        seal: async () => {},
+        acquire: async () => null,
+        remove: async () => {},
+      });
+      try {
+        const LARGE = 100 * 1024 * 1024;
+        const TWO_GIB = 2 * 1024 * 1024 * 1024;
+        const directConn = {
+          target: new BearerConnectionTarget({
+            environmentId,
+            connectionId: "mesh-1",
+            label: "Studio",
+          }),
+          httpBaseUrl: "http://127.0.0.1:4321",
+        };
+        const directConfig = {
+          environment: { capabilities: { fileAttachments: { maxUploadBytes: TWO_GIB } } },
+        };
+        const mkFile = (id: string): DraftComposerAttachment => {
+          const uri = `file:///documents/${id}`;
+          native.files.set(uri, new Uint8Array([1, 2, 3]));
+          return {
+            id,
+            type: "file",
+            name: `${id}.zip`,
+            mimeType: "application/zip",
+            sizeBytes: LARGE,
+            fileUri: uri,
+          };
+        };
+        const large1 = mkFile("int-large-1");
+        const large2 = mkFile("int-large-2");
+        const large3 = mkFile("int-large-3");
+        const large4 = mkFile("int-large-4");
+
+        const started: string[] = [];
+        const gates = new Map<string, PromiseWithResolvers<{ status: number }>>();
+        let failFirstLarge1 = true;
+        native.transfer.mockImplementation(async (uri, url) => {
+          const id = uri.split("/").at(-1)!;
+          started.push(id);
+          if (id === "int-large-1" && failFirstLarge1) {
+            failFirstLarge1 = false;
+            return { status: 503 };
+          }
+          const gate = Promise.withResolvers<{ status: number }>();
+          gates.set(id, gate);
+          const res = await gate.promise;
+          native.server.set(url.split("/").at(-1)!, native.files.get(uri)!);
+          return res;
+        });
+
+        appAtomRegistry.set(drafts.composerDraftsAtom, {
+          [draftKey]: { text: "", attachments: [large1, large2, large3] },
+        });
+        yield* Effect.promise(() => drafts.flushComposerDrafts());
+        const directRequestsAtom = Atom.make((get) =>
+          composerAttachmentUploadRequests({
+            drafts: get(drafts.composerDraftUploadSourcesAtom),
+            queuedMessagesByThreadKey: {},
+            editingQueuedMessageIds: {},
+            knownEnvironmentIds: [environmentId],
+            connectedEnvironmentIds: new Set([environmentId]),
+            operableEnvironmentIds: new Set([environmentId]),
+            serverConfigs: new Map([[environmentId, directConfig]]),
+            connections: new Map([[environmentId, directConn]]),
+          }),
+        );
+
+        const { queue, dispose } = createComposerAttachmentUploadWorker(directRequestsAtom);
+        disposeWorker = dispose;
+        // large1 fails immediately, releasing its slot so large2 and large3 occupy the 2 active slots.
+        yield* Effect.promise(() =>
+          vi.waitFor(() => {
+            expect(started).toContain("int-large-2");
+            expect(started).toContain("int-large-3");
+          }),
+        );
+        const key1 = composerAttachmentUploadKey(environmentId, large1.id);
+        expect(queue.status(key1)?.status).toBe("failed");
+
+        // Retrying large1 while large2 & large3 hold both permits must NOT launch a 3rd transfer!
+        const startsBeforeRetry = started.length;
+        queue.retry(key1);
+        expect(started.length).toBe(startsBeforeRetry);
+        expect(queue.status(key1)?.status).toBe("uploading");
+
+        // A 3rd direct outbox upload waiting for a permit is interrupted immediately (no hang!).
+        const waitingFiber = yield* Effect.forkChild(
+          uploadComposerAttachmentShared(environmentId, large4),
+        );
+        yield* Effect.yieldNow;
+        yield* Fiber.interrupt(waitingFiber);
+
+        // Another waiting outbox upload receives cancellation error cleanly when dispose() runs.
+        const disposeWaiter = yield* Effect.forkChild(
+          Effect.result(uploadComposerAttachmentShared(environmentId, large4)),
+        );
+        yield* Effect.yieldNow;
+        dispose();
+        disposeWorker = undefined;
+        const disposedResult = yield* Fiber.join(disposeWaiter);
+        expect(disposedResult._tag).toBe("Failure");
+      } finally {
+        setComposerAttachmentStoreForTests(undefined);
+      }
+    }),
+);

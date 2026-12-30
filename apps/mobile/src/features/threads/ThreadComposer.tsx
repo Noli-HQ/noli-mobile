@@ -9,6 +9,7 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import type { EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
 import { settlePromise, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
+import * as Option from "effect/Option";
 import { isSkillReloadCommand } from "@noli/client-runtime/providerSkills";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -42,6 +43,7 @@ import {
   composerAttachmentUploadBlockReason,
   composerAttachmentsStillUploading,
   composerAttachmentUploadsAtom,
+  hasActiveLargeComposerUpload,
 } from "../../state/composer-attachment-uploads";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
@@ -66,7 +68,7 @@ import type { ComposerDocumentAttachment } from "../../lib/composerContext";
 import { useProject, useProjects } from "../../state/entities";
 import { useMentionableEnvironments } from "../../state/environments";
 import { useLinkedEnvironments } from "../../state/peerLinks";
-import { useEnvironmentScopeDenied } from "../../state/session";
+import { useEnvironmentScopeDenied, usePreparedConnection } from "../../state/session";
 import { scopeProjectRef } from "@noli/client-runtime/environment";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -351,9 +353,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     AuthOrchestrationOperateScope,
   );
   const uploadStates = useAtomValue(composerAttachmentUploadsAtom);
+  const preparedConnection = Option.getOrNull(usePreparedConnection(props.environmentId));
   const stripAttachments = composerStripAttachments(
     draftAttachments,
     (attachment) => uploadStates[composerAttachmentUploadKey(props.environmentId, attachment.id)],
+  );
+  const hasActiveLargeUpload = hasActiveLargeComposerUpload(
+    props.environmentId,
+    draftAttachments,
+    uploadStates,
   );
   const attachmentsUploading =
     props.connectionState === "connected" &&
@@ -361,6 +369,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       environmentId: props.environmentId,
       attachments: draftAttachments,
       serverConfig: props.serverConfig,
+      connection: preparedConnection,
       states: uploadStates,
     });
   const currentModelSelection = props.selectedThread.modelSelection;
@@ -578,6 +587,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       attachments: draftAttachments,
       connected: props.connectionState === "connected",
       serverConfig: props.serverConfig,
+      connection: preparedConnection,
       states: uploadStates,
     },
     messages,
@@ -1011,6 +1021,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 className="min-w-0 flex-1 text-xs text-warning-foreground"
               >
                 {attachmentBlockReason}
+              </Text>
+            </View>
+          ) : null}
+          {hasActiveLargeUpload ? (
+            <View className="px-4 py-1">
+              <Text className="text-xs text-foreground-muted">
+                {gt`Keep Noli open while large files upload.`}
               </Text>
             </View>
           ) : null}

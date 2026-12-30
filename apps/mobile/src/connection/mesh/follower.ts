@@ -73,6 +73,11 @@ export interface MeshNative {
   readonly session: (instanceId: string, body: string) => Promise<ExchangeAnswer>;
   readonly descriptor: (instanceId: string) => Promise<ExchangeAnswer>;
   readonly enable: () => Promise<void>;
+  readonly login?: () => Promise<void>;
+  readonly setControlServer?: (controlUrl: string) => Promise<void>;
+  readonly tailscaleSignOut?: () => Promise<void>;
+  readonly enableWithAuthKey?: (authKey: string) => Promise<void>;
+  readonly setLanEnabled?: (enabled: boolean) => Promise<void>;
   readonly disconnect: () => Promise<void>;
   readonly reset: () => Promise<void>;
   /** This device's own instance id, read from the node: a reset replaces it. */
@@ -282,6 +287,12 @@ export interface MeshFollower {
   /** Every machine stopped, then the node disconnected; and enabled again. */
   readonly turnOff: Effect.Effect<void, MeshNativeCallError>;
   readonly turnOn: Effect.Effect<void, MeshNativeCallError>;
+  /** Independent transport commands serialized through the follower so `off` stays reconciled. */
+  readonly setLanEnabled: (enabled: boolean) => Effect.Effect<void, MeshNativeCallError>;
+  readonly login: Effect.Effect<void, MeshNativeCallError>;
+  readonly enableWithAuthKey: (authKey: string) => Effect.Effect<void, MeshNativeCallError>;
+  readonly setControlServer: (controlUrl: string) => Effect.Effect<void, MeshNativeCallError>;
+  readonly tailscaleSignOut: Effect.Effect<void, MeshNativeCallError>;
   /** The environments a reset of this phone's identity deletes: every stored binding's. */
   readonly resetTargets: Effect.Effect<ReadonlyArray<MeshBinding>, MeshMachineStoreError>;
   /**
@@ -2554,6 +2565,50 @@ export const make = Effect.fn("mobile.mesh.makeFollower")(function* (options: Me
     yield* followAll;
   }).pipe(Effect.withSpan("mobile.mesh.turnOn"));
 
+  /**
+   * Runs a transport command that may change `status.enabled` (enabling LAN, signing in to
+   * Tailscale/Headscale, switching control server, or signing out of Tailscale) and reconciles
+   * `off` via `asNodeSays` on both success and failure so paired machines connect immediately
+   * without breaking stale-snapshot fencing (`offFromStatus`).
+   */
+  const runTransportCommand = (
+    name: string,
+    run: () => Promise<void>,
+  ): Effect.Effect<void, MeshNativeCallError> =>
+    oneCommand(
+      callOpen(run).pipe(
+        Effect.tap(() => asNodeSays(Effect.void)),
+        Effect.onError(() => asNodeSays(Effect.void)),
+      ),
+    ).pipe(Effect.withSpan(`mobile.mesh.${name}`));
+
+  const unsupportedNative = (label: string) => () =>
+    Promise.reject(Object.assign(new Error(`${label} is unavailable`), { code: "unsupported" }));
+
+  const setLanEnabled: MeshFollower["setLanEnabled"] = (enabled) =>
+    runTransportCommand("setLanEnabled", () =>
+      (native.setLanEnabled ?? unsupportedNative("setLanEnabled"))(enabled),
+    );
+
+  const login: MeshFollower["login"] = runTransportCommand("login", () =>
+    (native.login ?? unsupportedNative("login"))(),
+  );
+
+  const enableWithAuthKey: MeshFollower["enableWithAuthKey"] = (authKey) =>
+    runTransportCommand("enableWithAuthKey", () =>
+      (native.enableWithAuthKey ?? unsupportedNative("enableWithAuthKey"))(authKey),
+    );
+
+  const setControlServer: MeshFollower["setControlServer"] = (controlUrl) =>
+    runTransportCommand("setControlServer", () =>
+      (native.setControlServer ?? unsupportedNative("setControlServer"))(controlUrl),
+    );
+
+  const tailscaleSignOut: MeshFollower["tailscaleSignOut"] = runTransportCommand(
+    "tailscaleSignOut",
+    () => (native.tailscaleSignOut ?? unsupportedNative("tailscaleSignOut"))(),
+  );
+
   /** After a switch that failed, Mesh is off or on as the node says; `unknown` if it cannot say. */
   const asNodeSays = (unknown: Effect.Effect<void>) =>
     call(() => native.enabled()).pipe(
@@ -2724,9 +2779,8 @@ export const make = Effect.fn("mobile.mesh.makeFollower")(function* (options: Me
                   ),
             ),
           );
-          // A new identity starts with Mesh on, as the node does.
-          offFromStatus = false;
-          yield* Ref.set(off, false);
+          // Reconcile `off` with the node: ABI 3 resets into `disabled`, while mocks may stay on.
+          yield* asNodeSays(stopAll);
           // The reset has happened, so it is not the user's to repeat: a removal that does not
           // finish stays listed and is tried again; a save that fails leaves the old bindings,
           // shown as no longer paired, and says so (`leftover`) for the user to forget them.
@@ -3009,6 +3063,11 @@ export const make = Effect.fn("mobile.mesh.makeFollower")(function* (options: Me
     handOver,
     turnOff,
     turnOn,
+    setLanEnabled,
+    login,
+    enableWithAuthKey,
+    setControlServer,
+    tailscaleSignOut,
     resetTargets,
     resetIdentity,
     stateResetTargets,

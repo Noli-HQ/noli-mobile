@@ -834,7 +834,15 @@ const preserveUploadedAttachmentsForEditor = Effect.fn(
 const deliveryInputsAtom = Atom.make((get) => {
   const connectedEnvironments = get(workspaceConnections.environmentsAtom);
   const operableEnvironments = new Set<EnvironmentId>();
+  const preparedConnections = new Map<
+    EnvironmentId,
+    import("effect/Option").Option<import("@noli/client-runtime/connection").PreparedConnection>
+  >();
   for (const { environmentId } of connectedEnvironments) {
+    preparedConnections.set(
+      environmentId,
+      get(environmentSession.preparedConnectionValueAtom(environmentId)),
+    );
     if (
       sessionHasScope(
         get(environmentSession.sessionStateAtom(environmentId)),
@@ -853,6 +861,7 @@ const deliveryInputsAtom = Atom.make((get) => {
     serverConfigs: get(environmentServerConfigsAtom),
     connectedEnvironments,
     operableEnvironments,
+    preparedConnections,
   };
 }).pipe(Atom.withLabel("mobile:thread-outbox:delivery-inputs"));
 
@@ -1473,6 +1482,7 @@ export function createThreadOutboxDelivery(): {
       serverConfigs,
       connectedEnvironments,
       operableEnvironments,
+      preparedConnections,
     } = inputs;
     const nextQueuedMessage = queuedMessages[0];
     if (!nextQueuedMessage) {
@@ -1581,17 +1591,27 @@ export function createThreadOutboxDelivery(): {
     if (deliveryAction === "send" && !operableEnvironments.has(nextQueuedMessage.environmentId)) {
       return { _tag: "Wait" };
     }
+    const preparedConnectionOption =
+      preparedConnections.get(nextQueuedMessage.environmentId) ??
+      appAtomRegistry.get(
+        environmentSession.preparedConnectionValueAtom(nextQueuedMessage.environmentId),
+      );
+    const preparedConnection =
+      preparedConnectionOption._tag === "Some" ? preparedConnectionOption.value : null;
+    const fileCapabilities = serverConfig?.environment.capabilities.fileAttachments;
     const dispatchStep = resolveThreadOutboxDispatchStep({
       deliveryAction,
+      environmentId: nextQueuedMessage.environmentId,
       fileAttachments: nextQueuedMessage.attachments.filter(
         (attachment) => attachment.type === "file",
       ),
       serverConfig: serverConfig
         ? {
-            maxFileUploadBytes:
-              serverConfig.environment.capabilities.fileAttachments?.maxUploadBytes,
+            maxFileUploadBytes: fileCapabilities?.maxUploadBytes,
+            ...(fileCapabilities?.tailscalePeer ? { tailscalePeer: true as const } : {}),
           }
         : null,
+      connection: preparedConnection,
     });
     if (dispatchStep.step === "wait") {
       return { _tag: "Wait" };
@@ -1743,18 +1763,21 @@ export function createThreadOutboxDelivery(): {
   /** Starts a fiber for each thread with queued messages, stops the rest, and wakes them all. */
   function onInputs(): void {
     if (disposed) return;
-    const { queuedMessagesByThreadKey, serverConfigs, connectedEnvironments } =
+    const { queuedMessagesByThreadKey, serverConfigs, connectedEnvironments, preparedConnections } =
       appAtomRegistry.get(deliveryInputsAtom);
     const queued = Object.values(queuedMessagesByThreadKey).flat();
     // Failures while an environment was unreachable say nothing about it now; a backoff
     // started then would hold a message for up to its full delay after reconnecting.
     const ready = new Set(
       connectedEnvironments
-        .filter(
-          (environment) =>
+        .filter((environment) => {
+          const prepared = preparedConnections.get(environment.environmentId);
+          return (
             environment.connectionState === "connected" &&
-            serverConfigs.has(environment.environmentId),
-        )
+            serverConfigs.has(environment.environmentId) &&
+            prepared?._tag === "Some"
+          );
+        })
         .map((environment) => environment.environmentId),
     );
     for (const message of queued) {

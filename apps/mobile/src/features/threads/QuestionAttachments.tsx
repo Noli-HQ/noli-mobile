@@ -1,9 +1,10 @@
 import { settlePromise, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
 import { errorDisplayMessage } from "@noli/client-runtime/errors";
 import { AsyncResult } from "effect/reactivity";
+import * as Option from "effect/Option";
 import * as Dialog from "../../components/ui/Dialog";
 import { TextInputWrapper } from "expo-paste-input";
-import { AppTextInput as TextInput } from "../../components/ui/AppText";
+import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { useNativePaste } from "../../lib/useNativePaste";
 import {
   convertPastedImagesToAttachments,
@@ -22,6 +23,9 @@ import { m } from "../../i18n/messages";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
 import { useServerConfigs } from "../../state/entities";
+import { usePreparedConnection } from "../../state/session";
+import { useHasActiveLargeUpload } from "../../state/composer-attachment-uploads";
+import { pickerFileAttachmentUploadBytes } from "../../lib/fileAttachmentUploadLimit";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   appendComposerDraftAttachments,
@@ -129,24 +133,31 @@ export function QuestionAttachments(props: {
       )
       .finally(preparation.finish);
   });
-  if (!selectedThread || props.question.allowCustomAnswer === false) return null;
+  const preparedConnection = Option.getOrNull(
+    usePreparedConnection(selectedThread?.environmentId ?? null),
+  );
+  const key = selectedThread
+    ? questionAttachmentDraftKey(
+        selectedThread.environmentId,
+        selectedThread.id,
+        props.requestId,
+        props.question.id,
+      )
+    : null;
+  const attachments = key ? (drafts[key]?.attachments ?? []) : [];
+  const hasActiveLargeUpload = useHasActiveLargeUpload(selectedThread?.environmentId, attachments);
+  if (!selectedThread || props.question.allowCustomAnswer === false || key === null) return null;
   const { environmentId, id: threadId } = selectedThread;
   const capabilities = configs.get(environmentId)?.environment.capabilities;
   const canAttach = capabilities !== undefined;
-  const key = questionAttachmentDraftKey(
-    environmentId,
-    threadId,
-    props.requestId,
-    props.question.id,
-  );
-  const attachments = drafts[key]?.attachments ?? [];
+  const maxUploadBytes = pickerFileAttachmentUploadBytes(capabilities, preparedConnection);
   const pick = async (kind: ComposerMediaSource | "files") => {
     const scope = pickerScope.current;
     const picked = await settlePromise(async () => {
       const result = await pickQuestionAttachments({
         key,
         kind,
-        maxUploadBytes: capabilities?.fileAttachments?.maxUploadBytes,
+        maxUploadBytes,
         isActive: () => scope.active,
         append: (attachments) => append(key, attachments),
       });
@@ -190,6 +201,11 @@ export function QuestionAttachments(props: {
           })
         }
       />
+      {hasActiveLargeUpload ? (
+        <Text className="text-xs text-foreground-muted">
+          {gt`Keep Noli open while large files upload.`}
+        </Text>
+      ) : null}
       <FilePreviewModal source={previewFile} onRequestClose={() => setPreviewFile(null)} />
       <VideoPreviewModal source={previewVideo} onRequestClose={() => setPreviewVideo(null)} />
       <TextInputWrapper onPaste={paste}>

@@ -25,6 +25,7 @@ targets:
     platform: iOS
     sources:
       - path: ../MeshCore.swift
+      - path: ../LanDiscovery.swift
       - path: ../MeshRuntime.swift
       - path: ../MeshRuntime+Lifecycle.swift
       - path: ../MeshRuntime+Machines.swift

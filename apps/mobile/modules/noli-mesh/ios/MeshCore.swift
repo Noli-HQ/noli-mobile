@@ -50,7 +50,7 @@ enum MeshCore {
     static var goroutineCount: UInt32 { noli_mesh_goroutine_count() }
 
     /// Whether this build links `noli_mesh_dial_forwarded`: always, since the
-    /// module needs mobile_c_abi 2 (`NoliMeshRuntime.podspec` refuses any other
+    /// module needs mobile_c_abi 3 (`NoliMeshRuntime.podspec` refuses any other
     /// header). The transport still asks, so a test dialer can say no.
     static let forwardedDialAvailable = true
 
@@ -88,6 +88,47 @@ enum MeshCore {
 
     static func login(_ handle: UInt64) throws {
         try call { noli_mesh_login(handle, $0, $1) }
+    }
+
+    static func setControlServer(_ handle: UInt64, controlUrl: String) throws {
+        try requireCString(controlUrl)
+        try call { noli_mesh_set_control_server(handle, controlUrl, $0, $1) }
+    }
+
+    static func tailscaleSignOut(_ handle: UInt64) throws {
+        try call { noli_mesh_tailscale_sign_out(handle, $0, $1) }
+    }
+
+    /// Enrolls with an ephemeral pre-auth key; wipes the temporary UTF-8 buffer immediately after return.
+    static func enableWithAuthKey(_ handle: UInt64, authKey: String) throws {
+        try requireCString(authKey)
+        var bytes = Array(authKey.utf8CString)
+        defer {
+            bytes.withUnsafeMutableBytes { raw in
+                if let base = raw.baseAddress, raw.count > 0 {
+                    _ = memset_s(base, raw.count, 0, raw.count)
+                }
+            }
+        }
+        try bytes.withUnsafeBufferPointer { buffer in
+            guard let base = buffer.baseAddress else {
+                throw MeshFailure(code: "invalid_argument", message: "Pre-auth key is required.")
+            }
+            try call { noli_mesh_enable_with_auth_key(handle, base, $0, $1) }
+        }
+    }
+
+    static func setLanEnabled(_ handle: UInt64, enabled: Bool) throws {
+        try call { noli_mesh_set_lan_enabled(handle, enabled ? 1 : 0, $0, $1) }
+    }
+
+    static func setLanPeers(_ handle: UInt64, json: String) throws {
+        try requireCString(json)
+        try call { noli_mesh_set_lan_peers(handle, json, $0, $1) }
+    }
+
+    static func discoverLan(_ handle: UInt64) throws {
+        try call { noli_mesh_discover_lan(handle, $0, $1) }
     }
 
     static func disconnect(_ handle: UInt64) throws {

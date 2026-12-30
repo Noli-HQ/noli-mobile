@@ -8,8 +8,16 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
+import * as NodeReadlinePromises from "node:readline/promises";
 import * as NodeUtil from "node:util";
 
+import {
+  type HeadscaleFixture,
+  type LanFixture,
+  type OutboundScenario,
+  scenarioAllowlist,
+} from "../../../../scripts/lib/outbound-allowlist.ts";
+import { assertProcessSurvivedSuspend, parseHostPort } from "../android-outbound/run-lan.mts";
 import {
   CONTROL_IPV4,
   CONTROL_IPV6,
@@ -37,10 +45,64 @@ const { values: options } = NodeUtil.parseArgs({
     device: { type: "string", default: "com.apple.CoreSimulator.SimDeviceType.iPhone-16" },
     runtime: { type: "string", default: "com.apple.CoreSimulator.SimRuntime.iOS-27-0" },
     allowlist: { type: "string" },
+    scenario: { type: "string", default: "tailscale" },
+    peer: { type: "string", multiple: true },
+    "control-host": { type: "string" },
+    "control-port": { type: "string" },
+    derp: { type: "string", multiple: true },
+    "stun-port": { type: "string", multiple: true },
+    "browser-host": { type: "string" },
     // Debugging only: the capture stays for re-judging, and must be cleaned by hand.
     "keep-capture": { type: "boolean", default: false },
   },
 });
+const SCENARIO = options.scenario as OutboundScenario;
+if (
+  SCENARIO !== "tailscale" &&
+  SCENARIO !== "launch-disabled" &&
+  SCENARIO !== "lan-only" &&
+  SCENARIO !== "headscale" &&
+  SCENARIO !== "suspend-disable"
+) {
+  console.error(
+    `--scenario must be one of tailscale, launch-disabled, lan-only, headscale, suspend-disable (got ${options.scenario})`,
+  );
+  process.exit(2);
+}
+const LAN_FIXTURE: LanFixture | undefined =
+  (options.peer ?? []).length > 0
+    ? {
+        peers: (options.peer ?? []).map((entry) => {
+          const parsed = parseHostPort(entry, "--peer");
+          return { ip: parsed.host, port: parsed.port };
+        }),
+      }
+    : undefined;
+const HEADSCALE_FIXTURE: HeadscaleFixture | undefined =
+  options["control-host"] !== undefined
+    ? {
+        controlHost: options["control-host"],
+        ...(options["control-port"] !== undefined
+          ? { controlPort: Number(options["control-port"]) }
+          : {}),
+        derpEndpoints: (options.derp ?? []).map((entry) => parseHostPort(entry, "--derp")),
+        ...(options["browser-host"] !== undefined ? { browserHost: options["browser-host"] } : {}),
+        ...(options["stun-port"] !== undefined
+          ? { stunPorts: options["stun-port"].map((port) => Number(port)) }
+          : {}),
+      }
+    : undefined;
+const SCENARIO_ALLOWLIST =
+  SCENARIO === "tailscale"
+    ? undefined
+    : scenarioAllowlist(SCENARIO, "ios", { lan: LAN_FIXTURE, headscale: HEADSCALE_FIXTURE });
+const EXTRA_TLS_PORTS: number[] =
+  HEADSCALE_FIXTURE === undefined
+    ? []
+    : [
+        ...(HEADSCALE_FIXTURE.controlPort !== undefined ? [HEADSCALE_FIXTURE.controlPort] : []),
+        ...HEADSCALE_FIXTURE.derpEndpoints.map((endpoint) => endpoint.port),
+      ];
 if (options.app === undefined || !NodeFS.existsSync(NodePath.join(options.app, "Info.plist"))) {
   console.error(
     "usage: node apps/mobile/e2e/ios-outbound/run.mts --app <Noli.app, a Release simulator build> [--out <dir>] [--device <type>] [--runtime <runtime>]",
@@ -381,6 +443,16 @@ async function endPhase(): Promise<void> {
   await simctl("terminate", udid!, BUNDLE);
   await sleep(5_000);
 }
+
+/**
+ * Transitions the app to the background without terminating its process, used by
+ * live-suspend outbound scenarios to prove a backgrounded process emits zero Mesh
+ * or _noli-mesh._tcp mDNS packets.
+ */
+export async function suspendWithoutTerminate(dwellMs = 20_000): Promise<void> {
+  await flow("home");
+  await sleep(dwellMs);
+}
 async function launch(): Promise<void> {
   doing = "launching the app";
   await simctl("launch", udid!, BUNDLE);
@@ -388,7 +460,125 @@ async function launch(): Promise<void> {
   await sleep(3_000);
 }
 
+async function runScenarioFlowOrPrompt(
+  flowName: string,
+  operatorInstruction: string,
+): Promise<void> {
+  const flowFile = NodePath.join(FLOWS, `${flowName}.yaml`);
+  if (NodeFS.existsSync(flowFile)) {
+    await flow(flowName);
+    return;
+  }
+  const rl = NodeReadlinePromises.createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    await rl.question(`[ios:${SCENARIO}] ${operatorInstruction} Press Enter once verified: `);
+  } finally {
+    rl.close();
+  }
+}
+
+function currentNoliAppPid(): number | null {
+  for (const entries of processes.values()) {
+    const latest = entries.at(-1);
+    if (
+      latest !== undefined &&
+      latest.path.endsWith("/Noli.app/Noli") &&
+      latest.ended === undefined
+    ) {
+      return latest.pid;
+    }
+  }
+  return null;
+}
+
+async function runNonTailscaleScenario(resolver: string): Promise<void> {
+  if (SCENARIO_ALLOWLIST === undefined) return;
+  let suspendedBeforePid: number | null = null;
+  for (const spec of SCENARIO_ALLOWLIST.phases) {
+    if (spec.phase === "suspend" || spec.phase === "suspended") {
+      // Terminate Safari before entering suspend so later phases never observe browser chatter.
+      await simctl("terminate", udid!, SAFARI).catch(() => undefined);
+      suspendedBeforePid = currentNoliAppPid();
+      if (suspendedBeforePid === null) {
+        throw new Error(`${spec.phase}: Noli.app process was not running before suspend`);
+      }
+      // Background the live process and let teardown settle BEFORE emitting the suspend marker.
+      await flow("home");
+      await sleep(2_000);
+      await phase(spec.phase, resolver);
+      await sleep((spec.minSeconds + 5) * 1_000);
+      assertProcessSurvivedSuspend(suspendedBeforePid, currentNoliAppPid(), spec.phase);
+      await screenshot(spec.phase);
+      continue;
+    }
+    if (spec.phase === "disabling") {
+      // Emit the `disabling` transition marker BEFORE foregrounding so resume traffic never
+      // lands inside the silent `suspended` phase.
+      await phase(spec.phase, resolver);
+      if (suspendedBeforePid !== null) {
+        assertProcessSurvivedSuspend(suspendedBeforePid, currentNoliAppPid(), "disabling");
+      }
+      if (launches.length > 0) launches.at(-1)!.to = Date.now() / 1000;
+      await launch();
+      await runScenarioFlowOrPrompt(
+        "mesh-disable",
+        "Turn off Noli Mesh (verify both Local network and Remote access are off).",
+      );
+      await sleep(2_000);
+      await screenshot(spec.phase);
+      continue;
+    }
+    if (spec.phase === "disabled") {
+      // Mesh is already off (either turned off in `disabling` or never enabled in `launch-disabled`).
+      await phase(spec.phase, resolver);
+      await sleep((spec.minSeconds + 5) * 1_000);
+      await screenshot(spec.phase);
+      continue;
+    }
+    await phase(spec.phase, resolver);
+    if (spec.phase === "launch") {
+      await launch();
+    } else if (spec.phase === "active") {
+      await launch();
+      const activePrompt =
+        LAN_FIXTURE !== undefined && HEADSCALE_FIXTURE !== undefined
+          ? `Enable Local network, pair/exchange with the LAN fixture peer, and enroll Headscale (${HEADSCALE_FIXTURE.controlHost}) via pre-auth key (do not leave sign-in pending).`
+          : HEADSCALE_FIXTURE !== undefined
+            ? `Configure Headscale (${HEADSCALE_FIXTURE.controlHost}), enroll via pre-auth key (do not leave sign-in pending), and verify an active exchange.`
+            : "Enable Local network, discover the LAN fixture peer, and complete an active paired exchange.";
+      await runScenarioFlowOrPrompt("suspend-disable-active", activePrompt);
+    } else if (spec.phase === "lan_only") {
+      await launch();
+      await runScenarioFlowOrPrompt(
+        "lan-only",
+        "Enable Local network, discover the LAN fixture peer, and complete an active paired exchange.",
+      );
+    } else if (spec.phase === "headscale_firstrun") {
+      await launch();
+      await runScenarioFlowOrPrompt(
+        "headscale-firstrun",
+        `Configure Headscale (${HEADSCALE_FIXTURE?.controlHost ?? "fixture"}) and enroll via pre-auth key (or browser if --browser-host was passed).`,
+      );
+    } else if (spec.phase === "headscale_mesh") {
+      await runScenarioFlowOrPrompt(
+        "headscale-mesh",
+        `Verify enrolled Headscale node is exchanging traffic with ${HEADSCALE_FIXTURE?.controlHost ?? "fixture"}.`,
+      );
+    }
+    await sleep((spec.minSeconds + 5) * 1_000);
+    await screenshot(spec.phase);
+  }
+  await endPhase();
+  if (Date.now() - started > CAPTURE_LIMIT_MS) throw new Error("the session outran its capture");
+  await control();
+  await phase(END_PHASE, resolver);
+}
+
 async function session(resolver: string): Promise<void> {
+  if (SCENARIO !== "tailscale") {
+    await runNonTailscaleScenario(resolver);
+    return;
+  }
   await phase("launch", resolver);
   await launch();
   await sleep(120_000);
@@ -751,6 +941,7 @@ try {
       network,
       NodePath.join(OUT, "session-report.md"),
       options.allowlist ?? ALLOWLIST,
+      { allowlist: SCENARIO_ALLOWLIST, extraTlsPorts: EXTRA_TLS_PORTS },
     );
   }
 } catch (error) {

@@ -17,8 +17,8 @@ module=$(cd "$(dirname "$0")/.." && pwd)
 node "$module/scripts/mesh-core.mts" fetch ios
 package=$(cd "$module/vendor/mesh-core/ios" && pwd -P)
 abi=$(sed -n 's/^#define[[:space:]]*NOLI_MESH_ABI_VERSION[[:space:]]*\([0-9][0-9]*\)[uU]*.*/\1/p' "$package/noli_mesh.h")
-if [ "$abi" != 2 ]; then
-  echo "ios-tests: $package/noli_mesh.h is mobile_c_abi ${abi:-unknown}; this module needs 2." >&2
+if [ "$abi" != 3 ]; then
+  echo "ios-tests: $package/noli_mesh.h is mobile_c_abi ${abi:-unknown}; this module needs 3." >&2
   echo "Run: node apps/mobile/modules/noli-mesh/scripts/mesh-core.mts fetch ios android" >&2
   exit 1
 fi

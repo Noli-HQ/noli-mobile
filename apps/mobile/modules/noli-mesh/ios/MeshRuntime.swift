@@ -86,6 +86,15 @@ final class MeshRuntime: @unchecked Sendable {
     var lastNetworkError: String?
     /// The device network as NWPathMonitor last reported it.
     var network = "unknown"
+    /// Whether status currently asks for active LAN discovery (`enabled && lan.enabled`).
+    var lanDesired = false
+    var lanDiscoveryActive = false
+    var lanSessionGen: UInt64 = 0
+    var lanPermission = "undetermined"
+    var lanPermissionCanAskAgain = false
+    var lanPathEpoch: UInt64 = 0
+    var lanPathDebounceWork: DispatchWorkItem?
+    var lanDiscovery: LanDiscovery?
     private var moduleInstances = 0
     private var liveModules = 0
     /// The views attached and not yet detached, as Android's `View.destroyed`: a call or an
@@ -96,6 +105,7 @@ final class MeshRuntime: @unchecked Sendable {
     var networkListeners: [Int: () -> Void] = [:]
     var machineListeners: [Int: (MeshMachineEvent) -> Void] = [:]
     var lifecycleListeners: [Int: (LifecycleEvent) -> Void] = [:]
+    var lanPermissionListeners: [Int: (String, Bool) -> Void] = [:]
     /// Lifecycle announcements go out in epoch order.
     let lifecycleGate = MeshEpochGate()
     // Main thread only.
@@ -156,6 +166,7 @@ final class MeshRuntime: @unchecked Sendable {
             networkListeners.removeValue(forKey: view)
             machineListeners.removeValue(forKey: view)
             lifecycleListeners.removeValue(forKey: view)
+            lanPermissionListeners.removeValue(forKey: view)
             let mine = waiters.filter { $0.view == view }
             waiters.removeAll { $0.view == view }
             return mine
@@ -188,16 +199,57 @@ final class MeshRuntime: @unchecked Sendable {
 
     func enable() async throws { try await command(MeshCore.enable) }
     func login() async throws { try await command(MeshCore.login) }
+    func setControlServer(controlUrl: String) async throws {
+        try await command { try MeshCore.setControlServer($0, controlUrl: controlUrl) }
+    }
+    func tailscaleSignOut() async throws { try await command(MeshCore.tailscaleSignOut) }
+    func enableWithAuthKey(authKey: String) async throws {
+        try await command { try MeshCore.enableWithAuthKey($0, authKey: authKey) }
+    }
+    func setLanEnabled(enabled: Bool) async throws {
+        try await onWorker {
+            let current = try self.requireHandle()
+            if !enabled {
+                self.lock.withLock { self.lanDesired = false }
+                self.stopLanDiscoveryOnWorker(clearCore: true, handle: current)
+            }
+            try MeshCore.setLanEnabled(current, enabled: enabled)
+            if enabled {
+                self.lock.withLock { self.lanDesired = true }
+                self.lanPathDebounceWork?.cancel()
+                self.lanPathDebounceWork = nil
+                self.reconcileLanDiscoveryOnWorker()
+            }
+        }
+    }
     /// Every machine's grant lapses from before the disconnect is queued until after it ran: after
     /// the node comes back, each machine needs a fresh session before it forwards again.
     func disconnect() async throws {
         transport.fence(nil)
         defer { transport.unfence(nil) }
-        try await command(MeshCore.disconnect)
+        try await onWorker {
+            let current = try self.requireHandle()
+            self.lock.withLock { self.lanDesired = false }
+            self.stopLanDiscoveryOnWorker(clearCore: true, handle: current)
+            try MeshCore.disconnect(current)
+        }
     }
 
     // Discovery and pairing (outgoing comparison pairing, noli_mesh.h).
     func discover() async throws { try await command(MeshCore.discover) }
+    func discoverLan() async throws {
+        try await onWorker {
+            let current = try self.requireHandle()
+            let (active, currentGen, currentEpoch) = self.lock.withLock {
+                (self.lanDiscoveryActive, self.lanSessionGen, self.lanPathEpoch)
+            }
+            if active, let flushed = self.lanDiscovery?.flushPendingSnapshot(),
+               flushed.0 == currentGen, flushed.1 == currentEpoch {
+                try? MeshCore.setLanPeers(current, json: flushed.2)
+            }
+            try MeshCore.discoverLan(current)
+        }
+    }
 
     func pairStart(peerId: String) async throws -> String {
         try await onWorker {
@@ -258,7 +310,10 @@ final class MeshRuntime: @unchecked Sendable {
                 liveModules: liveModules,
                 listeners: listeners.count,
                 forwarding: listeners.filter { $0.mode == .forwarding }.count,
-                epoch: epoch
+                epoch: epoch,
+                lanPermission: lanPermission,
+                lanPermissionCanAskAgain: lanPermissionCanAskAgain,
+                lanDiscoveryActive: lanDiscoveryActive
             )
         }
     }
@@ -272,8 +327,10 @@ final class MeshRuntime: @unchecked Sendable {
                 let current = self.handle
                 self.handle = 0
                 self.suspendedHandle = 0
+                self.lanDesired = false
                 return current
             }
+            self.stopLanDiscoveryOnWorker(clearCore: current != 0, handle: current)
             self.pathMonitor?.cancel()
             self.pathMonitor = nil
             if current != 0 { try MeshCore.close(current) }
@@ -370,6 +427,9 @@ extension MeshRuntime {
         let listeners: Int
         let forwarding: Int
         let epoch: UInt64
+        let lanPermission: String
+        let lanPermissionCanAskAgain: Bool
+        let lanDiscoveryActive: Bool
     }
 
     // MARK: - Status stream
@@ -402,22 +462,40 @@ extension MeshRuntime {
             guard handle == opened else { return [] }
             handle = 0
             if suspendedHandle == opened { suspendedHandle = 0 }
+            lanDesired = false
             latest = nil
             let ended = waiters
             waiters.removeAll()
             return ended
         }
+        worker.async { [weak self] in
+            self?.stopLanDiscoveryOnWorker(clearCore: false, handle: 0)
+        }
         for waiter in ended { waiter.resume(.failure(failure)) }
     }
 
     private func publish(_ snapshot: Snapshot) {
+        let lanRequested = Self.isLanDesired(snapshot.json)
         let ready: [Waiter] = lock.withLock {
             latest = snapshot
+            lanDesired = lanRequested
             let ready = waiters.filter { $0.after < snapshot.seq }
             waiters.removeAll { $0.after < snapshot.seq }
             return ready
         }
+        worker.async { [weak self] in
+            self?.reconcileLanDiscoveryOnWorker()
+        }
         for waiter in ready { waiter.resume(.success(snapshot)) }
+    }
+
+    private static func isLanDesired(_ json: String) -> Bool {
+        guard let data = json.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              object["enabled"] as? Bool == true,
+              let lan = object["lan"] as? [String: Any]
+        else { return false }
+        return lan["enabled"] as? Bool ?? false
     }
 
     // MARK: - Diagnostics

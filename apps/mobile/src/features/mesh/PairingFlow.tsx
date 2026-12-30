@@ -54,6 +54,8 @@ export interface PairingFlowProps {
    * once. Its pin is replaced on completion; what this phone keeps of it stays.
    */
   readonly again?: string;
+  /** When true (First Run), holds on step "node" while remote access is not online so LAN-only users can choose remote sign-in or proceed manually. */
+  readonly holdOnNode?: boolean;
 }
 
 /**
@@ -62,10 +64,18 @@ export interface PairingFlowProps {
  * of its own: the pairing sheet and the first-run frame each put it in theirs, as a run of
  * sections for a scroll view. Removing it cancels the pairings it left unfinished.
  */
-export function PairingFlow({ onDone, onStep, scanCodes, onEndedDone, again }: PairingFlowProps) {
+export function PairingFlow({
+  onDone,
+  onStep,
+  scanCodes,
+  onEndedDone,
+  again,
+  holdOnNode,
+}: PairingFlowProps) {
   const gt = useGT();
   const view = useNodeView();
   const commands = useMeshCommands();
+  const [nodeHoldReleased, setNodeHoldReleased] = useState(false);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const [confirmed, setConfirmed] = useState<string | null>(null);
   // The Pair again target whose own start is used up: a new one, while the sheet is open, starts.
@@ -85,7 +95,14 @@ export function PairingFlow({ onDone, onStep, scanCodes, onEndedDone, again }: P
   const started = ownership.owned();
   const status = view.status;
   const outcomes = pairingOutcomes(status?.pairings ?? [], dismissed);
-  const step = pairingStep({ stage: view.stage, outcomes, started, confirmed });
+  const step = pairingStep({
+    stage: view.stage,
+    outcomes,
+    started,
+    confirmed,
+    holdOnNode: holdOnNode === true && !nodeHoldReleased,
+    remoteOnline: view.remote.kind === "online",
+  });
   const doneRequest = step.step === "done" ? step.pairing.request_id : null;
   const reported = flowStepOf(step);
   const ending =
@@ -172,7 +189,14 @@ export function PairingFlow({ onDone, onStep, scanCodes, onEndedDone, again }: P
   ) {
     setUnreported(null);
   }
-  const discover = () => void commands.run("discover", () => NoliMesh.discover());
+  const discover = () =>
+    void commands.run("discover", async () => {
+      const tasks: Promise<void>[] = [];
+      if (status?.tailscale.state === "online") tasks.push(NoliMesh.discover());
+      if (status?.lan.state === "online") tasks.push(NoliMesh.discoverLan());
+      if (tasks.length === 0) return;
+      await Promise.all(tasks);
+    });
   const scanned = (text: string) => {
     const code = readPairingCode(text, Date.now());
     if (code.kind === "refused") {
@@ -239,7 +263,20 @@ export function PairingFlow({ onDone, onStep, scanCodes, onEndedDone, again }: P
   return (
     <>
       <ProblemNotice problem={commands.problem} onDismiss={commands.dismiss} />
-      {step.step === "node" ? <NodeSection view={view} commands={commands} /> : null}
+      {step.step === "node" ? (
+        <NodeSection
+          view={view}
+          commands={commands}
+          onFindOnNetwork={
+            holdOnNode === true
+              ? () => {
+                  setNodeHoldReleased(true);
+                  void commands.run("discover", () => NoliMesh.discoverLan());
+                }
+              : undefined
+          }
+        />
+      ) : null}
       {step.step === "pick" && status !== null && scan.kind === "off" && again ? (
         <PairAgainNotice
           again={again}

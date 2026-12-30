@@ -23,11 +23,24 @@ const status = (overrides: Partial<NodeStatus> = {}): NodeStatus =>
     state: "online",
     auth_url: null,
     error: null,
+    instance_id: "f".repeat(64),
     name: "phone",
     peers: [],
     servers: [],
     controllers: [],
     pairings: [],
+    tailscale: {
+      enabled: true,
+      state: "online",
+      control_url: "",
+      auth_url: null,
+      error: null,
+    },
+    lan: {
+      enabled: false,
+      state: "disabled",
+      error: null,
+    },
     ...overrides,
   }) as NodeStatus;
 
@@ -66,12 +79,21 @@ describe("a scanned pairing code", () => {
     // Already listed while a discovery runs: found, and the flow waits for it to settle.
     expect(matchPairingCode(A, found, true)).toEqual({
       kind: "found",
+      instanceId: A,
       peerId: "p-a",
       name: "studio",
     });
     expect(matchPairingCode(A, found, false)).toEqual({
       kind: "found",
+      instanceId: A,
       peerId: "p-a",
+      name: "studio",
+    });
+    const lanOnly = status({ peers: [peer({ peer_id: "", transports: ["lan"] })] });
+    expect(matchPairingCode(A, lanOnly, false)).toEqual({
+      kind: "found",
+      instanceId: A,
+      peerId: "",
       name: "studio",
     });
     expect(matchPairingCode(A, status({ peers: [peer({ online: false })] }), false)).toEqual({
@@ -94,10 +116,12 @@ describe("a scanned pairing code", () => {
 });
 
 describe("when a scan pairs", () => {
-  it("waits for a discovery under way, which would refuse the pairing as busy", () => {
-    const found = { kind: "found", peerId: "p-a", name: "studio" } as const;
+  it("waits for a discovery under way, and returns canonical instanceId for both LAN and Tailscale", () => {
+    const found = { kind: "found", instanceId: A, peerId: "p-a", name: "studio" } as const;
     expect(scanPairTarget(found, true)).toBeNull();
-    expect(scanPairTarget(found, false)).toBe("p-a");
+    expect(scanPairTarget(found, false)).toBe(A);
+    const lanFound = { kind: "found", instanceId: B, peerId: "", name: "mini" } as const;
+    expect(scanPairTarget(lanFound, false)).toBe(B);
     expect(scanPairTarget({ kind: "looking" }, false)).toBeNull();
     expect(scanPairTarget(null, false)).toBeNull();
   });

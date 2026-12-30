@@ -1,6 +1,6 @@
 /*
  * JNI shim between codes.noli.mobile.mesh.NoliMeshNative and Mesh Core's C
- * ABI (noli_mesh.h, mobile_c_abi 2). Thin wrappers only: no protocol bytes.
+ * ABI (noli_mesh.h, mobile_c_abi 3). Thin wrappers only: no protocol bytes.
  *
  * Strings cross as UTF-8 byte arrays (JNI's "modified UTF-8" cannot carry
  * supplementary characters or embedded NULs faithfully). Failures throw
@@ -19,10 +19,10 @@
 
 #include "noli_mesh.h"
 
-/* The shim calls noli_mesh_dial_forwarded, which mobile_c_abi 2 added, and the
+/* The shim calls mobile_c_abi 3 exports (LAN-direct & Headscale), and the
  * lock pins a release with it: any other header is a stale or foreign package. */
-#if NOLI_MESH_ABI_VERSION != 2
-#error "noli_mesh.h is not mobile_c_abi 2. Run: node apps/mobile/modules/noli-mesh/scripts/mesh-core.mts fetch ios android"
+#if NOLI_MESH_ABI_VERSION != 3
+#error "noli_mesh.h is not mobile_c_abi 3. Run: node apps/mobile/modules/noli-mesh/scripts/mesh-core.mts fetch ios android"
 #endif
 
 #define ERR_LEN 256
@@ -76,6 +76,11 @@ static char *utf8_from_bytes(JNIEnv *env, jbyteArray bytes) {
 		return NULL;
 	}
 	return out;
+}
+
+static void secure_zero(void *ptr, size_t len) {
+	volatile unsigned char *p = (volatile unsigned char *)ptr;
+	while (len-- > 0) *p++ = 0;
 }
 
 static void zero_java_bytes(JNIEnv *env, jbyteArray array) {
@@ -332,15 +337,17 @@ JNIEXPORT jboolean JNICALL Java_codes_noli_mobile_mesh_NoliMeshNative_forwardedD
 
 SIMPLE_CALL(enable, noli_mesh_enable)
 SIMPLE_CALL(login, noli_mesh_login)
+SIMPLE_CALL(tailscaleSignOut, noli_mesh_tailscale_sign_out)
 SIMPLE_CALL(disconnect, noli_mesh_disconnect)
 SIMPLE_CALL(resume, noli_mesh_resume)
 SIMPLE_CALL(discover, noli_mesh_discover)
+SIMPLE_CALL(discoverLan, noli_mesh_discover_lan)
 /* Reset calls the open handle's protector on this (the worker) thread. */
 SIMPLE_CALL(reset, noli_mesh_reset)
 SIMPLE_CALL(acknowledgeStateReset, noli_mesh_acknowledge_state_reset)
 
-/* Calls that name one string id: a pairing transaction's request id, or a
- * paired server's instance id (forget). */
+/* Calls that name one string id: a pairing transaction's request id, a
+ * paired server's instance id (forget), or a control server URL / LAN snapshot. */
 #define REQUEST_CALL(java_name, c_call)                                                                  \
 	JNIEXPORT void JNICALL Java_codes_noli_mobile_mesh_NoliMeshNative_##java_name(                       \
 	    JNIEnv *env, jclass cls, jlong handle, jbyteArray request_id) {                                      \
@@ -353,9 +360,38 @@ SIMPLE_CALL(acknowledgeStateReset, noli_mesh_acknowledge_state_reset)
 		if (rc != NOLI_MESH_OK) throw_mesh(env, rc, err);                                            \
 	}
 
+REQUEST_CALL(setControlServer, noli_mesh_set_control_server)
+REQUEST_CALL(setLanPeers, noli_mesh_set_lan_peers)
 REQUEST_CALL(pairConfirm, noli_mesh_pair_confirm)
 REQUEST_CALL(pairCancel, noli_mesh_pair_cancel)
 REQUEST_CALL(forget, noli_mesh_forget)
+
+JNIEXPORT void JNICALL Java_codes_noli_mobile_mesh_NoliMeshNative_enableWithAuthKey(JNIEnv *env, jclass cls,
+                                                                                     jlong handle,
+                                                                                     jbyteArray auth_key) {
+	(void)cls;
+	char *key = utf8_from_bytes(env, auth_key);
+	if (key == NULL) {
+		zero_java_bytes(env, auth_key);
+		return;
+	}
+	size_t key_len = strlen(key);
+	char err[ERR_LEN] = {0};
+	int32_t rc = noli_mesh_enable_with_auth_key((noli_mesh_handle)handle, key, err, sizeof(err));
+	secure_zero(key, key_len);
+	free(key);
+	zero_java_bytes(env, auth_key);
+	if (rc != NOLI_MESH_OK) throw_mesh(env, rc, err);
+}
+
+JNIEXPORT void JNICALL Java_codes_noli_mobile_mesh_NoliMeshNative_setLanEnabled(JNIEnv *env, jclass cls,
+                                                                                 jlong handle,
+                                                                                 jboolean enabled) {
+	(void)cls;
+	char err[ERR_LEN] = {0};
+	int32_t rc = noli_mesh_set_lan_enabled((noli_mesh_handle)handle, enabled == JNI_TRUE ? 1 : 0, err, sizeof(err));
+	if (rc != NOLI_MESH_OK) throw_mesh(env, rc, err);
+}
 
 JNIEXPORT void JNICALL Java_codes_noli_mobile_mesh_NoliMeshNative_discardProtectedState(JNIEnv *env, jclass cls,
                                                                                           jbyteArray state_dir,

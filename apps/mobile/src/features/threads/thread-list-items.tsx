@@ -31,7 +31,9 @@ import {
   resolveThreadWorkingStartedAt,
   workingDurationShownMs,
 } from "@noli/client-runtime/state/models";
-import { type EnvironmentId, type EnvironmentMachineKind, type ThreadGroup } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@noli/contracts/environment";
+import type { ThreadGroup } from "@noli/contracts/orchestrationV2";
 import { toServerClock } from "@noli/client-runtime/clock";
 import type { SnoozePresetSetting } from "@noli/contracts/settings";
 import { canMarkThreadUnread } from "@noli/client-runtime/state/thread-selection";

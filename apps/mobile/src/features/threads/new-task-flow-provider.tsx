@@ -11,21 +11,15 @@ import { m, type MessageResolver } from "../../i18n/messages";
 import * as Dialog from "../../components/ui/Dialog";
 import React, { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProviderInstanceId,
-  ProviderOptionSelection,
-  RuntimeMode,
-  ServerProvider,
-} from "@noli/contracts";
-import {
-  CommandId,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
-  MessageId,
-  repositoryGroupingKeyOf,
-  ThreadId,
-} from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { ProviderOptionSelection } from "@noli/contracts/model";
+import type { ModelSelection } from "@noli/contracts/modelSelection";
+import type { ProviderInstanceId } from "@noli/contracts/providerInstance";
+import type { RuntimeMode } from "@noli/contracts/providerPolicy";
+import type { ServerProvider } from "@noli/contracts/server";
+import { CommandId, MessageId, ThreadId } from "@noli/contracts/baseSchemas";
+import { repositoryGroupingKeyOf } from "@noli/contracts/environment";
+import { DEFAULT_PROVIDER_INTERACTION_MODE } from "@noli/contracts/providerPolicy";
 import { messageThreadReferences } from "../../lib/thread-references";
 import { readServesThreadReferences } from "../../state/thread-references";
 import { isTriagePrompt, replaceTriagePlaybookLink } from "@noli/shared/triagePrompt";

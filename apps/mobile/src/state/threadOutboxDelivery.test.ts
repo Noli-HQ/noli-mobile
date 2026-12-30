@@ -13,9 +13,9 @@ import {
   EnvironmentId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
-} from "@noli/contracts";
+} from "@noli/contracts/baseSchemas";
+import { ProviderInstanceId } from "@noli/contracts/providerInstance";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach, beforeEach, vi } from "vite-plus/test";
 

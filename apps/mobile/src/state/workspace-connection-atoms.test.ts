@@ -6,7 +6,8 @@ import {
 } from "@noli/client-runtime/connection";
 import type { EnvironmentCatalogState } from "@noli/client-runtime/state/connections";
 import type { EnvironmentShellSummary } from "@noli/client-runtime/state/shell";
-import { EnvironmentId, type ServerConfig } from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { ServerConfig } from "@noli/contracts/server";
 import * as Option from "effect/Option";
 import { Atom, AtomRegistry } from "effect/reactivity";
 

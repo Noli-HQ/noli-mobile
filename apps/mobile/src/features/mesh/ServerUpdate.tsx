@@ -1,5 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { useIsFocused } from "@react-navigation/native";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";

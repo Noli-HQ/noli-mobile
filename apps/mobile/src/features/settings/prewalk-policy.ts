@@ -1,4 +1,5 @@
-import type { ModelSelection, PrewalkPolicy } from "@noli/contracts";
+import type { PrewalkPolicy } from "@noli/contracts/accountRouting";
+import type { ModelSelection } from "@noli/contracts/modelSelection";
 
 export type PrewalkSide = "from" | "into";
 

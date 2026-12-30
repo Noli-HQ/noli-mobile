@@ -1,4 +1,4 @@
-import type { AuthClientPresentationMetadata } from "@noli/contracts";
+import type { AuthClientPresentationMetadata } from "@noli/contracts/auth";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
 

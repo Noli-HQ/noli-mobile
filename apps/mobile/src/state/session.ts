@@ -6,9 +6,9 @@ import {
 import {
   type AuthEnvironmentScope,
   type AuthSessionState,
-  type EnvironmentId,
   sessionGrantsScope,
-} from "@noli/contracts";
+} from "@noli/contracts/auth";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useMemo } from "react";

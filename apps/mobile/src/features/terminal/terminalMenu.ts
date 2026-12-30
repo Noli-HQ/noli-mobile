@@ -1,5 +1,6 @@
 import { type KnownTerminalSession } from "@noli/client-runtime/state/terminal";
-import { DEFAULT_TERMINAL_ID, type ProjectScript } from "@noli/contracts";
+import type { ProjectScript } from "@noli/contracts/project";
+import { DEFAULT_TERMINAL_ID } from "@noli/contracts/terminal";
 import { fileBasename, isWindowsAbsolutePath } from "@noli/shared/path";
 import { projectScriptMenuLabel } from "@noli/shared/projectScriptsCopy";
 import { nextTerminalId } from "@noli/shared/terminalLabels";

@@ -4,7 +4,7 @@ import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
 import { sourceControlClients } from "@noli/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
-import type { PullRequestDetail, PullRequestMergeMethod } from "@noli/contracts";
+import type { PullRequestDetail, PullRequestMergeMethod } from "@noli/contracts/pullRequest";
 import { resolveProjectSettings } from "@noli/shared/projectSettings";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages, select, part, plural } from "gt-react-native";

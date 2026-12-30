@@ -7,7 +7,7 @@ import {
   PlatformEnvironmentRemovalError,
 } from "@noli/client-runtime/connection";
 import type { ConnectionPersistenceError } from "@noli/client-runtime/platform";
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

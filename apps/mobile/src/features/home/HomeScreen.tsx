@@ -17,7 +17,8 @@ import {
 import { pickableProjectGroups } from "@noli/client-runtime/state/project-grouping";
 import { threadSearchMatchKey } from "@noli/client-runtime/state/thread-search";
 import type { ThreadSelectionState } from "@noli/client-runtime/state/thread-selection";
-import { type EnvironmentId, type SidebarProjectGroupingMode } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { SidebarProjectGroupingMode } from "@noli/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import {
   use,

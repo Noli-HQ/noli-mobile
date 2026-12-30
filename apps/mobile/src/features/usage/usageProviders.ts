@@ -1,8 +1,6 @@
-import {
-  PROVIDER_DISPLAY_NAMES,
-  ProviderDriverKind,
-  type UsageProviderKind,
-} from "@noli/contracts";
+import { PROVIDER_DISPLAY_NAMES } from "@noli/contracts/model";
+import { ProviderDriverKind } from "@noli/contracts/providerInstance";
+import type { UsageProviderKind } from "@noli/contracts/usage";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { providerColors } from "./providerColors";
 

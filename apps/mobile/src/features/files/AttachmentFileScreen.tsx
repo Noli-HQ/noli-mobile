@@ -1,6 +1,6 @@
 import * as Dialog from "../../components/ui/Dialog";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId, ThreadId } from "@noli/contracts";
+import { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import { formatAttachmentSize } from "@noli/client-runtime/state/attachments";
 import * as Option from "effect/Option";
 import { useFormattingLocale } from "../../i18n/formattingLocale";

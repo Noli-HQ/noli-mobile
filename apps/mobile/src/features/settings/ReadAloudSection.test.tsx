@@ -1,10 +1,10 @@
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
 import {
   DEFAULT_READ_ALOUD_SETTINGS,
   EMPTY_SPEECH_SYNTHESIS_CATALOG,
-  EnvironmentId,
   READ_ALOUD_LABELS,
   type ReadAloudSettings,
-} from "@noli/contracts";
+} from "@noli/contracts/readAloud";
 import { AsyncResult } from "effect/reactivity";
 import * as Option from "effect/Option";
 import { act, type ReactNode } from "react";

@@ -1,13 +1,8 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadStructure } from "@noli/client-runtime/state/models";
-import type {
-  DockerAccessList,
-  DockerLane,
-  EnvironmentId,
-  ProjectId,
-  ScopedThreadRef,
-  ThreadId,
-} from "@noli/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { DockerAccessList, DockerLane } from "@noli/contracts/docker";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
 import { Atom } from "effect/reactivity";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 

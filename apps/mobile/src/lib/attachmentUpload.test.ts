@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { shouldRetryThreadOutboxDelivery } from "@noli/client-runtime/state/thread-outbox";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "@effect/vitest";

@@ -7,12 +7,9 @@ import {
   installEnvironmentSpeechModel,
   selectEnvironmentSpeechModel,
 } from "@noli/client-runtime/voice-input";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type EnvironmentSpeechModel,
-  type SpeechBenchmarkTier,
-} from "@noli/contracts";
+import { AuthSettingsWriteScope } from "@noli/contracts/auth";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { EnvironmentSpeechModel, SpeechBenchmarkTier } from "@noli/contracts/speech";
 import { chooseSetupSpeechModel, speechModelDownloadPercent } from "@noli/shared/speech";
 import { AsyncResult } from "effect/reactivity";
 import { type ReactNode, useEffect, useState } from "react";

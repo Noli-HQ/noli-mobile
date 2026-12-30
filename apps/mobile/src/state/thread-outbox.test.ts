@@ -2,16 +2,16 @@ import { describe, expect, it } from "@effect/vitest";
 import { EnvironmentNotRegisteredError } from "@noli/client-runtime/connection";
 import { isTransportConnectionErrorMessage } from "@noli/client-runtime/errors";
 import { EnvironmentRpcUnavailableError } from "@noli/client-runtime/rpc";
+import { EnvironmentAuthorizationError } from "@noli/contracts/auth";
 import {
   CommandId,
-  EnvironmentAuthorizationError,
   EnvironmentId,
   MessageId,
-  OrchestrationDispatchCommandError,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
-} from "@noli/contracts";
+} from "@noli/contracts/baseSchemas";
+import { OrchestrationDispatchCommandError } from "@noli/contracts/orchestrationDispatch";
+import { ProviderInstanceId } from "@noli/contracts/providerInstance";
 import { AtomRegistry } from "effect/reactivity";
 import * as RpcClientError from "effect/rpc/RpcClientError";
 import * as Socket from "effect/socket/Socket";

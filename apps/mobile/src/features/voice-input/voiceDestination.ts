@@ -1,14 +1,14 @@
 import { msg } from "gt-react-native";
 
 import { m } from "../../i18n/messages";
+import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { VoiceTranscriptionDestination } from "@noli/contracts/settings";
 import {
-  AuthOrchestrationOperateScope,
   type CloudSpeechModelId,
   type CloudSpeechProvider,
-  type EnvironmentId,
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-  type VoiceTranscriptionDestination,
-} from "@noli/contracts";
+} from "@noli/contracts/speech";
 import {
   getEnvironmentSpeechModels,
   getCloudSpeechKeys,

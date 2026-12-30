@@ -6,7 +6,9 @@ import {
   type ObservedPullRequestStatus,
 } from "@noli/client-runtime/state/pull-requests";
 import { threadPullRequestKeyOf } from "@noli/client-runtime/thread-pull-requests";
-import type { EnvironmentId, PullRequestSummary, ThreadPullRequestLink } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { PullRequestSummary } from "@noli/contracts/pullRequest";
+import type { ThreadPullRequestLink } from "@noli/contracts/threadPullRequest";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import { rememberBounded } from "./thread-pr-presentation";

@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { CHATGPT_USAGE_URL } from "@noli/shared/usageLimits";
 import { collectExternalUsageLinks } from "@noli/shared/usageLimitsCopy";
 import { T, useMessages, Var } from "gt-react-native";

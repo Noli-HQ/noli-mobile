@@ -12,7 +12,8 @@ import {
   type WorkflowRunNode,
   type WorkflowRunTone,
 } from "@noli/client-runtime/workflows";
-import type { EnvironmentId, WorkflowRunsSnapshot } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { WorkflowRunsSnapshot } from "@noli/contracts/workflow";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";

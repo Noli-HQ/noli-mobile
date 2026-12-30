@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { AssetResource, EnvironmentId } from "@noli/contracts";
+import type { AssetResource } from "@noli/contracts/assets";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";

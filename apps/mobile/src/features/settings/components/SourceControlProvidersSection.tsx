@@ -11,7 +11,8 @@ import {
   type SourceControlHostCredentials,
   type SourceControlHostSettings,
 } from "@noli/client-runtime/source-control-clients";
-import type { EnvironmentId, SettingsSecretValue } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { SettingsSecretValue } from "@noli/contracts/settingsSecretValue";
 import * as Option from "effect/Option";
 import { useNavigation } from "@react-navigation/native";
 import { msg, useGT, useMessages } from "gt-react-native";

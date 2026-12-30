@@ -1,8 +1,5 @@
-import {
-  AuthOrchestrationOperateScope,
-  EnvironmentId,
-  type AuthSessionState,
-} from "@noli/contracts";
+import { AuthOrchestrationOperateScope, type AuthSessionState } from "@noli/contracts/auth";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";

@@ -13,7 +13,7 @@ import type {
   PullRequestComment,
   PullRequestReaction,
   PullRequestReactionContent,
-} from "@noli/contracts";
+} from "@noli/contracts/pullRequest";
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT, useLocale, useMessages } from "gt-react-native";
 import { useState } from "react";

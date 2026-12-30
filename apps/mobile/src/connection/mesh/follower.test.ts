@@ -5,7 +5,7 @@ import {
   EnvironmentRegistry,
   type PlatformConnectionRegistration,
 } from "@noli/client-runtime/connection";
-import { EnvironmentId } from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Fiber from "effect/Fiber";

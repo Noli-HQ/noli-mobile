@@ -1,4 +1,4 @@
-import type { UsageModelFilter } from "@noli/contracts";
+import type { UsageModelFilter } from "@noli/contracts/usage";
 import * as Equal from "effect/Equal";
 import type { AsyncResult } from "effect/reactivity";
 

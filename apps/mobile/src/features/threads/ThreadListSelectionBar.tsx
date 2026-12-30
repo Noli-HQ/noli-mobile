@@ -15,7 +15,7 @@ import {
   type BulkThreadActionsPlan,
   type ThreadSelectionState,
 } from "@noli/client-runtime/state/thread-selection";
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import type { SnoozePresetSetting } from "@noli/contracts/settings";
 import * as Haptics from "expo-haptics";
 import { part, plural, useGT, useMessages } from "gt-react-native";

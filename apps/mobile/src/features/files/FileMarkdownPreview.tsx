@@ -1,5 +1,5 @@
 import { settlePromise } from "@noli/client-runtime/state/runtime";
-import type { EnvironmentId, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import { resolveMobileMarkdownMediaSource } from "../../lib/markdownMediaSource";
 import { isThirdPartyMediaUrl } from "../../lib/thirdPartyMedia";
 import { getBrowseDirectoryPath } from "@noli/client-runtime/state/projects";

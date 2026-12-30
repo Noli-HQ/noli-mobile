@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 
 import { appAtomRegistry } from "./atom-registry";
 import { threadOutboxManager, threadOutboxStorage } from "./thread-outbox";

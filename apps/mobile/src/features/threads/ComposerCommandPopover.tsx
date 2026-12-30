@@ -2,14 +2,10 @@ import {
   resolveProviderSkillSourceKind,
   type ProviderSkillSourceKind,
 } from "@noli/client-runtime/providerSkills";
-import type {
-  EnvironmentId,
-  EnvironmentMachineKind,
-  PullRequestContextMetadata,
-  ScopedThreadRef,
-  ServerProviderSkill,
-  ServerProviderSlashCommand,
-} from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { PullRequestContextMetadata } from "@noli/contracts/composerContext";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@noli/contracts/environment";
+import type { ServerProviderSkill, ServerProviderSlashCommand } from "@noli/contracts/server";
 import type { ComposerTriggerKind } from "@noli/shared/composerTrigger";
 import { formatProviderSkillDisplayName } from "@noli/shared/inlineSkills";
 import { msg, useMessages } from "gt-react-native";

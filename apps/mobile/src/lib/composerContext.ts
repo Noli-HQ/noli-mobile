@@ -12,16 +12,16 @@ import {
   collectAssistantCitations,
   expandAssistantCitationsForProvider,
 } from "@noli/shared/assistantCitations";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@noli/contracts/chatAttachment";
 import {
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   COMPOSER_CONTEXT_MAX_RECORDS,
   ComposerContextId,
   type ComposerContextRecord,
   OrchestrationMessageContext,
-  type ServerProviderSkill,
   type EnvironmentContextRecord,
-  type EnvironmentId,
-} from "@noli/contracts";
+} from "@noli/contracts/composerContext";
+import type { ServerProviderSkill } from "@noli/contracts/server";
 import * as Schema from "effect/Schema";
 import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,

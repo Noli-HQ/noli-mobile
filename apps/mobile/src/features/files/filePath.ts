@@ -1,4 +1,4 @@
-import type { FilesystemEntryMetadata } from "@noli/contracts";
+import type { FilesystemEntryMetadata } from "@noli/contracts/filesystem";
 import { filePreviewDelimiter } from "@noli/shared/delimitedPreview";
 import { joinPath, resolveMarkdownLinkPath, resolvePathLinkTarget } from "@noli/shared/fileLinks";
 import { isWorkspaceAudioPreviewPath, isWorkspaceVideoPreviewPath } from "@noli/shared/filePreview";

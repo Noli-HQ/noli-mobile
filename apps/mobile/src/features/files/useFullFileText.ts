@@ -1,4 +1,5 @@
-import type { AssetResource, EnvironmentId, ThreadId } from "@noli/contracts";
+import type { AssetResource } from "@noli/contracts/assets";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";

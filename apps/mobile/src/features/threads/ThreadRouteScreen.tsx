@@ -35,14 +35,11 @@ import {
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  isProviderNativeSubagentThread,
-  MessageId,
-  type RunId,
-  ThreadId,
-  type ProjectScript,
-} from "@noli/contracts";
+} from "@noli/contracts/auth";
+import { EnvironmentId, MessageId, type RunId, ThreadId } from "@noli/contracts/baseSchemas";
+import { isProviderNativeSubagentThread } from "@noli/contracts/orchestrationV2";
+import type { ProjectScript } from "@noli/contracts/project";
+import { DEFAULT_SERVER_SETTINGS } from "@noli/contracts/settings";
 import {
   projectScriptCwd,
   projectScriptRuntimeEnv,

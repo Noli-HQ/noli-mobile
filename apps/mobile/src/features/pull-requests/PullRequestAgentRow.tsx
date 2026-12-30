@@ -1,4 +1,4 @@
-import type { PullRequestDetail } from "@noli/contracts";
+import type { PullRequestDetail } from "@noli/contracts/pullRequest";
 import { Menu } from "../../components/ui/Menu";
 import { PullRequestCardRow } from "./PullRequestControls";
 import type { PullRequestAgentTask } from "@noli/client-runtime/pull-request-agent-tasks";

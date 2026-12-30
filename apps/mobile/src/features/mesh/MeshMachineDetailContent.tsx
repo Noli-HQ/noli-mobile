@@ -7,11 +7,9 @@ import {
 } from "@noli/client-runtime/connection";
 import { errorDisplayMessage } from "@noli/client-runtime/errors";
 import { settlePromise, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
-import {
-  AuthOrchestrationReadScope,
-  resolveEnvironmentMachineKind,
-  type EnvironmentId,
-} from "@noli/contracts";
+import { AuthOrchestrationReadScope } from "@noli/contracts/auth";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@noli/contracts/server";
 import { useNavigation } from "@react-navigation/native";
 import { AsyncResult } from "effect/reactivity";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";

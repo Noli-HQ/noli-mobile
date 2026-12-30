@@ -1,4 +1,5 @@
-import type { DockerLane, EnvironmentId, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { DockerLane } from "@noli/contracts/docker";
 import { Atom } from "effect/reactivity";
 
 import { appAtomRegistry } from "../../state/atom-registry";

@@ -11,14 +11,10 @@ import {
   makeUnconfirmedSideChatForks,
   sideChatHasStarted,
 } from "@noli/client-runtime/unconfirmed-side-chat-fork";
-import {
-  CommandId,
-  MessageId,
-  ThreadId,
-  type ModelSelection,
-  type RuntimeMode,
-  type ScopedThreadRef,
-} from "@noli/contracts";
+import { CommandId, MessageId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
+import type { ModelSelection } from "@noli/contracts/modelSelection";
+import type { RuntimeMode } from "@noli/contracts/providerPolicy";
 import * as SecureStore from "expo-secure-store";
 import { msg, useGT } from "gt-react-native";
 import { m } from "../../i18n/messages";

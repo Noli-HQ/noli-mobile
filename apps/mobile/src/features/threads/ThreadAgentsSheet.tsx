@@ -9,14 +9,13 @@ import {
   type ThreadTurnSubagents,
 } from "@noli/client-runtime/state/thread-subagents";
 import type { SubagentWorkflowGroup } from "@noli/client-runtime/state/subagentRuntime";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import {
   isOrchestrationV2WorkActive,
-  type EnvironmentId,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
-  type ThreadId,
-} from "@noli/contracts";
+} from "@noli/contracts/orchestrationV2";
 import { deriveSubagentElapsedMs } from "@noli/shared/orchestrationTiming";
 import { formatDuration } from "@noli/shared/orchestrationTimingCopy";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";

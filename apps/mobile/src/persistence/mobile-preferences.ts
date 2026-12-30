@@ -1,5 +1,5 @@
 import { ThreadSwipePreferences } from "@noli/client-runtime/state/thread-list";
-import { ReadAloudSettings } from "@noli/contracts";
+import { ReadAloudSettings } from "@noli/contracts/readAloud";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -18,16 +18,11 @@ import {
   HostPressureDismissal,
   type HostPressureDismissals,
 } from "@noli/client-runtime/host-pressure-dismissals";
-import {
-  EnvironmentId,
-  IssueInvolvement,
-  IssueListSort,
-  IssueListState,
-  ProjectId,
-  type ProviderInstanceId,
-  PullRequestMergeMethod,
-  type SidebarProjectGroupingMode,
-} from "@noli/contracts";
+import { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
+import { IssueInvolvement, IssueListSort, IssueListState } from "@noli/contracts/issue";
+import type { ProviderInstanceId } from "@noli/contracts/providerInstance";
+import { PullRequestMergeMethod } from "@noli/contracts/pullRequest";
+import type { SidebarProjectGroupingMode } from "@noli/contracts/settings";
 import { ToolCallVisibility } from "@noli/contracts/settings";
 import type { AndroidNavigationStyle } from "../lib/androidNavigationStyle";
 import type { MobileFontId, MobileMonoFontId } from "../lib/fontFamilies";

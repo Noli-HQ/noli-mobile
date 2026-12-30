@@ -7,7 +7,7 @@ import {
   type EnvironmentShellState,
 } from "@noli/client-runtime/state/shell";
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 

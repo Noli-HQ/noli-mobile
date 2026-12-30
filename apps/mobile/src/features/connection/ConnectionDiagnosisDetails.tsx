@@ -7,7 +7,7 @@ import {
   presentConnectionDiagnosis,
   type EnvironmentPresentation,
 } from "@noli/client-runtime/connection";
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import Constants from "expo-constants";
 import { AsyncResult } from "effect/reactivity";
 import { View } from "react-native";

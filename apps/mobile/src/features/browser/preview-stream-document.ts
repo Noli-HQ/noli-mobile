@@ -1,5 +1,5 @@
 import type { DeviceHubAccess } from "@noli/client-runtime/device/hub-access";
-import type { PreviewStreamHostSetup } from "@noli/contracts";
+import type { PreviewStreamHostSetup } from "@noli/contracts/preview";
 import type {
   PreviewStreamControl,
   PreviewStreamDownload,

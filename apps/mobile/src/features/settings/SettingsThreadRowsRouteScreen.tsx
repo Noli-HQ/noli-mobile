@@ -30,7 +30,8 @@ import {
   previewThreads,
   seededPreviewRandom,
 } from "@noli/client-runtime/thread-row-preview-threads";
-import { EnvironmentId, ProviderDriverKind, ProviderInstanceId } from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@noli/contracts/providerInstance";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import { useState, type ReactNode } from "react";

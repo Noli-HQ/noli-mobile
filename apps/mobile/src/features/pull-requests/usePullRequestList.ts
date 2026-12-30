@@ -11,7 +11,8 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
-import type { EnvironmentId, PullRequestDiffStat, PullRequestListInput } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { PullRequestDiffStat, PullRequestListInput } from "@noli/contracts/pullRequest";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";

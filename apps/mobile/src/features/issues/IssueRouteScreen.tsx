@@ -13,7 +13,7 @@ import type {
   IssueReaction,
   IssueState,
   IssueSummary,
-} from "@noli/contracts";
+} from "@noli/contracts/issue";
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT, useMessages, Var, plural, part } from "gt-react-native";
 import { useContext, useState } from "react";

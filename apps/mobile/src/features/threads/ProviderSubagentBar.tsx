@@ -2,7 +2,8 @@ import {
   formatProviderSubagentStatus,
   type ProviderSubagentStatus,
 } from "@noli/client-runtime/state/thread-execution";
-import { isOrchestrationV2WorkActive, type EnvironmentId, type ThreadId } from "@noli/contracts";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
+import { isOrchestrationV2WorkActive } from "@noli/contracts/orchestrationV2";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";

@@ -3,10 +3,10 @@ import { sessionDeniesScope } from "@noli/client-runtime/state/session";
 import {
   AuthOrchestrationOperateScope,
   type AuthSessionState,
-  type EnvironmentId,
-  type ServerConfig,
   sessionGrantsScope,
-} from "@noli/contracts";
+} from "@noli/contracts/auth";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { ServerConfig } from "@noli/contracts/server";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 export interface ThreadRowPermissions {

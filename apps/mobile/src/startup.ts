@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import { AsyncResult } from "effect/reactivity";
 import { Dimensions, Platform } from "react-native";
 

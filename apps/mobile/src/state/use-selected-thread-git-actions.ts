@@ -14,8 +14,8 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   EnvironmentAuthorizationError,
-  type GitRunStackedActionResult,
-} from "@noli/contracts";
+} from "@noli/contracts/auth";
+import type { GitRunStackedActionResult } from "@noli/contracts/git";
 import { sanitizeFeatureBranchName } from "@noli/shared/git";
 import * as Cause from "effect/Cause";
 import { msg } from "gt-react-native";

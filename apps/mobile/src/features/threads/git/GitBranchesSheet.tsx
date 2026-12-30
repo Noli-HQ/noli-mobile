@@ -1,4 +1,4 @@
-import { trimAsciiWhitespace } from "@noli/contracts";
+import { trimAsciiWhitespace } from "@noli/contracts/baseSchemas";
 import { sanitizeFeatureBranchName } from "@noli/shared/git";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useGT } from "gt-react-native";

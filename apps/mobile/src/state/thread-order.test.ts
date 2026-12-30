@@ -1,5 +1,5 @@
 import type { EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
-import { EnvironmentId, ThreadId } from "@noli/contracts";
+import { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import type { Atom } from "effect/reactivity";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 

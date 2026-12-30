@@ -4,28 +4,21 @@ import { T, useGT, useLocale, useMessages, plural, part } from "gt-react-native"
 import * as Dialog from "../../components/ui/Dialog";
 import { createV5StackNavigator as createNativeStackNavigator } from "../../native/createV5StackNavigator";
 import { useSheetStackOptions } from "../layout/nested-stacks";
-import {
-  AUTO_EFFORT_CHOICE_ID,
-  AuthSettingsWriteScope,
-  DEFAULT_SERVER_SETTINGS,
-  ProviderInstanceId,
-} from "@noli/contracts";
+import { AuthSettingsWriteScope } from "@noli/contracts/auth";
+import { AUTO_EFFORT_CHOICE_ID } from "@noli/contracts/autoSelection";
+import { ProviderInstanceId } from "@noli/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS } from "@noli/contracts/settings";
 import {
   modelFavoriteChanges,
   modelPreferencesMigrationPatch,
   resolveModelFavoriteSlug,
   resolveModelPreferences,
 } from "@noli/shared/serverSettings";
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProjectId,
-  ProviderOptionDescriptor,
-  ProviderOptionSelection,
-  RuntimeMode,
-  ServerSettings,
-  ThreadId,
-} from "@noli/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@noli/contracts/model";
+import type { ModelSelection } from "@noli/contracts/modelSelection";
+import type { RuntimeMode } from "@noli/contracts/providerPolicy";
+import type { ServerSettings } from "@noli/contracts/settings";
 import type { LegendListRenderItemProps } from "@legendapp/list/react-native";
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";

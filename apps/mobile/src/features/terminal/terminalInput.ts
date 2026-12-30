@@ -1,4 +1,4 @@
-import type { ExecutionEnvironmentPlatformOs } from "@noli/contracts";
+import type { ExecutionEnvironmentPlatformOs } from "@noli/contracts/environment";
 
 export type PendingModifier = "ctrl" | "meta";
 export type HostPlatform = "mac" | "linux" | "windows" | "unknown";

@@ -1,17 +1,17 @@
 import { accountSwitchedRunIds, type TimelineSourceRun } from "@noli/client-runtime/handoff";
 import type { EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
 import { selectionLabel } from "../../lib/modelIdentity";
+import type { RunId } from "@noli/contracts/baseSchemas";
+import type { ModelSelection } from "@noli/contracts/modelSelection";
 import type {
-  ModelSelection,
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2PrewalkEndReason,
   OrchestrationV2Rollover,
   OrchestrationV2RunFallback,
   OrchestrationV2RunPrewalk,
-  ProviderInstanceId,
-  RunId,
-  ServerProvider,
-} from "@noli/contracts";
+} from "@noli/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@noli/contracts/providerInstance";
+import type { ServerProvider } from "@noli/contracts/server";
 import { msg, select } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";

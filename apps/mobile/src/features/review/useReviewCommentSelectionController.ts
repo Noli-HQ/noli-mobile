@@ -6,7 +6,7 @@ import * as Arr from "effect/Array";
 import { pipe } from "effect/Function";
 import * as Result from "effect/Result";
 
-import type { EnvironmentId, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { appendReviewCommentToDraft } from "../../state/use-thread-composer-state";
 import {

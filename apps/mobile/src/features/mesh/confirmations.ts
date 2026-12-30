@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { msg } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";

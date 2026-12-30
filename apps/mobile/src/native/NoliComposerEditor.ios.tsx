@@ -1,5 +1,5 @@
 import { PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES } from "@noli/client-runtime/text-paste";
-import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@noli/contracts";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@noli/contracts/chatAttachment";
 import { collectComposerInlineTokens } from "@noli/shared/composerInlineTokens";
 import { markdownMathRanges } from "@noli/shared/markdownMath";
 import { fileDisplayName } from "@noli/shared/path";

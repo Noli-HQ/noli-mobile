@@ -7,7 +7,7 @@ import {
   createEnvironmentPresentationAtoms,
   createEnvironmentSummaryAtoms,
 } from "@noli/client-runtime/state/presentation";
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { Atom } from "effect/reactivity";
 
 import { environmentCatalog } from "../connection/catalog";

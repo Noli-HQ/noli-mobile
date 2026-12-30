@@ -4,7 +4,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
-import { AuthFilesystemWriteScope, type EnvironmentId } from "@noli/contracts";
+import { AuthFilesystemWriteScope } from "@noli/contracts/auth";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { AsyncResult } from "effect/reactivity";
 import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@noli/shared/proposedPlanText";
 import { useGT } from "gt-react-native";

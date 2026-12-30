@@ -8,12 +8,9 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
-import type {
-  DockerApprovalAnswer,
-  DockerApprovalDetail,
-  RuntimeRequestId,
-  ScopedThreadRef,
-} from "@noli/contracts";
+import type { RuntimeRequestId } from "@noli/contracts/baseSchemas";
+import type { DockerApprovalAnswer, DockerApprovalDetail } from "@noli/contracts/docker";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { type ReactNode, useState } from "react";
 import * as Clipboard from "expo-clipboard";

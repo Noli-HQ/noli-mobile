@@ -5,9 +5,9 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
-  type EnvironmentId,
-  type FriendsState,
-} from "@noli/contracts";
+} from "@noli/contracts/auth";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { FriendsState } from "@noli/contracts/friends";
 import { useIsFocused } from "@react-navigation/native";
 import { AsyncResult } from "effect/reactivity";
 import * as Option from "effect/Option";

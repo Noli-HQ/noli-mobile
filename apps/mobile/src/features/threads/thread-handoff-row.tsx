@@ -13,15 +13,15 @@ import {
   resolveProviderInstanceDisplayName,
   shouldShowInstanceBadge,
 } from "@noli/client-runtime/state/provider-instance-display";
-import { resolveEnvironmentMachineKind } from "@noli/contracts";
+import { resolveEnvironmentMachineKind } from "@noli/contracts/server";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { ModelSelection } from "@noli/contracts/modelSelection";
 import type {
-  EnvironmentId,
-  ModelSelection,
   OrchestrationV2ModelSwitch,
   OrchestrationV2ProjectedTurnItem,
-  ProviderInstanceId,
-  ServerProvider,
-} from "@noli/contracts";
+} from "@noli/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@noli/contracts/providerInstance";
+import type { ServerProvider } from "@noli/contracts/server";
 import { Atom } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import { useMemo } from "react";

@@ -1,7 +1,7 @@
-import { AuthFilesystemReadScope } from "@noli/contracts";
+import { AuthFilesystemReadScope } from "@noli/contracts/auth";
 import { readEnvironmentScope } from "../../state/session";
 import { executeAtomQuery } from "@noli/client-runtime/state/runtime";
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import {
   isWorkspaceBrowserPreviewPath,
   isWorkspaceImagePreviewPath,

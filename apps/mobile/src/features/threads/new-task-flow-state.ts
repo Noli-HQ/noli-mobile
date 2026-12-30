@@ -1,6 +1,6 @@
 import type { EnvironmentConnectionPhase } from "@noli/client-runtime/connection";
 import type { EnvironmentShellStatus } from "@noli/client-runtime/state/shell";
-import type { EnvironmentId, ProjectId } from "@noli/contracts";
+import type { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
 import { Atom } from "effect/reactivity";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";

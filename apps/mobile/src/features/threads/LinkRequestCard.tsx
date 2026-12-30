@@ -15,11 +15,9 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
-import type {
-  AuthMcpClientAccess,
-  EnvironmentId,
-  OrchestrationV2ProjectedTurnItem,
-} from "@noli/contracts";
+import type { AuthMcpClientAccess } from "@noli/contracts/auth";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@noli/contracts/orchestrationV2";
 import { msg, T, useGT, useMessages, Var } from "gt-react-native";
 import { useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View, type ColorValue } from "react-native";

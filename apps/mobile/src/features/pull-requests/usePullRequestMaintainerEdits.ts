@@ -5,7 +5,7 @@ import {
   type MaintainerEditsChoice,
 } from "@noli/client-runtime/pull-request-editing";
 import { squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
-import type { PullRequestDetail } from "@noli/contracts";
+import type { PullRequestDetail } from "@noli/contracts/pullRequest";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";

@@ -12,7 +12,8 @@ import {
   type PreviewStreamInput,
   type PreviewStreamSelectMenu,
 } from "@noli/client-runtime/preview/server-browser-stream";
-import type { EnvironmentId, PreviewStreamHostSetup } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { PreviewStreamHostSetup } from "@noli/contracts/preview";
 import {
   useEffectEvent,
   useImperativeHandle,

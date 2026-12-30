@@ -9,7 +9,7 @@ import type {
   PullRequestAction,
   PullRequestDetail,
   PullRequestUpdateMethod,
-} from "@noli/contracts";
+} from "@noli/contracts/pullRequest";
 import { useGT, useMessages, select } from "gt-react-native";
 import { useRef, useState } from "react";
 import { composerPullRequests } from "../../state/pull-requests";

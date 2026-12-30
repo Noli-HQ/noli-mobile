@@ -1,8 +1,5 @@
-import {
-  AuthOrchestrationOperateScope,
-  EnvironmentAuthorizationError,
-  EnvironmentId,
-} from "@noli/contracts";
+import { AuthOrchestrationOperateScope, EnvironmentAuthorizationError } from "@noli/contracts/auth";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import { AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "@effect/vitest";

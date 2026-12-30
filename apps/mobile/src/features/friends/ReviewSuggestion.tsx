@@ -1,4 +1,5 @@
-import type { EnvironmentId, GuestShareId, ThreadGuestMessage, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, GuestShareId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { ThreadGuestMessage } from "@noli/contracts/guestShare";
 import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { View } from "react-native";

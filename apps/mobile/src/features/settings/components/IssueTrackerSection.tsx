@@ -8,12 +8,8 @@ import {
   issueTrackerSummary,
 } from "@noli/client-runtime/state/issue-trackers";
 import { squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  IssueTrackerConnection,
-  IssueTrackerConnectionList,
-  ProjectId,
-} from "@noli/contracts";
+import type { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
+import type { IssueTrackerConnection, IssueTrackerConnectionList } from "@noli/contracts/issue";
 import { AsyncResult } from "effect/reactivity";
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";

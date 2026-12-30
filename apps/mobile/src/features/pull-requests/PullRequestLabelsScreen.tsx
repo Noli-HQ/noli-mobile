@@ -12,7 +12,7 @@ import {
   selectionChanges,
   toggleSelection,
 } from "@noli/client-runtime/pull-request-selection";
-import type { PullRequestLabelCandidate } from "@noli/contracts";
+import type { PullRequestLabelCandidate } from "@noli/contracts/pullRequest";
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT } from "gt-react-native";
 import { useEffect, useState } from "react";

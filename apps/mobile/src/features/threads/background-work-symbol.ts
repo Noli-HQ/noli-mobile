@@ -1,5 +1,5 @@
 import type { PendingBackgroundWorkItem } from "@noli/client-runtime/state/thread-execution";
-import type { OrchestrationV2Notification } from "@noli/contracts";
+import type { OrchestrationV2Notification } from "@noli/contracts/orchestrationV2";
 
 import type { AppSymbolName } from "../../components/ui/AppSymbol";
 

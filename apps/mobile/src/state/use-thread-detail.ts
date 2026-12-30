@@ -2,12 +2,9 @@ import { useAtomValue } from "@effect/atom-react";
 import type { PendingThreadRequests } from "@noli/client-runtime/state/thread-requests";
 import type { EnvironmentThreadStructure } from "@noli/client-runtime/state/models";
 import type { EnvironmentThread } from "@noli/client-runtime/state/shell";
-import type {
-  EnvironmentId,
-  OrchestrationV2ThreadProjection,
-  ScopedThreadRef,
-  ThreadId,
-} from "@noli/contracts";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
+import type { OrchestrationV2ThreadProjection } from "@noli/contracts/orchestrationV2";
 import { Atom } from "effect/reactivity";
 
 import { environmentThreadDetails, useEnvironmentThread } from "./threads";

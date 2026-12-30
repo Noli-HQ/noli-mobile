@@ -1,5 +1,5 @@
 import { threadPullRequestLinkMode } from "@noli/client-runtime/thread-pull-request-compatibility";
-import type { PullRequestDetail } from "@noli/contracts";
+import type { PullRequestDetail } from "@noli/contracts/pullRequest";
 import { sourceControlClients } from "@noli/client-runtime/source-control-clients";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";

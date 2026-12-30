@@ -1,6 +1,6 @@
 import type { AtomCommandResult } from "@noli/client-runtime/state/runtime";
 import type { VcsRef } from "@noli/client-runtime/state/vcs";
-import { EnvironmentId } from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";

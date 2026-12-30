@@ -1,4 +1,5 @@
-import type { AssetResource, EnvironmentId } from "@noli/contracts";
+import type { AssetResource } from "@noli/contracts/assets";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 
 import type { FileBackedComposerAttachment } from "../../lib/composerImages";
 import type { AttachPreviewFile, MediaActionsSource } from "../../lib/mediaActionsSource";

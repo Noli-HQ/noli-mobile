@@ -1,5 +1,6 @@
 import { createReviewEnvironmentAtoms } from "@noli/client-runtime/state/review";
-import type { EnvironmentId, ReviewDiffPreviewSource } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { ReviewDiffPreviewSource } from "@noli/contracts/review";
 import * as Effect from "effect/Effect";
 import { Atom } from "effect/reactivity";
 

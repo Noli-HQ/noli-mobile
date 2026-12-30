@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 

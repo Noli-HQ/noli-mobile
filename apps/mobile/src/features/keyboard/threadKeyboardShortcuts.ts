@@ -1,5 +1,5 @@
 import type { EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
-import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@noli/contracts";
+import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@noli/contracts/keybindings";
 
 import type { PendingNewTask } from "../../state/pending-new-tasks-model";
 import type { ThreadListRowItem } from "../threads/threadList";

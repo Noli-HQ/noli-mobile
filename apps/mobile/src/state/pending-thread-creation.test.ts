@@ -3,10 +3,10 @@ import {
   EnvironmentId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   RunId,
   ThreadId,
-} from "@noli/contracts";
+} from "@noli/contracts/baseSchemas";
+import { ProviderInstanceId } from "@noli/contracts/providerInstance";
 import { isThreadWorking } from "@noli/client-runtime/state/thread-inbox";
 import { describe, expect, it } from "vite-plus/test";
 

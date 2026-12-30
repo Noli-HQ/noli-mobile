@@ -1,5 +1,5 @@
 import { reviewGuideState } from "@noli/client-runtime/review-guide-tour";
-import type { PullRequestReviewGuideResult } from "@noli/contracts";
+import type { PullRequestReviewGuideResult } from "@noli/contracts/pullRequestReviewGuide";
 import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../../i18n/messages";

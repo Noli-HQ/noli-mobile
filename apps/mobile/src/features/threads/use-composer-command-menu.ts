@@ -1,12 +1,8 @@
 import { threadPullRequestKeyOf } from "@noli/client-runtime/thread-pull-requests";
 import * as Dialog from "../../components/ui/Dialog";
-import type {
-  EnvironmentId,
-  ProjectId,
-  ServerProvider,
-  ThreadId,
-  ThreadPullRequestLink,
-} from "@noli/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { ServerProvider } from "@noli/contracts/server";
+import type { ThreadPullRequestLink } from "@noli/contracts/threadPullRequest";
 import {
   type ComposerEnvironmentCandidate,
   type ComposerProjectCandidate,
@@ -20,7 +16,7 @@ import { useVisibleThreadShells } from "../../state/entities";
 const EMPTY_ENVIRONMENTS: ReadonlyArray<ComposerEnvironmentCandidate> = [];
 const EMPTY_PROJECTS: ReadonlyArray<ComposerProjectCandidate> = [];
 const NO_LINKED_ENVIRONMENTS: ReadonlyMap<EnvironmentId, string> = new Map();
-import { COMPOSER_CONTEXT_MAX_RECORDS } from "@noli/contracts";
+import { COMPOSER_CONTEXT_MAX_RECORDS } from "@noli/contracts/composerContext";
 import {
   formatComposerContextReference,
   isInsideMarkdownCode,

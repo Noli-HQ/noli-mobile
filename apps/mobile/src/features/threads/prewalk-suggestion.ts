@@ -4,14 +4,10 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@noli/client-runtime/state/runtime";
-import type {
-  ChatAttachment,
-  MessageId,
-  OrchestrationMessageContext,
-  OrchestrationV2Run,
-  RunId,
-  ThreadId,
-} from "@noli/contracts";
+import type { MessageId, RunId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { ChatAttachment } from "@noli/contracts/chatAttachment";
+import type { OrchestrationMessageContext } from "@noli/contracts/composerContext";
+import type { OrchestrationV2Run } from "@noli/contracts/orchestrationV2";
 
 export interface PrewalkSuggestion {
   readonly runId: RunId;

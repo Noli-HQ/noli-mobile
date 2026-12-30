@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { runAtomCommand } from "@noli/client-runtime/state/runtime";
 import { refreshUsageLimits } from "@noli/client-runtime/state/usage";
 import { Atom, type AtomRegistry } from "effect/reactivity";

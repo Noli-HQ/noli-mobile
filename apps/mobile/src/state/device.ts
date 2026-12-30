@@ -1,6 +1,6 @@
 import { createDeviceEnvironmentAtoms } from "@noli/client-runtime/state/device";
 import { resolveDeviceHubAccess } from "@noli/client-runtime/state/deviceHubAccess";
-import type { EnvironmentId, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";

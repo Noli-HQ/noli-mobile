@@ -3,7 +3,7 @@ import {
   pullRequestStackMergeScope,
 } from "@noli/client-runtime/pull-request-stack";
 import type { ChangeRequestTerminology } from "@noli/client-runtime/source-control-clients";
-import type { PullRequestStack } from "@noli/contracts";
+import type { PullRequestStack } from "@noli/contracts/pullRequest";
 import { msg, select } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";

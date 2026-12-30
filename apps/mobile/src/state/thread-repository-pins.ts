@@ -4,7 +4,7 @@ import {
   unpinThreadRepository,
   type PinnedThreadRepository,
 } from "@noli/client-runtime/state/thread-repositories";
-import type { ScopedThreadRef } from "@noli/contracts";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
 import { Atom } from "effect/reactivity";
 
 import { appAtomRegistry } from "./atom-registry";

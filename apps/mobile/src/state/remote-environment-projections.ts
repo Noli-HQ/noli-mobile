@@ -1,6 +1,7 @@
 import type { EnvironmentPresentation, PreparedConnection } from "@noli/client-runtime/connection";
 import { connectionCatalogDisplayUrl } from "@noli/client-runtime/connection";
-import type { EnvironmentId, ServerConfig } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { ServerConfig } from "@noli/contracts/server";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 

@@ -16,16 +16,15 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomValue } from "@effect/atom-react";
 import { clampFileAttachmentUploadBytes } from "@noli/client-runtime/state/attachments";
 import { pastedTextDisposition, replaceTextSelection } from "@noli/client-runtime/text-paste";
+import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
+import type { EnvironmentId, MessageId } from "@noli/contracts/baseSchemas";
 import {
-  AuthOrchestrationOperateScope,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  type EnvironmentId,
-  type MessageId,
-  type ModelSelection,
-  type ServerConfig as NoliServerConfig,
-  type UsageLimitsReport,
-} from "@noli/contracts";
+} from "@noli/contracts/chatAttachment";
+import type { ModelSelection } from "@noli/contracts/modelSelection";
+import type { UsageLimitsReport } from "@noli/contracts/providerUsageLimits";
+import type { ServerConfig as NoliServerConfig } from "@noli/contracts/server";
 import {
   collectProviderUsageLimits,
   hasProviderUsageLimits,

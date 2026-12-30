@@ -1,11 +1,9 @@
+import { EnvironmentId, MessageId, ThreadId } from "@noli/contracts/baseSchemas";
 import {
   ComposerContextId,
-  EnvironmentId,
-  MessageId,
-  ThreadId,
   type OrchestrationMessageContext,
-  type ServerProviderSkill,
-} from "@noli/contracts";
+} from "@noli/contracts/composerContext";
+import type { ServerProviderSkill } from "@noli/contracts/server";
 import { collectComposerInlineTokens } from "@noli/shared/composerInlineTokens";
 import { markdownMathRanges } from "@noli/shared/markdownMath";
 import { serializeAssistantCitation } from "@noli/shared/assistantCitations";

@@ -3,7 +3,7 @@ import type {
   DockerApprovalAsk,
   DockerApprovalDetail,
   DockerPolicyRule,
-} from "@noli/contracts";
+} from "@noli/contracts/docker";
 import {
   approvalTextParts,
   type ApprovalTextLimit,

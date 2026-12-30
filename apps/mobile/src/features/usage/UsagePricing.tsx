@@ -1,12 +1,8 @@
 import { useAtomValueWhileVisible } from "../home/home-route-visibility";
-import {
-  accountDriverKind,
-  AuthOrchestrationReadScope,
-  AuthSettingsWriteScope,
-  DEFAULT_SERVER_SETTINGS,
-  type AccountRecord,
-  type EnvironmentId,
-} from "@noli/contracts";
+import { accountDriverKind, type AccountRecord } from "@noli/contracts/accounts";
+import { AuthOrchestrationReadScope, AuthSettingsWriteScope } from "@noli/contracts/auth";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS } from "@noli/contracts/settings";
 import { formatUsd } from "@noli/shared/usageFormat";
 import { Atom } from "effect/reactivity";
 import { useGT } from "gt-react-native";

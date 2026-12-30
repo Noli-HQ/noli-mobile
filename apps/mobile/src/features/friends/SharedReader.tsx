@@ -1,12 +1,9 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import type { FriendTarget } from "@noli/client-runtime/state/friends";
 import { buildThreadFeed, createThreadFeedCache } from "@noli/client-runtime/work-log/thread-feed";
-import {
-  GUEST_PENDING_MESSAGE_LIMIT,
-  type EnvironmentId,
-  type FriendDelivery,
-  type GuestShareId,
-} from "@noli/contracts";
+import type { EnvironmentId, GuestShareId } from "@noli/contracts/baseSchemas";
+import type { FriendDelivery } from "@noli/contracts/friends";
+import { GUEST_PENDING_MESSAGE_LIMIT } from "@noli/contracts/guestShare";
 import { useGT, useLocale, useMessages } from "gt-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";

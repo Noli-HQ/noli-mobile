@@ -22,7 +22,10 @@ import { contextReferenceLabel } from "../../lib/composerChipPresentation";
 import { collectMobileAssistantTextSelectors } from "../../lib/assistantCitationSelection";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
-import { ASSISTANT_CITATION_MAX_TEXT_LENGTH, type AssistantCitation } from "@noli/contracts";
+import {
+  ASSISTANT_CITATION_MAX_TEXT_LENGTH,
+  type AssistantCitation,
+} from "@noli/contracts/assistantCitations";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { useWorkspaceSettledContentWidth } from "../layout/workspace-content-width";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
@@ -81,25 +84,31 @@ import {
 } from "@noli/client-runtime/user-message";
 import { canForkProjectedAssistantItem } from "@noli/client-runtime/state/thread-workflows";
 import type { WorkflowOpening } from "@noli/client-runtime/state/subagentRuntime";
+import { AuthFilesystemReadScope } from "@noli/contracts/auth";
 import {
-  AuthFilesystemReadScope,
-  idleCompactionOf,
-  isOrchestrationV2WorkActive,
-  type OrchestrationMessageContext,
-  type ReviewCommentContextRecord,
   ThreadId,
-  type ChatAttachment,
-  type ChatFileAttachment,
-  type ChatImageAttachment,
-  type ThreadGuestShare,
   type EnvironmentId,
-  isThreadMoveMessage,
   type MessageId,
-  type OrchestrationV2ProjectedTurnItem,
   type RunId,
   type ScheduledTaskId,
-  type ScopedThreadRef,
-} from "@noli/contracts";
+} from "@noli/contracts/baseSchemas";
+import type {
+  ChatAttachment,
+  ChatFileAttachment,
+  ChatImageAttachment,
+} from "@noli/contracts/chatAttachment";
+import type {
+  OrchestrationMessageContext,
+  ReviewCommentContextRecord,
+} from "@noli/contracts/composerContext";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
+import type { ThreadGuestShare } from "@noli/contracts/guestShare";
+import {
+  idleCompactionOf,
+  isOrchestrationV2WorkActive,
+  type OrchestrationV2ProjectedTurnItem,
+} from "@noli/contracts/orchestrationV2";
+import { isThreadMoveMessage } from "@noli/contracts/orchestratorMcp";
 import type { ToolCallVisibility } from "@noli/contracts/settings";
 import { encodeComposerContextFragment } from "@noli/shared/composerContextClipboard";
 import {

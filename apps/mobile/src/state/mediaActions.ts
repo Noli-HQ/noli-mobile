@@ -8,10 +8,10 @@ import { m } from "../i18n/messages";
 import { formatFilePathForClipboard, type MediaActionId } from "@noli/client-runtime/media-actions";
 import {
   AuthFilesystemReadScope,
-  type EnvironmentId,
   sessionGrantsScope,
   type SessionGrantInput,
-} from "@noli/contracts";
+} from "@noli/contracts/auth";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { normalizeNativeMarkdownUrl } from "../lib/markdownLinks";
 import { AsyncResult } from "effect/reactivity";
 import * as Haptics from "expo-haptics";

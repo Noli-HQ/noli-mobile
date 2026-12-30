@@ -6,8 +6,8 @@ import type {
   PullRequestAction,
   PullRequestDetail,
   PullRequestMergeMethod,
-  SourceControlProviderKind,
-} from "@noli/contracts";
+} from "@noli/contracts/pullRequest";
+import type { SourceControlProviderKind } from "@noli/contracts/sourceControl";
 import { msg, select } from "gt-react-native";
 
 import type { AppSymbolName } from "../../components/ui/AppSymbol";

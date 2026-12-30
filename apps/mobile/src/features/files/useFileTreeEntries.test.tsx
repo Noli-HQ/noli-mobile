@@ -1,9 +1,9 @@
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ProjectListEntriesError,
   type ProjectEntry,
   type ProjectListEntriesResult,
-} from "@noli/contracts";
+} from "@noli/contracts/project";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";

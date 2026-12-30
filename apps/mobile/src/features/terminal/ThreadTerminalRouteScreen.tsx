@@ -4,12 +4,10 @@ import { m } from "../../i18n/messages";
 import {
   AuthTerminalReadScope,
   AuthTerminalOperateScope,
-  type TerminalWriteInput,
-  DEFAULT_TERMINAL_ID,
-  EnvironmentId,
-  ThreadId,
   sessionGrantsScope,
-} from "@noli/contracts";
+} from "@noli/contracts/auth";
+import { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
+import { type TerminalWriteInput, DEFAULT_TERMINAL_ID } from "@noli/contracts/terminal";
 import { type KnownTerminalSession } from "@noli/client-runtime/state/terminal";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppBar } from "../../components/ui/AppBar";

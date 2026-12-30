@@ -4,7 +4,8 @@ import {
   type ConnectionVersionSkew,
   type EnvironmentConnectionPhase,
 } from "@noli/client-runtime/connection";
-import { EnvironmentId, type ServerConfig } from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { ServerConfig } from "@noli/contracts/server";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 

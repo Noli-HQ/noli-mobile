@@ -1,7 +1,7 @@
 import { formatAttachmentSize } from "@noli/client-runtime/state/attachments";
 import { imageMimeType } from "@noli/shared/image";
 import { videoMimeType } from "@noli/shared/video";
-import type { KnownComposerContextKind } from "@noli/contracts";
+import type { KnownComposerContextKind } from "@noli/contracts/composerContext";
 import { sanitizeComposerContextLabel } from "@noli/shared/composerContextReferences";
 import { msg } from "gt-react-native";
 

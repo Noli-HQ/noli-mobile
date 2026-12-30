@@ -5,7 +5,7 @@ import {
   canEditPullRequestMaintainerEdits,
 } from "@noli/client-runtime/pull-request-editing";
 import { canReactPullRequestComment } from "@noli/client-runtime/pull-request-reactions";
-import type { PullRequestComment, PullRequestDetail } from "@noli/contracts";
+import type { PullRequestComment, PullRequestDetail } from "@noli/contracts/pullRequest";
 import { usePullRequestConnected } from "./usePullRequestConnected";
 import { composerPullRequests } from "../../state/pull-requests";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";

@@ -51,15 +51,15 @@ import {
 } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import {
-  ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type EnvironmentId,
   type RunId,
-  type ScopedThreadRef,
-  type ServerSettings,
   type ThreadId,
   MessageId,
-  type ToolActivityIcon,
-} from "@noli/contracts";
+} from "@noli/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
+import { ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE } from "@noli/contracts/orchestrationV2";
+import type { ToolActivityIcon } from "@noli/contracts/providerRuntime";
+import type { ServerSettings } from "@noli/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import * as DateTime from "effect/DateTime";
@@ -1736,7 +1736,7 @@ export function ThreadWorkGroupToggle(
     readonly summaryKind: ToolGroupSummaryKind;
     readonly summaryToolIcon?: "browser" | "device" | "noli-code" | "pull-request" | "brain";
     readonly themeAppearance: "light" | "dark";
-    readonly toolSurface?: import("@noli/contracts").ToolActivitySurface;
+    readonly toolSurface?: import("@noli/contracts/providerRuntime").ToolActivitySurface;
     readonly toolIcon?: ToolActivityIcon;
     /** The group's tool source, for an icon Noli found that the provider didn't send. */
     readonly toolSourceKey?: string | undefined;

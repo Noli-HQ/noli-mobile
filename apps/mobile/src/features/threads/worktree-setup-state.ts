@@ -1,4 +1,5 @@
-import type { ThreadId, WorktreeSetupSnapshot } from "@noli/contracts";
+import type { ThreadId } from "@noli/contracts/baseSchemas";
+import type { WorktreeSetupSnapshot } from "@noli/contracts/worktreeSetup";
 import {
   holdWorktreeSetupSnapshot,
   worktreeSetupSettledTurn,

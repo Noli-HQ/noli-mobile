@@ -1,12 +1,12 @@
+import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
 import {
-  AuthOrchestrationOperateScope,
   CommandId,
   EnvironmentId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
-} from "@noli/contracts";
+} from "@noli/contracts/baseSchemas";
+import { ProviderInstanceId } from "@noli/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Cause from "effect/Cause";
 import { AsyncResult, type Atom } from "effect/reactivity";
@@ -74,7 +74,7 @@ vi.mock("./session", async () => {
   const { Atom } = await import("effect/reactivity");
   const Option = await import("effect/Option");
   const { BearerConnectionTarget } = await import("@noli/client-runtime/connection");
-  const { EnvironmentId } = await import("@noli/contracts");
+  const { EnvironmentId } = await import("@noli/contracts/baseSchemas");
   const { appAtomRegistry } = await import("./atom-registry");
   // A session's state is reduced to whether it grants the operate scope.
   const sessionStateAtom = Atom.family((_id: string) => Atom.make(false).pipe(Atom.keepAlive));

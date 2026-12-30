@@ -1,5 +1,5 @@
 import { isRetiredAutoModel } from "../lib/retiredAutoModel";
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@noli/contracts";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@noli/contracts/chatAttachment";
 import { msg } from "gt-react-native";
 import { m } from "../i18n/messages";
 import { scopedThreadKey } from "../lib/scopedEntities";

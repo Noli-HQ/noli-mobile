@@ -1,4 +1,5 @@
-import type { EnvironmentId, ToolActivityIcon } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { ToolActivityIcon } from "@noli/contracts/providerRuntime";
 import { useAtomValue } from "@effect/atom-react";
 import { createContext, type ReactNode, use } from "react";
 

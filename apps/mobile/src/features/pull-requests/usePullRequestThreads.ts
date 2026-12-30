@@ -12,13 +12,12 @@ import {
   useRoute,
 } from "@react-navigation/native";
 import { threadPullRequestLinkMode } from "@noli/client-runtime/thread-pull-request-compatibility";
-import {
-  AuthOrchestrationOperateScope,
-  AuthSourceControlWriteScope,
-  ThreadId,
-  type PullRequestDetail,
-  type PullRequestLinkedThreadsResult,
-} from "@noli/contracts";
+import { AuthOrchestrationOperateScope, AuthSourceControlWriteScope } from "@noli/contracts/auth";
+import { ThreadId } from "@noli/contracts/baseSchemas";
+import type {
+  PullRequestDetail,
+  PullRequestLinkedThreadsResult,
+} from "@noli/contracts/pullRequest";
 import { formatComposerContextReference } from "@noli/shared/composerContextReferences";
 import { sourceControlClients } from "@noli/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";

@@ -59,15 +59,16 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   AuthFilesystemReadScope,
+} from "@noli/contracts/auth";
+import {
   CommandId,
   type EnvironmentId,
-  type EnvironmentMachineKind,
   ProjectId,
-  type ScopedThreadRef,
   type TurnItemId,
-  resolveEnvironmentMachineKind,
-  SourceControlProviderKind,
-} from "@noli/contracts";
+} from "@noli/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@noli/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@noli/contracts/server";
+import { SourceControlProviderKind } from "@noli/contracts/sourceControl";
 import {
   StackActions,
   useNavigation,

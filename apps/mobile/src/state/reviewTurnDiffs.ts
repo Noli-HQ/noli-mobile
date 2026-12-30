@@ -1,5 +1,6 @@
 import { reviewTurnDiffText } from "@noli/client-runtime/state/thread-repositories";
-import type { EnvironmentId, OrchestrationGetTurnDiffResult, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { OrchestrationGetTurnDiffResult } from "@noli/contracts/checkpointDiff";
 import * as Effect from "effect/Effect";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 

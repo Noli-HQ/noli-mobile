@@ -1,10 +1,6 @@
-import {
-  AuthFilesystemReadScope,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  type OrchestrationSearchThreadsResult,
-} from "@noli/contracts";
+import { AuthFilesystemReadScope } from "@noli/contracts/auth";
+import { EnvironmentId, ProjectId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { OrchestrationSearchThreadsResult } from "@noli/contracts/threadSearch";
 import { RegistryContext } from "@effect/atom-react";
 import { nextShownOrder, type ShownOrder } from "@noli/client-runtime/state/thread-search";
 import type { VcsRefTarget } from "@noli/client-runtime/state/vcs";

@@ -1,5 +1,6 @@
 import type { MediaReference } from "@noli/client-runtime/media-reference";
-import type { AssetResource, EnvironmentId, ThreadId } from "@noli/contracts";
+import type { AssetResource } from "@noli/contracts/assets";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import type { FileBackedComposerAttachment } from "./composerImages";
 
 export type AttachPreviewFile = (

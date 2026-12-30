@@ -1,5 +1,5 @@
 import type { ConnectionCatalogEntry } from "@noli/client-runtime/connection";
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 
 import type { NodeStatus } from "../../../modules/noli-mesh";
 import type { PendingMachine } from "../../connection/mesh/follower";

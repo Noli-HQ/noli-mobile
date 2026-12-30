@@ -1,10 +1,6 @@
 import type { ChangeRequestTerminology } from "@noli/client-runtime/source-control-clients";
-import {
-  EnvironmentId,
-  ProjectId,
-  type PullRequestListEntry,
-  type PullRequestSummary,
-} from "@noli/contracts";
+import { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
+import type { PullRequestListEntry, PullRequestSummary } from "@noli/contracts/pullRequest";
 import { RegistryContext, useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { Atom, type AsyncResult } from "effect/reactivity";
 import { useLocale, useMessages } from "gt-react-native";

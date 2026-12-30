@@ -1,4 +1,6 @@
-import { EnvironmentId, ProviderInstanceId, type UsageJudgeSource } from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
+import { ProviderInstanceId } from "@noli/contracts/providerInstance";
+import type { UsageJudgeSource } from "@noli/contracts/usage";
 import { expect, it } from "vite-plus/test";
 import { judgeRows } from "./judgeSources";
 

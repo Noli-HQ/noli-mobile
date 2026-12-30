@@ -2,7 +2,7 @@ import {
   AuthFilesystemWriteScope,
   sessionGrantsScope,
   type AuthSessionState,
-} from "@noli/contracts";
+} from "@noli/contracts/auth";
 
 /**
  * Whether a proposed plan can be saved into the thread's workspace. Saving writes a file, so the

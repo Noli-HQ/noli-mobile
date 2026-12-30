@@ -5,7 +5,7 @@ import { vcsActionLabelText } from "@noli/client-runtime/state/vcs";
 import { useGT, useMessages } from "gt-react-native";
 import { AsyncResult } from "effect/reactivity";
 import * as Cause from "effect/Cause";
-import { AuthFilesystemReadScope, AuthSourceControlWriteScope } from "@noli/contracts";
+import { AuthFilesystemReadScope, AuthSourceControlWriteScope } from "@noli/contracts/auth";
 import type { EnvironmentProject, EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope, useEnvironmentScopeDenied } from "../../state/session";

@@ -6,7 +6,8 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
-import type { EnvironmentId, PullRequestAction } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { PullRequestAction } from "@noli/contracts/pullRequest";
 import { Atom, AsyncResult } from "effect/reactivity";
 import { useGT, useMessages, select as gtSelect } from "gt-react-native";
 import { use, useRef, useState } from "react";

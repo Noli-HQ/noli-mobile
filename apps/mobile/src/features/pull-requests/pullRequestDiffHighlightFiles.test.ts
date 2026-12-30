@@ -1,6 +1,6 @@
 import { highlightCode } from "../../lib/highlights";
 
-import { EnvironmentId, ProjectId } from "@noli/contracts";
+import { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 import { AsyncResult } from "effect/reactivity";
 

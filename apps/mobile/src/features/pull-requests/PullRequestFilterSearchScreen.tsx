@@ -7,12 +7,11 @@ import {
   parsePullRequestQuery,
   pullRequestMenuFilters,
 } from "@noli/client-runtime/pull-request-query";
-import {
-  EnvironmentId,
-  ProjectId,
-  type PullRequestFilterOptionKind,
-  type PullRequestFilterOptionsInput,
-} from "@noli/contracts";
+import { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
+import type {
+  PullRequestFilterOptionKind,
+  PullRequestFilterOptionsInput,
+} from "@noli/contracts/pullRequest";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useGT } from "gt-react-native";

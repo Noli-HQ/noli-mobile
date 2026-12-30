@@ -5,7 +5,8 @@ import { Image } from "expo-image";
 import { memo, useLayoutEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import type { EnvironmentProject } from "@noli/client-runtime/state/models";
-import type { EnvironmentId, ProjectIconOverride } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { ProjectIconOverride } from "@noli/contracts/project";
 import {
   getProjectFaviconCacheKey,
   getProjectFaviconResourceKey,

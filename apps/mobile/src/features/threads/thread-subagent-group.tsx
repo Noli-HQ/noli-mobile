@@ -8,12 +8,12 @@ import {
 } from "@noli/client-runtime/state/provider-instance-display";
 import { summarizeSubagentStatuses } from "@noli/client-runtime/state/subagent-display";
 import { isActiveSubagentStatus } from "@noli/client-runtime/state/subagentRuntime";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   OrchestrationV2Subagent,
   OrchestrationV2TurnItem,
-  ServerConfig,
-} from "@noli/contracts";
+} from "@noli/contracts/orchestrationV2";
+import type { ServerConfig } from "@noli/contracts/server";
 import { Pressable, View, type ColorValue } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";

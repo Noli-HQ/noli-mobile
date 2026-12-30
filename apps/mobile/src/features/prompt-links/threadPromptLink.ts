@@ -1,6 +1,7 @@
 import * as Dialog from "../../components/ui/Dialog";
 import type { NavigationState, PartialState } from "@react-navigation/native";
-import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@noli/contracts";
+import { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
 import type { LinkedPrompt } from "@noli/shared/promptLinks";
 import { parseThreadLinkPrompt } from "@noli/shared/promptLinksCopy";
 import * as Option from "effect/Option";

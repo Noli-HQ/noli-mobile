@@ -1,5 +1,6 @@
 import { resolveModelShortName } from "@noli/client-runtime/provider-clients";
-import type { ProviderDriverKind, ServerProvider, ServerProviderModel } from "@noli/contracts";
+import type { ProviderDriverKind } from "@noli/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@noli/contracts/server";
 import { formatModelSlugName, modelMaker, withModelLabels } from "@noli/shared/model";
 
 type Model = Pick<ServerProviderModel, "slug" | "name" | "subProvider" | "isCustom">;

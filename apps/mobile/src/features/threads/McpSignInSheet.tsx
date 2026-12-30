@@ -1,10 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ProviderThreadId,
-  type ThreadId,
-} from "@noli/contracts";
+import { AuthSettingsWriteScope } from "@noli/contracts/auth";
+import type { EnvironmentId, ProviderThreadId, ThreadId } from "@noli/contracts/baseSchemas";
 import { errorDisplayMessage } from "@noli/client-runtime/errors";
 import { writeAgentMcpServerOff } from "@noli/client-runtime/state/server";
 import { isNoliMcpServer } from "@noli/shared/agentTools";

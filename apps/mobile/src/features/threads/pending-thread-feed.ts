@@ -1,8 +1,5 @@
-import {
-  isCompactionCommandMessage,
-  type ThreadGuestMessage,
-  type ThreadGuestShare,
-} from "@noli/contracts";
+import type { ThreadGuestMessage, ThreadGuestShare } from "@noli/contracts/guestShare";
+import { isCompactionCommandMessage } from "@noli/contracts/orchestrationV2";
 import {
   LIVE_ACTIVITY_ROW_ID,
   type ThreadFeedEntry,

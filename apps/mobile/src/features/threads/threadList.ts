@@ -62,7 +62,7 @@ import {
   resolveThreadActivityTimestamp,
   sortPinnedThreadsByOrderKey,
 } from "@noli/client-runtime/state/thread-sort";
-import type { EnvironmentId, ProjectId } from "@noli/contracts";
+import type { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
 import type { SnoozePresetSetting } from "@noli/contracts/settings";
 
 import type { ThreadListProvider } from "../../state/thread-list-environments";

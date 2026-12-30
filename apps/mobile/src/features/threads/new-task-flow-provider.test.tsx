@@ -2,14 +2,11 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@noli/client-runtime/state/shell";
 import { EnvironmentRegistry } from "@noli/client-runtime/connection";
 import { createEnvironmentSubscriptionAtomFamily } from "@noli/client-runtime/state/runtime";
-import {
-  AuthFilesystemReadScope,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  type VcsListRefsResult,
-} from "@noli/contracts";
+import { AuthFilesystemReadScope } from "@noli/contracts/auth";
+import { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
+import type { VcsListRefsResult } from "@noli/contracts/git";
+import { ProviderInstanceId } from "@noli/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS } from "@noli/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";

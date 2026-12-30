@@ -5,7 +5,7 @@ import {
   offersLinkedEnvironments,
 } from "@noli/client-runtime/link-request";
 import { createPeerLinkEnvironmentAtoms } from "@noli/client-runtime/state/peerLinks";
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { Atom } from "effect/reactivity";
 import { useContext, useEffect, useEffectEvent, useMemo } from "react";
 

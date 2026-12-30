@@ -1,4 +1,4 @@
-import { meshUpdateRunning } from "@noli/contracts";
+import { meshUpdateRunning } from "@noli/contracts/mesh";
 import { msg } from "gt-react-native";
 
 import type { ServerUpdateView } from "../../connection/mesh/server-update";

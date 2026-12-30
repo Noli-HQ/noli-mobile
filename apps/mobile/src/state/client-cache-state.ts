@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import { Atom } from "effect/reactivity";
 

@@ -9,7 +9,7 @@ import {
   resolveOlderSettledScopes,
   type ThreadListProjectFolders,
 } from "@noli/client-runtime/state/thread-list";
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import type { SnoozePresetSetting } from "@noli/contracts/settings";
 import { useLocale, useMessages } from "gt-react-native";
 import { useMemo, useState, useSyncExternalStore } from "react";

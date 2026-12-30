@@ -4,7 +4,7 @@ import { scopeProjectRef } from "@noli/client-runtime/environment";
 import { threadCanStartHandoff } from "@noli/client-runtime/state/peerLinks";
 import type { EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
 import { squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@noli/contracts/baseSchemas";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";

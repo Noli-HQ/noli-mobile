@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { useNavigation, useRoute, type StaticScreenProps } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { use } from "react";

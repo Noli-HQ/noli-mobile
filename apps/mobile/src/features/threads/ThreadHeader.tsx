@@ -14,12 +14,9 @@ import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import type { SharedThread } from "../friends/friends";
-import {
-  AuthOrchestrationReadScope,
-  AuthOrchestrationOperateScope,
-  EnvironmentId,
-  type ScopedThreadRef,
-} from "@noli/contracts";
+import { AuthOrchestrationReadScope, AuthOrchestrationOperateScope } from "@noli/contracts/auth";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { Platform } from "react-native";

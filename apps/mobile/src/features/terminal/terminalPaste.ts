@@ -1,4 +1,8 @@
-import { chunkTerminalWrite, terminalWritePhase, type TerminalWriteInput } from "@noli/contracts";
+import {
+  chunkTerminalWrite,
+  terminalWritePhase,
+  type TerminalWriteInput,
+} from "@noli/contracts/terminal";
 
 import { encodeTerminalPaste } from "./terminalInput";
 

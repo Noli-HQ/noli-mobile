@@ -5,14 +5,13 @@ import * as Dialog from "./ui/Dialog";
 import { useOpenPullRequest } from "../native/useOpenPullRequest";
 import { SourceFileSurface } from "../features/files/SourceFileSurface";
 import { filePreviewKind } from "@noli/shared/filePreview";
+import type { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
 import type {
   ComposerContextRecord,
   ElementContextSource,
-  EnvironmentId,
   IssueContextRecord,
-  ProjectId,
-  ScopedThreadRef,
-} from "@noli/contracts";
+} from "@noli/contracts/composerContext";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
 import { formatAttachmentSize } from "@noli/client-runtime/state/attachments";
 import { useFormattingLocale } from "../i18n/formattingLocale";
 import { sourceControlClients } from "@noli/client-runtime/source-control-clients";

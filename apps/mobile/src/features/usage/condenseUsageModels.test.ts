@@ -1,12 +1,12 @@
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import {
   USAGE_CONTRACT_VERSION,
   USAGE_MERGE_COMPATIBLE_SINCE,
-  type EnvironmentId,
   type UsageBucket,
   type UsageDay,
   type UsageProviderKind,
   type UsageSummary,
-} from "@noli/contracts";
+} from "@noli/contracts/usage";
 import { withModelLabels } from "@noli/shared/model";
 import {
   isModelCostUnknown,

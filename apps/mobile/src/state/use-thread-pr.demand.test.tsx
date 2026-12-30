@@ -1,11 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
-import {
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  WS_METHODS,
-  type PullRequestRef,
-} from "@noli/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { PullRequestRef } from "@noli/contracts/pullRequest";
+import { WS_METHODS } from "@noli/contracts/rpc";
 import type { EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
 import {
   EnvironmentRegistry,

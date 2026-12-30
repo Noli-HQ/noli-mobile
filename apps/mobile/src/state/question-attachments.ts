@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import { Atom } from "effect/reactivity";
 import { appAtomRegistry } from "./atom-registry";
 

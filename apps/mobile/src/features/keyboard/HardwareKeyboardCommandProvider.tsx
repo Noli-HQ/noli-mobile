@@ -29,7 +29,7 @@ import {
   AuthFilesystemReadScope,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
-} from "@noli/contracts";
+} from "@noli/contracts/auth";
 import { readEnvironmentScopeDenied } from "../../state/session";
 import { GitActionProgressOverlay } from "../threads/GitActionProgressOverlay";
 import { CommandPalette } from "./CommandPalette";

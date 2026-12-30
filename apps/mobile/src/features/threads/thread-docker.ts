@@ -1,5 +1,6 @@
 import { dockerResourcesInput, type DockerResourcesState } from "@noli/client-runtime/state/docker";
 import type { ThreadStructureVisibleTurnItem } from "@noli/client-runtime/state/models";
+import type { EnvironmentId, ProjectId, ThreadId } from "@noli/contracts/baseSchemas";
 import {
   dockerLaneId,
   type DockerLane,
@@ -7,11 +8,8 @@ import {
   type DockerResourceKey,
   type DockerResourcesSubscribeInput,
   type DockerRevokeAccessInput,
-  type EnvironmentId,
-  type ExecutionEnvironmentCapabilities,
-  type ProjectId,
-  type ThreadId,
-} from "@noli/contracts";
+} from "@noli/contracts/docker";
+import type { ExecutionEnvironmentCapabilities } from "@noli/contracts/environment";
 
 /** Docker notices are system notices with this ID prefix (see the server's `DockerApprovals.notice`). */
 const DOCKER_NOTICE_PREFIX = "turn-item:docker-notice:";

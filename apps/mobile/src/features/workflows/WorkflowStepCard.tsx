@@ -11,12 +11,9 @@ import {
 } from "@noli/client-runtime/workflows";
 import { scopeThreadRef } from "@noli/client-runtime/environment";
 import { resolveLinkedThreadOpen } from "@noli/client-runtime/linked-thread";
-import {
-  EnvironmentId,
-  ThreadId,
-  type ScopedThreadRef,
-  type WorkflowRunDetail,
-} from "@noli/contracts";
+import { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
+import type { WorkflowRunDetail } from "@noli/contracts/workflow";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

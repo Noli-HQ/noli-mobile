@@ -6,15 +6,15 @@ import {
   meshConnectionId,
   meshUpdateRequiredError,
 } from "@noli/client-runtime/connection";
+import { ExecutionEnvironmentDescriptor } from "@noli/contracts/environment";
 import {
-  ExecutionEnvironmentDescriptor,
   MESH_PROTOCOL_RANGE,
   MeshSessionGrant,
   MeshSessionRefusal,
   MeshSessionRequest,
   type MeshUpdateRequired,
   selectMeshProtocolVersion,
-} from "@noli/contracts";
+} from "@noli/contracts/mesh";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react-native";

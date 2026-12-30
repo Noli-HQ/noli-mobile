@@ -1,12 +1,12 @@
 import { STATUS_GLYPHS } from "@noli/shared/brand/glyphs";
 import { BrailleGlyph } from "../../components/brand/BrailleGlyph";
 import { Button } from "../../components/ui/Button";
+import type { RuntimeRequestId } from "@noli/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
 import type {
   ProviderApprovalDecision,
   ProviderApprovalOption,
-  RuntimeRequestId,
-  ScopedThreadRef,
-} from "@noli/contracts";
+} from "@noli/contracts/providerPolicy";
 import {
   type ApprovalTextPart,
   approvalTextParts,

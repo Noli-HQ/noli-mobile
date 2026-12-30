@@ -5,7 +5,9 @@ import {
 } from "@noli/client-runtime/state/context-window";
 import type { ThreadStructure } from "@noli/client-runtime/state/models";
 import { deriveThreadStatsDisplay } from "@noli/client-runtime/state/thread-stats";
-import type { ScopedThreadRef, ThreadId, ThreadStats } from "@noli/contracts";
+import type { ThreadId } from "@noli/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
+import type { ThreadStats } from "@noli/contracts/threadStats";
 import { formatLocale } from "@noli/shared/usageFormat";
 import * as DateTime from "effect/DateTime";
 

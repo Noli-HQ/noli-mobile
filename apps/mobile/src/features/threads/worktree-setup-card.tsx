@@ -5,7 +5,7 @@ import {
   WORKTREE_SETUP_STAGE_ORDER,
   type WorktreeSetupSnapshot,
   type WorktreeSetupStage,
-} from "@noli/contracts";
+} from "@noli/contracts/worktreeSetup";
 import { worktreeSetupAgentStarted } from "@noli/client-runtime/worktree-setup";
 import { formatDuration, formatLiveDuration } from "@noli/shared/orchestrationTimingCopy";
 import { Platform, Pressable, ScrollView, View } from "react-native";

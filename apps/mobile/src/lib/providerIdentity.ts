@@ -8,7 +8,7 @@ import {
   resolveProviderInstanceDisplayName,
   resolveProviderInstanceInitials,
 } from "@noli/client-runtime/state/provider-instance-display";
-import type { ServerProvider } from "@noli/contracts";
+import type { ServerProvider } from "@noli/contracts/server";
 import { modelMaker } from "@noli/shared/model";
 import { agentMarks, companyMarks, makerMarks } from "./providerMarks";
 

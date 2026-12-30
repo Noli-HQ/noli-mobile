@@ -1,7 +1,7 @@
 import { Button } from "../../components/ui/Button";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import * as Dialog from "../../components/ui/Dialog";
-import type { EnvironmentId, ThreadId, TurnItemId } from "@noli/contracts";
+import type { EnvironmentId, ThreadId, TurnItemId } from "@noli/contracts/baseSchemas";
 import {
   makeMcpAppHost,
   McpAppHostRefusal,
@@ -13,7 +13,7 @@ import {
 } from "@noli/client-runtime/mcp-apps";
 import { scopeThreadRef } from "@noli/client-runtime/environment";
 import { squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
-import { CommandId, MessageId } from "@noli/contracts";
+import { CommandId, MessageId } from "@noli/contracts/baseSchemas";
 import {
   mcpAppAllowAttribute,
   mcpAppFileName,

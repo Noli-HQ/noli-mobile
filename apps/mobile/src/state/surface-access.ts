@@ -2,8 +2,8 @@ import {
   AuthFilesystemReadScope,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
-  type EnvironmentId,
-} from "@noli/contracts";
+} from "@noli/contracts/auth";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 
 import { useEnvironmentScopeDenied } from "./session";
 

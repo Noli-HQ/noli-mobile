@@ -8,7 +8,7 @@ import {
   type ShownOrder,
 } from "@noli/client-runtime/state/thread-search";
 import type { EnvironmentProject, EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
-import type { EnvironmentId, ProjectId } from "@noli/contracts";
+import type { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
 import { foldSearchQuery, rankMessageMatches } from "@noli/shared/paletteSearch";
 import { useMemo, useState } from "react";
 

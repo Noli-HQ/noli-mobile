@@ -12,13 +12,9 @@ import {
 } from "@noli/client-runtime/state/runtime";
 import { queuedRunMoves } from "@noli/client-runtime/state/thread-workflows";
 import { resolveUserMessagePresentation } from "@noli/client-runtime/user-message";
-import {
-  AuthOrchestrationOperateScope,
-  type ChatAttachment,
-  type EnvironmentId,
-  type RunId,
-  type ThreadId,
-} from "@noli/contracts";
+import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
+import type { EnvironmentId, RunId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { ChatAttachment } from "@noli/contracts/chatAttachment";
 import { Atom } from "effect/reactivity";
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";

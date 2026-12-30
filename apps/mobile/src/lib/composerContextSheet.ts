@@ -1,5 +1,5 @@
 import { sourceControlClients } from "@noli/client-runtime/source-control-clients";
-import type { KnownComposerContextKind } from "@noli/contracts";
+import type { KnownComposerContextKind } from "@noli/contracts/composerContext";
 
 /**
  * The kinds the context sheet has a body for. Every kind the contracts know must be listed, so a

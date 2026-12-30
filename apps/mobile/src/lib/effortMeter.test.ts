@@ -1,4 +1,5 @@
-import { AUTO_EFFORT_CHOICE_ID, type ProviderOptionDescriptor } from "@noli/contracts";
+import { AUTO_EFFORT_CHOICE_ID } from "@noli/contracts/autoSelection";
+import type { ProviderOptionDescriptor } from "@noli/contracts/model";
 import { DEFAULT_VARIANT_CHOICE_ID } from "@noli/shared/model";
 import { describe, expect, it } from "vite-plus/test";
 import { effortMeterRank, runEffortRank } from "./effortMeter";

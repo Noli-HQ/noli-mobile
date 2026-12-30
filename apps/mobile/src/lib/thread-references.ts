@@ -1,13 +1,14 @@
 // Ported from the desktop's `apps/web/src/references/prepareThreadReferences.ts`; it depends only
 // on the contracts, so the phone issues the same grants in the same order.
 import { threadContextsOutsideEnvironment } from "@noli/shared/composerContextReferences";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import type {
   ComposerContextRecord,
-  EnvironmentId,
   OrchestrationMessageContext,
   ResponseContextRecord,
   ThreadContextRecord,
-  ThreadId,
+} from "@noli/contracts/composerContext";
+import type {
   ThreadReferenceActivateInput,
   ThreadReferenceDelegateInput,
   ThreadReferenceEndpoint,
@@ -15,7 +16,7 @@ import type {
   ThreadReferenceGrant,
   ThreadReferencePrepareInput,
   ThreadReferenceTarget,
-} from "@noli/contracts";
+} from "@noli/contracts/threadReferences";
 
 const MAX_IN_FLIGHT = 4;
 

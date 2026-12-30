@@ -1,14 +1,13 @@
+import { AuthProvidersManageScope, AuthDiagnosticsReadScope } from "@noli/contracts/auth";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import {
-  AuthProvidersManageScope,
-  AuthDiagnosticsReadScope,
   USAGE_CONTRACT_VERSION,
-  type EnvironmentId,
   type UsageAccessRequest,
   type UsageModelFilter,
   type UsageProviderKind,
   type UsageSummary,
   type UsageSummaryInput,
-} from "@noli/contracts";
+} from "@noli/contracts/usage";
 import { environmentConnectionAtom } from "@noli/client-runtime/state/runtime";
 import {
   refreshUsage,

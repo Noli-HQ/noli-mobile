@@ -1,5 +1,5 @@
 import type { ThreadStructure } from "@noli/client-runtime/state/models";
-import { MessageId, RunId, ThreadId } from "@noli/contracts";
+import { MessageId, RunId, ThreadId } from "@noli/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";

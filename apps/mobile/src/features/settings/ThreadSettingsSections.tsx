@@ -2,11 +2,9 @@ import { backgroundCompactionDescription } from "@noli/client-runtime/contract-l
 import { T, useGT, useMessages } from "gt-react-native";
 import { Button } from "../../components/ui/Button";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import {
-  AuthSettingsWriteScope,
-  isManagedSettingPath,
-  type ServerSettingsPatch,
-} from "@noli/contracts";
+import { AuthSettingsWriteScope } from "@noli/contracts/auth";
+import { isManagedSettingPath } from "@noli/contracts/managedPolicy";
+import type { ServerSettingsPatch } from "@noli/contracts/settings";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { AutoSettleDaysField } from "./components/AutoSettleDaysField";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -16,7 +14,8 @@ import type { ComponentProps } from "react";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { DEFAULT_SERVER_SETTINGS, type UsageLimitAction } from "@noli/contracts";
+import type { UsageLimitAction } from "@noli/contracts/accountRouting";
+import { DEFAULT_SERVER_SETTINGS } from "@noli/contracts/settings";
 import { supportsSharedSettingsSync } from "@noli/client-runtime/state/shared-settings";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useEnvironments } from "../../state/environments";

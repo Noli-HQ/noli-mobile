@@ -11,7 +11,8 @@ import {
   createThreadFamilyAtoms,
 } from "@noli/client-runtime/state/threads";
 import { createSteadyShellAtoms } from "@noli/client-runtime/state/shell";
-import { WS_METHODS, type EnvironmentId, type ThreadId } from "@noli/contracts";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
+import { WS_METHODS } from "@noli/contracts/rpc";
 import { createEnvironmentRpcCommand } from "@noli/client-runtime/state/runtime";
 import { AsyncResult, Atom } from "effect/reactivity";
 

@@ -1,12 +1,6 @@
-import {
-  GuestMessageId,
-  GuestShareId,
-  ThreadId,
-  type FriendDelivery,
-  type FriendsState,
-  type ThreadGuestMessage,
-  type ThreadGuestShare,
-} from "@noli/contracts";
+import { GuestMessageId, GuestShareId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { FriendDelivery, FriendsState } from "@noli/contracts/friends";
+import type { ThreadGuestMessage, ThreadGuestShare } from "@noli/contracts/guestShare";
 import {
   applyThreadStreamItem,
   initialThreadStreamState,

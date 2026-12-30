@@ -23,7 +23,7 @@ import {
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@noli/client-runtime/state/shell";
-import type { EnvironmentId, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import {
   type LinkedPrompt,
   type PromptLinkPullRequest,

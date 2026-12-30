@@ -1,12 +1,9 @@
 import { act, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
-import {
-  AuthFilesystemReadScope,
-  EnvironmentId,
-  SOURCE_CONTROL_MEDIA_ASSET,
-  ThreadId,
-} from "@noli/contracts";
+import { SOURCE_CONTROL_MEDIA_ASSET } from "@noli/contracts/assets";
+import { AuthFilesystemReadScope } from "@noli/contracts/auth";
+import { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import { AsyncResult } from "effect/reactivity";
 import type { downloadAttachmentForPreview } from "../../lib/attachmentDownload";
 import type { downloadAndShareAttachment } from "../../lib/attachmentDownload";

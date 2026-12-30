@@ -6,7 +6,8 @@ import {
   pullRequestPendingEditsAtom,
   withObservedPullRequestMergeability,
 } from "@noli/client-runtime/state/pull-requests";
-import type { EnvironmentId, PullRequestListInput, PullRequestRef } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { PullRequestListInput, PullRequestRef } from "@noli/contracts/pullRequest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";

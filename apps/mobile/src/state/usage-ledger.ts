@@ -10,18 +10,13 @@ import { projectEnvironmentConnectionSummary } from "@noli/client-runtime/state/
 import { createEnvironmentRpcQueryAtomFamily } from "@noli/client-runtime/state/runtime";
 import { sessionDeniesScope } from "@noli/client-runtime/state/session";
 import { visibilityParentKey } from "@noli/client-runtime/state/threads";
-import {
-  accountIdOfInstance,
-  AuthOrchestrationReadScope,
-  type EnvironmentId,
-  type FleetUsageGroupBy,
-  type FleetUsagePeriod,
-  isProviderDriverKind,
-  type ProviderDriverKind,
-  type ScopedThreadRef,
-  type ThreadId,
-  WS_METHODS,
-} from "@noli/contracts";
+import { accountIdOfInstance } from "@noli/contracts/accounts";
+import { AuthOrchestrationReadScope } from "@noli/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
+import type { FleetUsageGroupBy, FleetUsagePeriod } from "@noli/contracts/fleetUsage";
+import { isProviderDriverKind, type ProviderDriverKind } from "@noli/contracts/providerInstance";
+import { WS_METHODS } from "@noli/contracts/rpc";
 import { formatModelSlugName } from "@noli/shared/model";
 import * as Equal from "effect/Equal";
 import { Atom } from "effect/reactivity";

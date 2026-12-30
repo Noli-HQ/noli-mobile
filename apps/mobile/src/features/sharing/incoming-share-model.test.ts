@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { PROVIDER_SEND_TURN_MAX_IMAGE_BYTES } from "@noli/contracts";
+import { PROVIDER_SEND_TURN_MAX_IMAGE_BYTES } from "@noli/contracts/chatAttachment";
 import type { ResolvedSharePayload, SharePayload } from "expo-sharing";
 
 import {
@@ -596,7 +596,7 @@ describe("incoming native shares", () => {
 
   it("handles 2 GiB cached configs offline without pending errors and preserves 1 MiB server limits", async () => {
     const { BearerConnectionTarget } = await import("@noli/client-runtime/connection");
-    const { EnvironmentId } = await import("@noli/contracts");
+    const { EnvironmentId } = await import("@noli/contracts/baseSchemas");
     const TWO_GIB = 2 * 1024 * 1024 * 1024;
     const envId = EnvironmentId.make("environment-1");
     const directConn = {

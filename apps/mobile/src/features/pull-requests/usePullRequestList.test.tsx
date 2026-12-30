@@ -1,9 +1,6 @@
 import { RegistryContext } from "@effect/atom-react";
-import {
-  EnvironmentId,
-  type PullRequestListInput,
-  type PullRequestListResult,
-} from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { PullRequestListInput, PullRequestListResult } from "@noli/contracts/pullRequest";
 import { AtomRegistry } from "effect/reactivity";
 import { act, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";

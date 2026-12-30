@@ -7,14 +7,10 @@ import type {
   EnvironmentThread,
   EnvironmentThreadShell,
 } from "@noli/client-runtime/state/shell";
-import {
-  allowsPreviewTunnel,
-  EnvironmentId,
-  ThreadId,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-  type ServerConfig,
-} from "@noli/contracts";
+import { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@noli/contracts/environment";
+import { allowsPreviewTunnel } from "@noli/contracts/managedPolicy";
+import type { ServerConfig } from "@noli/contracts/server";
 import { scopeThreadRef } from "@noli/client-runtime/environment";
 import { quietThreadShellList } from "@noli/client-runtime/state/threads";
 import {

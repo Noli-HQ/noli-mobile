@@ -6,15 +6,12 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@noli/client-runtime/state/runtime";
-import {
-  accountDriverKind,
-  AuthProvidersManageScope,
-  isManagedDriverAllowed,
-  PROVIDER_DISPLAY_NAMES,
-  type AccountRecord,
-  type ProviderAuthResponse,
-  type ServerProvider,
-} from "@noli/contracts";
+import { accountDriverKind, type AccountRecord } from "@noli/contracts/accounts";
+import { AuthProvidersManageScope } from "@noli/contracts/auth";
+import { isManagedDriverAllowed } from "@noli/contracts/managedPolicy";
+import { PROVIDER_DISPLAY_NAMES } from "@noli/contracts/model";
+import type { ProviderAuthResponse } from "@noli/contracts/providerSetup";
+import type { ServerProvider } from "@noli/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";

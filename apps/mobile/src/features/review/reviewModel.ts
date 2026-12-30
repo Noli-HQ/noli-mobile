@@ -2,7 +2,7 @@ import { parsePatchFiles } from "@pierre/diffs/utils/parsePatchFiles";
 import type { ChangeTypes, FileDiffMetadata } from "@pierre/diffs/types";
 import type { ThreadCheckpointSummary } from "@noli/client-runtime/state/thread-checkpoints";
 import { turnChanges, turnHasChanges } from "@noli/client-runtime/state/thread-repositories";
-import type { ReviewDiffPreviewSource } from "@noli/contracts";
+import type { ReviewDiffPreviewSource } from "@noli/contracts/review";
 import { quoteGitPatchPath } from "@noli/shared/gitPatchPath";
 import * as Arr from "effect/Array";
 import { pipe } from "effect/Function";

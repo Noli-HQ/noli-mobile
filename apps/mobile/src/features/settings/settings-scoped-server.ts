@@ -1,13 +1,12 @@
+import type { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
+import { isManagedSettingPath } from "@noli/contracts/managedPolicy";
 import {
-  isManagedSettingPath,
   isNullableProjectSettingsOverride,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
-  type EnvironmentId,
-  type ProjectId,
   type ProjectScopedServerSettingKey,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@noli/contracts";
+} from "@noli/contracts/settings";
 import {
   clearProjectSettingsOverrides,
   resolveProjectSettings,

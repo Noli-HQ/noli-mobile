@@ -14,14 +14,14 @@ import {
 } from "@noli/client-runtime/issue-list";
 import { issueTrackerDetailText } from "@noli/client-runtime/state/issue-trackers";
 import { squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   IssueInvolvement,
   IssueListCursors,
   IssueListInput,
   IssueListSort,
   IssueListState,
-} from "@noli/contracts";
+} from "@noli/contracts/issue";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, useGT, useMessages, type Msg } from "gt-react-native";
 import { use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";

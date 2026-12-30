@@ -3,15 +3,10 @@ import {
   getCloneDirectoryName,
   projectSubdirectory,
 } from "@noli/client-runtime/operations/projects";
-import {
-  AuthOrchestrationOperateScope,
-  AuthSourceControlWriteScope,
-  type EnvironmentId,
-  type ProjectId,
-  type ScopedThreadRef,
-  type ThreadHandoffProjectChoice,
-  type TurnItemId,
-} from "@noli/contracts";
+import { AuthOrchestrationOperateScope, AuthSourceControlWriteScope } from "@noli/contracts/auth";
+import type { EnvironmentId, ProjectId, TurnItemId } from "@noli/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
+import type { ThreadHandoffProjectChoice } from "@noli/contracts/rpc";
 import { withoutRemoteUrlCredentials } from "@noli/shared/cloneUrl";
 import { useGT } from "gt-react-native";
 import { useState } from "react";

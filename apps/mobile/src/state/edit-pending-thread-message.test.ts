@@ -1,12 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import {
-  RETIRED_AUTO_MODEL_INSTANCE_ID,
-  CommandId,
-  EnvironmentId,
-  MessageId,
-  ProviderInstanceId,
-  ThreadId,
-} from "@noli/contracts";
+import { RETIRED_AUTO_MODEL_INSTANCE_ID } from "@noli/contracts/autoSelection";
+import { CommandId, EnvironmentId, MessageId, ThreadId } from "@noli/contracts/baseSchemas";
+import { ProviderInstanceId } from "@noli/contracts/providerInstance";
 import type { QueuedThreadMessage } from "./thread-outbox-model";
 
 const state = vi.hoisted(() => ({

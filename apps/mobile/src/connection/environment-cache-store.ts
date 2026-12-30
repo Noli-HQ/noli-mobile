@@ -9,12 +9,9 @@ import {
   yieldToHostTimer,
 } from "@noli/client-runtime/platform";
 import { decodeStoredShellSnapshot } from "@noli/client-runtime/state/shell";
-import {
-  type EnvironmentId,
-  ServerConfig,
-  ServerProviders,
-  VcsListRefsResult,
-} from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import { VcsListRefsResult } from "@noli/contracts/git";
+import { ServerConfig, ServerProviders } from "@noli/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";

@@ -21,7 +21,7 @@ import {
   selectionChanges,
   toggleSelection,
 } from "@noli/client-runtime/pull-request-selection";
-import type { PullRequestReviewerCandidate } from "@noli/contracts";
+import type { PullRequestReviewerCandidate } from "@noli/contracts/pullRequest";
 import { msg, T, useGT, useMessages, select } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";

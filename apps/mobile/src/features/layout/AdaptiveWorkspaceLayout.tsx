@@ -17,12 +17,9 @@ import {
 } from "./adaptive-workspace-context";
 import { threadSelectionDeferral } from "./deferred-navigation";
 import { uuidv4 } from "../../lib/uuid";
-import {
-  AuthFilesystemReadScope,
-  EnvironmentId,
-  ThreadId,
-  type SidebarProjectGroupingMode,
-} from "@noli/contracts";
+import { AuthFilesystemReadScope } from "@noli/contracts/auth";
+import { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { SidebarProjectGroupingMode } from "@noli/contracts/settings";
 import { readEnvironmentScopeDenied } from "../../state/session";
 import { useAtomValue } from "@effect/atom-react";
 import {

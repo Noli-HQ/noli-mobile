@@ -1,10 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import {
-  COMPOSER_CONTEXT_MAX_RECORDS,
-  ComposerContextId,
-  EnvironmentId,
-  ThreadId,
-} from "@noli/contracts";
+import { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
+import { COMPOSER_CONTEXT_MAX_RECORDS, ComposerContextId } from "@noli/contracts/composerContext";
 import { encodeComposerContextFragment } from "@noli/shared/composerContextClipboard";
 import {
   collectComposerContextReferences,

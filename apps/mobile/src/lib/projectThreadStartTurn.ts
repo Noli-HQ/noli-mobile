@@ -1,14 +1,8 @@
-import {
-  CommandId,
-  MessageId,
-  ThreadId,
-  type ChatAttachment,
-  type ModelSelection,
-  type OrchestrationMessageContext,
-  type ProjectId,
-  type ProviderInteractionMode,
-  type RuntimeMode,
-} from "@noli/contracts";
+import { CommandId, MessageId, ThreadId, type ProjectId } from "@noli/contracts/baseSchemas";
+import type { ChatAttachment } from "@noli/contracts/chatAttachment";
+import type { OrchestrationMessageContext } from "@noli/contracts/composerContext";
+import type { ModelSelection } from "@noli/contracts/modelSelection";
+import type { ProviderInteractionMode, RuntimeMode } from "@noli/contracts/providerPolicy";
 import { deriveThreadTitleSeed, threadTitleTextFromPrompt } from "@noli/client-runtime/operations";
 import { splitsSurrogatePair } from "@noli/shared/assistantCitations";
 import { trimCutPrefix } from "@noli/shared/String";

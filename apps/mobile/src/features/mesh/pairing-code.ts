@@ -72,7 +72,7 @@ export function refusalCopy(problem: MeshPairingHintProblem, resolve: MessageRes
     case "malformed":
       return resolve(
         msg(
-          "That isn't a Noli pairing code. On the machine, open Settings › Environments › Noli Mesh and show the code under Pair a phone.",
+          "That isn't a Noli pairing code. On the machine, open Settings › Noli Mesh and show the code under Pair a device.",
         ),
       );
     case "outdated":

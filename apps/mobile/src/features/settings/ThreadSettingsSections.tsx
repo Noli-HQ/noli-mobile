@@ -104,6 +104,19 @@ export function SettingsLabsRouteScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <View className="gap-3">
+          <SettingsSection title={gt`Friends`}>
+            <SettingsSwitchRow
+              icon="person.2"
+              label={gt`Friends`}
+              subtitle={gt`Share a live thread and receive suggestions.`}
+              value={preferences.value.friendsEnabled === true}
+              onValueChange={(value) => {
+                void savePreferences({ friendsEnabled: value });
+              }}
+            />
+          </SettingsSection>
+        </View>
+        <View className="gap-3">
           <SettingsSection title={gt`Sidebar`}>
             <SettingsSwitchRow
               icon="folder"

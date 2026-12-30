@@ -1,7 +1,7 @@
 import { CommonActions, useNavigation, useRoute } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { AccessibilityInfo, Platform, View } from "react-native";
+import { type ComponentRef, useEffect, useEffectEvent, useRef, useState } from "react";
+import { AccessibilityInfo, KeyboardAvoidingView, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -25,6 +25,7 @@ import {
   type FirstRunStep,
 } from "./firstRunSteps";
 import { useMeshStatus } from "../../../modules/noli-mesh";
+import { useMeshFlowLifecycle } from "../mesh/browser-sign-in";
 import { meshMachines } from "../mesh/machine-list";
 import { PairingFlow } from "../mesh/PairingFlow";
 import type { PairingFlowStep, PairingOutcome } from "../mesh/pairing";
@@ -42,6 +43,16 @@ export function FirstRunRouteScreen() {
   const insets = useSafeAreaInsets();
   const save = useAtomCommand(saveMobilePreferences);
   const [pairing, setPairing] = useState(false);
+  const [remoteOpen, setRemoteOpen] = useState(false);
+  const pairingScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const prevRemoteOpen = useRef(remoteOpen);
+
+  // oxlint-disable-next-line noli/no-unreasoned-state-sync -- resets scroll offset when toggling Remote access so the Back chevron starts on screen
+  useEffect(() => {
+    if (prevRemoteOpen.current === remoteOpen) return;
+    prevRemoteOpen.current = remoteOpen;
+    pairingScrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [remoteOpen]);
   const [rail, setRail] = useState(1);
   const gt = useGT();
   // Watched for the whole first run, not only while pairing: a confirm sent before Back left the
@@ -66,6 +77,7 @@ export function FirstRunRouteScreen() {
     setPairing(true);
   };
   const back = () => {
+    setRemoteOpen(false);
     setPairing(false);
     setRail(1);
     announce(gt`Welcome`);
@@ -89,6 +101,7 @@ export function FirstRunRouteScreen() {
   useHardwareBack(true, () => {
     // Once paired the run is done, so Back goes on to Chats rather than back to Welcome.
     if (paired) void finish();
+    else if (pairing && remoteOpen) setRemoteOpen(false);
     else if (pairing) back();
     else close();
     return true;
@@ -96,6 +109,7 @@ export function FirstRunRouteScreen() {
   const markPaired = useEffectEvent(() => {
     if (pairedSeen.current) return;
     pairedSeen.current = true;
+    setRemoteOpen(false);
     setPaired(true);
     void markDone();
     // In pairing the step heading says so; on Welcome only the button would change.
@@ -120,33 +134,50 @@ export function FirstRunRouteScreen() {
   return (
     <View collapsable={false} className="flex-1 bg-screen" style={{ paddingTop: insets.top + 16 }}>
       {pairing ? (
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
           className="flex-1"
-          contentContainerClassName="w-full max-w-[560px] gap-6 self-center px-5"
-          contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
         >
-          <View className="flex-row items-center gap-2">
-            {/* iOS has no Back gesture here; this is its way back to Welcome until it's paired. */}
-            {paired ? null : (
-              <IconButton
-                icon="chevron.left"
-                accessibilityLabel={gt`Back to Welcome`}
-                onPress={back}
-              />
-            )}
-            <View className="flex-1">
-              <StepRail index={paired ? FIRST_RUN_STEPS.length : rail} />
+          <ScrollView
+            ref={pairingScrollRef}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            className="flex-1"
+            contentContainerClassName="w-full max-w-[560px] gap-6 self-center px-5"
+            contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
+          >
+            <View className="flex-row items-center gap-2">
+              {/* Single back chevron: unwinds Remote access to Step 2 first, else returns to Welcome. */}
+              {paired ? null : (
+                <IconButton
+                  icon="chevron.left"
+                  accessibilityLabel={remoteOpen ? gt`Back to Join Noli Mesh` : gt`Back to Welcome`}
+                  onPress={remoteOpen ? () => setRemoteOpen(false) : back}
+                />
+              )}
+              <View className="flex-1">
+                {remoteOpen ? (
+                  <Text
+                    accessibilityRole="header"
+                    className="text-lg font-noli-semibold text-foreground"
+                  >
+                    {gt`Remote access`}
+                  </Text>
+                ) : (
+                  <StepRail index={paired ? FIRST_RUN_STEPS.length : rail} />
+                )}
+              </View>
             </View>
-          </View>
-          <FirstRunPairing
-            rail={rail}
-            onRail={setRail}
-            paired={paired}
-            onFinish={() => void finish()}
-          />
-        </ScrollView>
+            <FirstRunPairing
+              rail={rail}
+              onRail={setRail}
+              paired={paired}
+              remoteOpen={remoteOpen}
+              onRemoteOpenChange={setRemoteOpen}
+              onFinish={() => void finish()}
+            />
+          </ScrollView>
+        </KeyboardAvoidingView>
       ) : (
         <View className="flex-1 px-6" style={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}>
           <FirstRunWelcome
@@ -168,24 +199,31 @@ function FirstRunPairing(props: {
   readonly rail: number;
   readonly onRail: (update: (previous: number) => number) => void;
   readonly paired: boolean;
+  readonly remoteOpen: boolean;
+  readonly onRemoteOpenChange: (open: boolean) => void;
   readonly onFinish: () => void;
 }) {
   const gt = useGT();
+  useMeshFlowLifecycle(true);
   const [ended, setEnded] = useState<PairingOutcome | null>(null);
   const endedPaired = ended?.kind === "paired";
 
   return (
     <>
-      <StepHeading
-        step={props.paired ? undefined : FIRST_RUN_STEPS[props.rail]}
-        index={props.rail}
-        ended={ended !== null}
-        paired={props.paired}
-        endedPaired={endedPaired}
-      />
+      {props.remoteOpen ? null : (
+        <StepHeading
+          step={props.paired ? undefined : FIRST_RUN_STEPS[props.rail]}
+          index={props.rail}
+          ended={ended !== null}
+          paired={props.paired}
+          endedPaired={endedPaired}
+        />
+      )}
       <PairingFlow
         scanCodes
         holdOnNode
+        remoteOpen={props.remoteOpen}
+        onRemoteOpenChange={props.onRemoteOpenChange}
         onStep={(next: PairingFlowStep, outcome?: PairingOutcome) => {
           const nextEnded = next === "ended" ? (outcome ?? null) : null;
           setEnded(nextEnded);

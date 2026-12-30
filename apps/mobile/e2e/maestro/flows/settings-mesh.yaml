@@ -10,6 +10,6 @@ tags:
     file: ../subflows/settings-page.yaml
     env:
       PAGE: nolimesh
-- assertVisible: ${output.t.pairedMachines}
+- assertVisible: ${output.t.localNetwork}
 - assertVisible: ${output.t.noMachines}
 - assertVisible: ${output.t.pairMachine}

@@ -14,6 +14,7 @@ import {
 } from "../../connection/mesh/machines";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "../settings/components/SettingsSection";
+import { cancelBrowserSignIn } from "./browser-sign-in";
 import { confirmResetIdentity, confirmStateResetAcknowledged } from "./confirmations";
 import { type MeshCommands, settled } from "./hooks";
 import { stateResetCopy } from "./stage";
@@ -74,7 +75,7 @@ export function IdentitySection(props: {
   return (
     <SettingsSection
       title={gt`Identity`}
-      footer={gt`Lost this device? On each machine, revoke it in Noli › Settings › Environments › Noli Mesh, and remove it from your remote access server if you signed in. A device that is offline can't be erased from here.`}
+      footer={gt`Lost this device? On each machine, revoke it in Noli › Settings › Noli Mesh, and remove it from your remote access server if you signed in. A device that is offline can't be erased from here.`}
     >
       {status?.instance_id ? (
         <ListRowLayout
@@ -100,6 +101,7 @@ export function IdentitySection(props: {
               bindings.map((binding) => binding.environmentId),
               () =>
                 void commands.run("reset", async () => {
+                  cancelBrowserSignIn();
                   // Done, but what this phone keeps for the old machines could not be deleted:
                   // said now, since they stay listed as no longer paired.
                   const outcome = await settled(reset(bindings));

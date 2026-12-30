@@ -12,12 +12,13 @@ export function ListRow(
     readonly onPress: () => void;
     /** Marks the row as the chosen option while it still navigates. */
     readonly selected?: boolean;
+    readonly accessibilityRole?: "button" | "link";
   },
 ) {
   const rippleStyle = useResolveClassNames("bg-subtle-strong");
   return (
     <RowPressable
-      accessibilityRole="button"
+      accessibilityRole={props.accessibilityRole ?? "button"}
       accessibilityLabel={[props.label, props.description, props.detail].filter(Boolean).join(", ")}
       accessibilityState={{
         disabled: Boolean(props.disabled),

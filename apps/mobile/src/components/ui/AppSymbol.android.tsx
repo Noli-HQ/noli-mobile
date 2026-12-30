@@ -29,6 +29,7 @@ import IconBellRinging from "@tabler/icons-react-native/IconBellRinging";
 import IconBolt from "@tabler/icons-react-native/IconBolt";
 import IconBox from "@tabler/icons-react-native/IconBox";
 import IconBrain from "@tabler/icons-react-native/IconBrain";
+import IconBrandGithub from "@tabler/icons-react-native/IconBrandGithub";
 import IconCamera from "@tabler/icons-react-native/IconCamera";
 import IconCar from "@tabler/icons-react-native/IconCar";
 import IconChartBar from "@tabler/icons-react-native/IconChartBar";
@@ -215,6 +216,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   tag: IconTag,
   ticket: IconTicket,
   cloud: IconCloud,
+  "brand.github": IconBrandGithub,
   cube: IconBox,
   "chevron.down": IconChevronDown,
   "character.cursor.ibeam": IconCursorText,
@@ -331,6 +333,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
 } satisfies Partial<
   Record<
     | SFSymbol
+    | "brand.github"
     | "git.pull-request.closed"
     | "git.pull-request.draft"
     | "git.commit"
@@ -344,6 +347,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
 const SF_ICON_LOOKUP: Partial<
   Record<
     | SFSymbol
+    | "brand.github"
     | "git.pull-request.closed"
     | "git.pull-request.draft"
     | "git.commit"

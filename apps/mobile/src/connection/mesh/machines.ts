@@ -370,6 +370,7 @@ export const meshHasMachinesAtom = connectionAtomRuntime
 export async function confirmForgetMachine(
   machine: { readonly environmentId: EnvironmentId; readonly label: string },
   forget: () => void | Promise<void>,
+  onCancel?: () => void,
 ): Promise<void> {
   const counts = await readUnsentCounts([machine.environmentId]);
   const name = machine.label;
@@ -382,8 +383,9 @@ export async function confirmForgetMachine(
       ),
     ].join("\n\n"),
     [
-      { text: m(msg("Cancel")), style: "cancel" },
+      { text: m(msg("Cancel")), style: "cancel", ...(onCancel ? { onPress: onCancel } : {}) },
       { text: m(msg("Forget")), style: "destructive", onPress: () => void forget() },
     ],
+    onCancel ? { onDismiss: onCancel } : undefined,
   );
 }

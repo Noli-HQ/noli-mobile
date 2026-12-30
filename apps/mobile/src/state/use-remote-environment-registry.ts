@@ -1,11 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@noli/contracts";
 import { Atom } from "effect/reactivity";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 
 import { useConnectionController } from "../features/connection/useConnectionController";
 import { useRetryEnvironment } from "../features/connection/useRetryEnvironment";
 import { environmentPresentations } from "./presentation";
+import {
+  executeRemoveEnvironmentPress,
+  type RemoveEnvironmentPressOptions,
+  type RemoveEnvironmentPressOutcome,
+} from "./remove-environment-press";
 import { useWorkspaceConnectionState, useWorkspaceEnvironments } from "./workspace";
 import type { SavedRemoteConnection } from "../lib/connection";
 import { appAtomRegistry } from "./atom-registry";
@@ -112,8 +117,11 @@ export function useRemoteConnectionStatus() {
   };
 }
 
+export type { RemoveEnvironmentPressOptions, RemoveEnvironmentPressOutcome };
+
 export function useRemoteConnections() {
   const gt = useGT();
+  const resolve = useMessages();
   const controller = useConnectionController();
   const { connectedEnvironments, connectionError, connectionState } = useRemoteConnectionStatus();
 
@@ -123,28 +131,29 @@ export function useRemoteConnections() {
   const onSetEnvironmentPinned = (environmentId: EnvironmentId, pinned: boolean) =>
     controller.setEnvironmentPinned(environmentId, pinned);
 
-  const onRemoveEnvironmentPress = (environmentId: EnvironmentId) => {
+  const onRemoveEnvironmentPress = (
+    environmentId: EnvironmentId,
+    options?: RemoveEnvironmentPressOptions,
+  ) => {
     const environment = connectedEnvironments.find(
       (candidate) => candidate.environmentId === environmentId,
     );
     if (!environment) {
+      options?.onOutcome?.("cancelled", null);
       return;
     }
-    const machine = environment.environmentLabel;
-    void confirmForgetMachine({ environmentId, label: machine }, async () => {
-      const result = await controller.removeEnvironment(environmentId);
-      // A failure is logged by the command; only an outcome that deleted nothing is said here.
-      if (result._tag !== "Success") return;
-      const outcome = result.value;
-      const notice =
-        outcome === "takenOver"
-          ? gt`Another machine took that environment back meanwhile, so nothing was deleted.`
-          : outcome === "moved"
-            ? gt`${{ machine }} moved to another environment meanwhile, so nothing was deleted. Forget it again to see what that deletes.`
-            : outcome === "changed"
-              ? gt`That environment changed meanwhile, so nothing was deleted.`
-              : null;
-      if (notice !== null) Dialog.alert(gt`Nothing was deleted`, notice);
+    void executeRemoveEnvironmentPress({
+      machine: environment.environmentLabel,
+      confirm: (onConfirm, onCancel) =>
+        confirmForgetMachine(
+          { environmentId, label: environment.environmentLabel },
+          onConfirm,
+          onCancel,
+        ),
+      remove: () => controller.removeEnvironment(environmentId),
+      alertNothingDeleted: (notice) => Dialog.alert(gt`Nothing was deleted`, notice),
+      ...(options === undefined ? {} : { options }),
+      resolve,
     });
   };
 

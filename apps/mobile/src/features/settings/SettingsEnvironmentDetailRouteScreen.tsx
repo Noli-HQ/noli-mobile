@@ -1,30 +1,25 @@
-import { errorDisplayMessage } from "@noli/client-runtime/errors";
-import { T, useGT, Var } from "gt-react-native";
-import { useAtomValue } from "@effect/atom-react";
-import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { AuthOrchestrationReadScope, type EnvironmentId } from "@noli/contracts";
-import { settlePromise, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
-import { useRef, useState } from "react";
-import { View } from "react-native";
-import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import type { EnvironmentId } from "@noli/contracts";
+import { useNavigation, useRoute, type StaticScreenProps } from "@react-navigation/native";
+import { useGT } from "gt-react-native";
+import { use } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { m } from "../../i18n/messages";
 
-import { AppText as Text } from "../../components/ui/AppText";
-import { ProviderIcon } from "../../components/ProviderIcon";
-import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
-import { serverEnvironment } from "../../state/server";
-import { useEnvironmentScope, readEnvironmentScope } from "../../state/session";
-import { useAtomCommand } from "../../state/use-atom-command";
+import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
+import { rootStackState } from "../../lib/root-stack-reset";
+import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
-import { ConnectionEnvironmentRow } from "../connection/ConnectionEnvironmentRow";
-import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
-import { SettingsRow } from "./components/SettingsRow";
+import { openPairAgain } from "../connection/openAddMachine";
+import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
+import { useMeshFlowLifecycle } from "../mesh/browser-sign-in";
+import { postMeshNotice, useMeshCommands, useNodeView } from "../mesh/hooks";
+import { MeshMachineDetailContent } from "../mesh/MeshMachineDetailContent";
 import { SettingsScreen } from "./components/SettingsScreen";
-import { SettingsSection } from "./components/SettingsSection";
-import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
+import { leaveSettingsPage } from "./settings-navigation";
 
+/**
+ * Legacy environment-keyed detail screen preserving `settings/environments/:environmentId`
+ * deep links and `Settings › Maintenance › Manage environments` pushes.
+ */
 export function SettingsEnvironmentDetailRouteScreen({
   route,
 }: StaticScreenProps<{
@@ -41,211 +36,50 @@ export function SettingsEnvironmentDetailRouteScreen({
 function EnvironmentDetail({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
   const navigation = useNavigation();
+  const route = useRoute();
   const insets = useSafeAreaInsets();
+  const { layout } = useAdaptiveWorkspaceLayout();
+  const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
+  useMeshFlowLifecycle(tabActive);
+
+  const view = useNodeView();
+  const commands = useMeshCommands();
   const connections = useRemoteConnections();
   const environment = connections.connectedEnvironments.find(
     (entry) => entry.environmentId === environmentId,
   );
-  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
-  const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders);
-  const [connectionExpanded, setConnectionExpanded] = useState(false);
-  const [pending, setPending] = useState<string | null>(null);
-  const pendingRef = useRef(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
-  const connected = environment?.isEnabled === true && environment.connectionState === "connected";
-  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
-  const busy = !connected || pending !== null;
-  const version = config?.environment.serverVersion;
-  const managedPolicy = config?.managedPolicy;
-  const supportUrl = managedPolicy?.supportUrl;
-
-  async function run(label: string, action: () => Promise<void>) {
-    if (pendingRef.current) return;
-    pendingRef.current = true;
-    setPending(label);
-    setError(null);
-    setNotice(null);
-    const result = await settlePromise(action);
-    pendingRef.current = false;
-    setPending(null);
-    reportFailure(result);
-  }
-
-  function reportFailure(result: Awaited<ReturnType<typeof settlePromise>>) {
-    if (AsyncResult.isFailure(result)) {
-      const cause = squashAtomCommandFailure(result);
-      setError(
-        cause instanceof Error
-          ? (errorDisplayMessage(cause, m) ?? cause.message)
-          : gt`The action could not be completed. Try again.`,
-      );
+  const handleForgotten = (message: string, startEpoch: number) => {
+    const stack = rootStackState(navigation);
+    const currentIndex = stack?.routes.findIndex((candidate) => candidate.key === route.key) ?? -1;
+    const belowName = currentIndex > 0 ? stack?.routes[currentIndex - 1]?.name : undefined;
+    // Only post the parent-screen notice when returning to Noli Mesh (not Maintenance).
+    if (belowName === "SettingsEnvironments" || belowName === "Settings") {
+      postMeshNotice(message, startEpoch);
     }
-  }
+    if (navigation.isFocused()) {
+      leaveSettingsPage(navigation, layout.usesSplitView, "SettingsEnvironments");
+    }
+  };
 
   return (
     <SettingsScreen title={environment?.environmentLabel ?? gt`Environment`}>
-      <ScreenScrollView
+      <ScrollView
+        alwaysBounceVertical
         contentInsetAdjustmentBehavior="automatic"
+        showsVerticalScrollIndicator={false}
         className="flex-1"
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        {!environment ? (
-          <Text className="text-base text-foreground-muted">
-            <T>This environment is no longer saved on this device.</T>
-          </Text>
-        ) : (
-          <>
-            <SettingsSection title={gt`Connection`}>
-              <ConnectionEnvironmentRow
-                environment={environment}
-                expanded={connectionExpanded}
-                onToggle={() => setConnectionExpanded((value) => !value)}
-                onReconnect={connections.onReconnectEnvironment}
-                onRemove={connections.onRemoveEnvironmentPress}
-                onSetEnabled={connections.onSetEnvironmentEnabled}
-                onSetPinned={connections.onSetEnvironmentPinned}
-              />
-              <SettingsSwitchRow
-                icon="pin"
-                label={gt({ context: "verb, keep the environment at the top" })`Pin`}
-                subtitle={gt`Pinned environments come first in environment pickers.`}
-                value={environment.isPinned}
-                onValueChange={(pinned) =>
-                  void connections.onSetEnvironmentPinned(environmentId, pinned)
-                }
-              />
-              {connected && canRead && config?.environment.capabilities.friends === true ? (
-                <SettingsRow
-                  icon="person.2"
-                  label={gt`Friends`}
-                  onPress={() => navigation.navigate("Friends", { environmentId })}
-                />
-              ) : null}
-            </SettingsSection>
-            {!connected ? (
-              <Text className="px-2 text-sm text-foreground-muted">
-                <T>Connect this environment to manage it.</T>
-              </Text>
-            ) : null}
-            {error ? (
-              <Text selectable className="px-2 text-sm text-danger-foreground">
-                {error}
-              </Text>
-            ) : null}
-            {notice ? <Text className="px-2 text-sm text-foreground-muted">{notice}</Text> : null}
-            {config ? (
-              <>
-                <SettingsSection title="Noli">
-                  <View className="gap-1 p-4">
-                    <Text className="text-base text-foreground">
-                      <T>
-                        Version <Var>{version}</Var>
-                      </T>
-                    </Text>
-                    {managedPolicy ? (
-                      <Text className="text-sm text-foreground-muted">
-                        <T>
-                          Managed by <Var>{managedPolicy.organization}</Var>
-                        </T>
-                      </Text>
-                    ) : null}
-                  </View>
-                  {supportUrl ? (
-                    <SettingsActionRow
-                      icon="questionmark.bubble"
-                      label={gt`Get help from ${{ organization: managedPolicy.organization }}`}
-                      onPress={() => void tryOpenExternalUrl(supportUrl)}
-                    />
-                  ) : null}
-                </SettingsSection>
-                <SettingsSection title={gt`Providers`}>
-                  <SettingsActionRow
-                    icon="arrow.clockwise"
-                    label={gt`Refresh providers`}
-                    disabled={busy || !canRead}
-                    loading={pending === "refresh"}
-                    onPress={() => {
-                      if (busy || !canRead) return;
-                      void run("refresh", async () => {
-                        if (!readEnvironmentScope(environmentId, AuthOrchestrationReadScope))
-                          return;
-                        const result = await refreshProviders({
-                          environmentId,
-                          input: { refreshModels: true, reloadSecrets: true },
-                        });
-                        if (AsyncResult.isFailure(result)) throw squashAtomCommandFailure(result);
-                        setNotice(gt`Provider status refreshed.`);
-                      });
-                    }}
-                  />
-                  {config.providers
-                    .filter((provider) => provider.enabled)
-                    .map((provider) => (
-                      <View key={provider.instanceId}>
-                        <View className="gap-1 p-4">
-                          <View className="flex-row items-center gap-2">
-                            <ProviderIcon
-                              displayName={provider.displayName}
-                              provider={provider.driver}
-                              iconUrl={provider.iconUrl}
-                              size={18}
-                            />
-                            <Text className="min-w-0 flex-1 text-base font-noli-medium text-foreground">
-                              {provider.displayName ?? provider.driver}
-                            </Text>
-                          </View>
-                          <Text className="text-sm text-foreground-muted">
-                            {provider.versionAdvisory?.latestVersion
-                              ? gt`${{
-                                  version: provider.installed
-                                    ? (provider.version ?? gt`Version unknown`)
-                                    : gt`Not installed`,
-                                }} · Latest ${{ latest: provider.versionAdvisory.latestVersion }}`
-                              : provider.installed
-                                ? (provider.version ?? gt`Version unknown`)
-                                : gt`Not installed`}
-                          </Text>
-                          {provider.updateState && provider.updateState.status !== "idle" ? (
-                            <Text
-                              selectable
-                              className={
-                                provider.updateState.status === "failed"
-                                  ? "text-sm text-danger-foreground"
-                                  : "text-sm text-foreground-muted"
-                              }
-                            >
-                              {provider.updateState.message ??
-                                {
-                                  queued: gt`Update queued`,
-                                  running: gt`Update running`,
-                                  succeeded: gt`Update succeeded`,
-                                  failed: gt`Update failed`,
-                                  unchanged: gt`Update unchanged`,
-                                }[provider.updateState.status]}
-                            </Text>
-                          ) : null}
-                          {provider.compatibilityAdvisory?.message ? (
-                            <Text selectable className="text-sm text-foreground-muted">
-                              {provider.compatibilityAdvisory.message}
-                            </Text>
-                          ) : null}
-                          {provider.unavailableReason || provider.message ? (
-                            <Text selectable className="text-sm text-foreground-muted">
-                              {provider.unavailableReason ?? provider.message}
-                            </Text>
-                          ) : null}
-                        </View>
-                      </View>
-                    ))}
-                </SettingsSection>
-              </>
-            ) : null}
-          </>
-        )}
-      </ScreenScrollView>
+        <MeshMachineDetailContent
+          environmentId={environmentId}
+          view={view}
+          commands={commands}
+          onPairAgain={openPairAgain}
+          onForgotten={handleForgotten}
+        />
+      </ScrollView>
     </SettingsScreen>
   );
 }

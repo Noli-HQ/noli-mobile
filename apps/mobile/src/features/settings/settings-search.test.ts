@@ -15,6 +15,8 @@ const SECTIONS = [
     rows: [
       { id: "SettingsLabs", label: "Labs" },
       { id: "SettingsAbout", label: "About" },
+      { id: "ProjectGitHub", label: "Fork me on GitHub" },
+      { id: "ProjectDonate", label: "Buy me a coffee" },
     ],
   },
   {
@@ -66,6 +68,8 @@ describe("filterSettingsSections", () => {
     { query: "local network", expected: [["Connections", ["Noli Mesh"]]] },
     { query: "friends", expected: [[null, ["Labs"]]] },
     { query: "mesh core", expected: [[null, ["About"]]] },
+    { query: "github", expected: [[null, ["Fork me on GitHub"]]] },
+    { query: "kofi", expected: [[null, ["Buy me a coffee"]]] },
     {
       query: "server settings",
       expected: [["Server settings", ["Provider accounts", "Source control & issues"]]],

@@ -227,7 +227,15 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`support`,
     msg({ context: "settings search keyword" })`open source licenses`,
   ],
-} satisfies Partial<Record<SettingsPageTarget, readonly (string | Msg)[]>>;
+  ProjectGitHub: [msg({ context: "settings search keyword" })`source code`],
+  ProjectDonate: [
+    msg({ context: "settings search keyword" })`ko-fi`,
+    msg({ context: "settings search keyword" })`kofi`,
+    msg({ context: "settings search keyword" })`donate`,
+  ],
+} satisfies Partial<
+  Record<SettingsPageTarget | "ProjectGitHub" | "ProjectDonate", readonly (string | Msg)[]>
+>;
 const termsById: ReadonlyMap<string, readonly (string | Msg)[]> = new Map(
   Object.entries(SETTINGS_SEARCH_TERMS),
 );

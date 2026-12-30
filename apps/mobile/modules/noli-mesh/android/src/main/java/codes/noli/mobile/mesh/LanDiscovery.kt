@@ -9,8 +9,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import androidx.core.content.ContextCompat
-import org.json.JSONArray
-import org.json.JSONObject
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.util.concurrent.CountDownLatch
@@ -681,20 +679,48 @@ internal class LanDiscovery(
       addresses.mapNotNull(::rfc1918IPv4).distinct().sorted().take(MAX_ADDRS_PER_ENTRY)
 
     internal fun encodeSnapshot(entries: List<LanPeerSnapshot>): String {
-      val array = JSONArray()
-      for (entry in entries.sortedBy { it.tag }.take(MAX_CANDIDATES)) {
-        val addrs = JSONArray()
-        for (addr in entry.addrs.sorted().take(MAX_ADDRS_PER_ENTRY)) {
-          addrs.put(addr)
+      val sorted = entries.sortedBy { it.tag }.take(MAX_CANDIDATES)
+      val out = StringBuilder(sorted.size * 64 + 2)
+      out.append('[')
+      for ((index, entry) in sorted.withIndex()) {
+        if (index > 0) out.append(',')
+        out.append("{\"addrs\":[")
+        val addrs = entry.addrs.sorted().take(MAX_ADDRS_PER_ENTRY)
+        for ((addrIndex, addr) in addrs.withIndex()) {
+          if (addrIndex > 0) out.append(',')
+          appendJsonString(out, addr)
         }
-        val item =
-          JSONObject()
-            .put("addrs", addrs)
-            .put("pairing_open", entry.pairingOpen)
-            .put("tag", entry.tag)
-        array.put(item)
+        out.append("],\"pairing_open\":")
+        out.append(entry.pairingOpen)
+        out.append(",\"tag\":")
+        appendJsonString(out, entry.tag)
+        out.append('}')
       }
-      return array.toString()
+      out.append(']')
+      return out.toString()
+    }
+
+    private fun appendJsonString(out: StringBuilder, value: String) {
+      out.append('"')
+      for (ch in value) {
+        when (ch) {
+          '"' -> out.append("\\\"")
+          '\\' -> out.append("\\\\")
+          '\b' -> out.append("\\b")
+          '\u000C' -> out.append("\\f")
+          '\n' -> out.append("\\n")
+          '\r' -> out.append("\\r")
+          '\t' -> out.append("\\t")
+          else -> {
+            if (ch.code < 0x20) {
+              out.append("\\u%04x".format(ch.code))
+            } else {
+              out.append(ch)
+            }
+          }
+        }
+      }
+      out.append('"')
     }
   }
 }

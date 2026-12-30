@@ -90,6 +90,16 @@ describe("stored mobile preferences", () => {
     ).toEqual({});
   });
 
+  it("keep this device's own look, an id this build does not know included, and drop a broken one", () => {
+    const deviceLook = { icon: "from-a-newer-build", badge: null };
+    expect(MobilePreferences.sanitizePreferences({ deviceLook })).toEqual({ deviceLook });
+    expect(
+      MobilePreferences.sanitizePreferences({
+        deviceLook: { icon: 7, badge: null },
+      } as unknown as MobilePreferences.Preferences),
+    ).toEqual({});
+  });
+
   it("keep friendsEnabled when boolean, drop non-booleans, and leave it unset by default", () => {
     expect(MobilePreferences.sanitizePreferences({ friendsEnabled: true })).toEqual({
       friendsEnabled: true,

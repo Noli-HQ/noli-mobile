@@ -36,6 +36,7 @@ import {
   retiredRegistration,
   sessionRequestBody,
 } from "./session";
+import type { LookAnnouncer } from "./look-announcer";
 import {
   type MeshMachineStore,
   type MeshMachineStoreError,
@@ -156,6 +157,8 @@ export interface MeshFollowerOptions {
   /** The first pause, and the longest, between retries after a failure that is not a verdict. */
   readonly initialBackoff?: Duration.Input;
   readonly maxBackoff?: Duration.Input;
+  /** Told when a machine's session opens and when it stops, to announce this device's look. */
+  readonly look?: Pick<LookAnnouncer, "opened" | "closed">;
 }
 
 /** A native call's failure code (`MeshError.code`), or `internal`. */
@@ -558,12 +561,19 @@ export const make = Effect.fn("mobile.mesh.makeFollower")(function* (options: Me
   const settledPairings = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     pairingGate.withPermits(PAIRING_CONFIRMS)(oneCommand(effect));
   const scope = yield* Effect.scope;
+  /** No machine forwards any more: whoever was told one opened hears it stopped. */
+  const noneLive = Ref.getAndSet(live, new Set()).pipe(
+    Effect.map((stopped) => {
+      for (const instanceId of stopped) options.look?.closed(instanceId);
+    }),
+  );
   // The follower going away leaves no listener forwarding behind it: its loops end (a forward
   // under way lands first: it cannot be interrupted), then every listener it knows of is told to
   // refuse, one a reload left forwarding included.
   yield* Effect.addFinalizer(() =>
     Effect.gen(function* () {
       yield* FiberMap.clear(loops);
+      yield* noneLive;
       const known = new Set([
         ...(yield* Ref.get(document)).machines.map((machine) => machine.instanceId),
         ...(yield* Ref.get(pairedNames)).keys(),
@@ -834,6 +844,7 @@ export const make = Effect.fn("mobile.mesh.makeFollower")(function* (options: Me
   const markStopped = Effect.fnUntraced(function* (machine: StoredMachine) {
     stops.set(machine.instanceId, (stops.get(machine.instanceId) ?? 0) + 1);
     yield* toggle(live, machine.instanceId, false);
+    options.look?.closed(machine.instanceId);
     yield* suspend(machine.environmentId, true);
   });
 
@@ -1366,8 +1377,11 @@ export const make = Effect.fn("mobile.mesh.makeFollower")(function* (options: Me
       const resumed = yield* exclusive(instanceId)(
         Effect.gen(function* () {
           if ((stops.get(instanceId) ?? 0) !== stopsBefore) return false;
+          // Read here, not `wasLive`: a stop may have come since that was read.
+          const opens = !(yield* Ref.get(live)).has(instanceId);
           yield* toggle(live, instanceId, true);
           yield* suspend(machine.environmentId, false);
+          if (opens) options.look?.opened(instanceId, answer.takesLook === true);
           return true;
         }).pipe(Effect.uninterruptible),
       );
@@ -1661,9 +1675,11 @@ export const make = Effect.fn("mobile.mesh.makeFollower")(function* (options: Me
   const onBackground = Effect.gen(function* () {
     yield* Ref.set(foreground, false);
     yield* FiberHandle.clear(starting);
+    // Before the loops end, which may wait on a native call, and after, for one that opened late.
+    yield* noneLive;
     yield* FiberMap.clear(loops);
     // The native background already made every listener refuse and closed its connections.
-    yield* Ref.set(live, new Set());
+    yield* noneLive;
     const current = yield* Ref.get(document);
     for (const machine of current.machines) yield* suspend(machine.environmentId, true);
   });

@@ -38,6 +38,8 @@ export function settingsOpenIn(workspaceRoutes: readonly { readonly name: string
 const SETTINGS_LINK_PARENTS: Readonly<Partial<Record<string, SettingsPageName>>> = {
   SettingsMeshRemote: "SettingsEnvironments",
   SettingsMeshMachineDetail: "SettingsEnvironments",
+  SettingsMachineIcon: "SettingsEnvironments",
+  SettingsDeviceIcon: "SettingsEnvironments",
   SettingsEnvironmentDetail: "SettingsEnvironments",
 };
 

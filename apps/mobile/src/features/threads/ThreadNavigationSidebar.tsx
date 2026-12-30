@@ -349,7 +349,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const now = useThreadListNow(threads);
   const {
     providersByEnvironmentId,
-    machineByEnvironmentId,
+    iconByEnvironmentId,
     settlementEnvironmentIds,
     snoozeEnvironmentIds,
     snoozePresetsByEnvironmentId,
@@ -521,7 +521,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     projectTitleByProjectKey,
     environmentLabelsById,
     providersByEnvironmentId,
-    machineByEnvironmentId,
+    iconByEnvironmentId,
     settlementEnvironmentIds,
     snoozeEnvironmentIds,
     pinningEnvironmentIds,
@@ -575,7 +575,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 ? (environmentLabelsById.get(item.pendingTask.environmentId) ?? null)
                 : null
             }
-            environmentMachine={machineByEnvironmentId.get(item.pendingTask.environmentId)}
+            environmentMachine={iconByEnvironmentId.get(item.pendingTask.environmentId)}
             pane="sidebar"
             showPendingDivider={item.showPendingDivider}
             onSelectPendingTask={props.onOpenPendingTask}
@@ -629,7 +629,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 ? (environmentLabelsById.get(thread.environmentId) ?? null)
                 : null
             }
-            environmentMachine={machineByEnvironmentId.get(thread.environmentId)}
+            environmentMachine={iconByEnvironmentId.get(thread.environmentId)}
             searchMatch={
               // Only rows listed for their messages show one and open at it.
               contentOnlyThreadKeys.has(

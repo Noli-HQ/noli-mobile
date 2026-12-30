@@ -114,6 +114,24 @@ final class TransportTests: XCTestCase {
         }
     }
 
+    func testNoAnswerToALookTouchesTheGuard() throws {
+        let dialer = FakeDialer()
+        var events: [MeshMachineEvent] = []
+        let lock = NSLock()
+        let transport = try forwardingTransport(dialer, events: { event in lock.withLock { events.append(event) } })
+        defer { transport.shutdown() }
+        // Taken, refused, unreadable, too large, and dropped before an answer.
+        for raw in ["HTTP/1.1 204 No Content\r\n\r\n",
+                    "HTTP/1.1 500 Internal Server Error\r\ncontent-length: 0\r\n\r\n",
+                    "nonsense\r\n\r\n",
+                    "HTTP/1.1 200 OK\r\ncontent-length: 999999999\r\n\r\n", ""] {
+            dialer.serve = { answer($0, with: raw) }
+            _ = exchange(transport, machineA, "POST", MeshExchangeRequest.lookPath, "{}")
+            XCTAssertEqual(transport.listeners()[0].mode, .forwarding, raw)
+        }
+        XCTAssertTrue(lock.withLock { events.isEmpty })
+    }
+
     func testAnAnswerWithoutTheGuardSendsAForwardingListenerBackToRefusing() throws {
         let dialer = FakeDialer()
         var events: [MeshMachineEvent] = []

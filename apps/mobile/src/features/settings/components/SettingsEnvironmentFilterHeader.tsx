@@ -2,7 +2,7 @@ import { useGT, plural, part } from "gt-react-native";
 import { resolveEnvironmentMachineKind } from "@noli/contracts/server";
 
 import type { AppBarMenu } from "../../../components/ui/AppBar.types";
-import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../components/EnvironmentMachineSymbol";
+import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../components/MachineIcon";
 import { useSettingsEnvironmentFilter } from "../settings-environment-filter";
 
 /** The settings scope filter, as an `AppBar` menu. */

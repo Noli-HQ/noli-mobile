@@ -27,6 +27,7 @@ import { ToolCallVisibility } from "@noli/contracts/settings";
 import type { AndroidNavigationStyle } from "../lib/androidNavigationStyle";
 import type { MobileFontId, MobileMonoFontId } from "../lib/fontFamilies";
 import type { ComposerEnterBehavior } from "../lib/composerEnterBehavior";
+import { DeviceLookOverride } from "../lib/deviceLook";
 import type { FollowUpBehavior } from "../lib/followUpBehavior";
 import type { ReviewDefaultSection } from "../features/review/reviewModel";
 import { isMicrophoneKind, type MicrophoneEntry } from "../lib/microphonePriority";
@@ -128,6 +129,7 @@ const ThreadProject = Schema.Struct({
   projectId: Schema.NonEmptyString,
 });
 const isThreadProject = Schema.is(ThreadProject);
+const isDeviceLookOverride = Schema.is(DeviceLookOverride);
 
 export interface Preferences {
   readonly readAloud?: ReadAloudSettings;
@@ -198,6 +200,8 @@ export interface Preferences {
   readonly sidebarThreadGroupTint?: boolean;
   readonly workingShelfEnabled?: boolean;
   readonly boringSidebarEnabled?: boolean;
+  /** The icon and badge the user chose for this device; unset follows what was detected. */
+  readonly deviceLook?: DeviceLookOverride;
   /** Labs toggle enabling Friends sharing UI on this device (off by default). */
   readonly friendsEnabled?: boolean;
   /** Set once the Labs page's unstable-features warning is accepted. */
@@ -339,6 +343,7 @@ export function sanitizePreferences(parsed: Preferences): Preferences {
     sidebarThreadGroupTint?: boolean;
     workingShelfEnabled?: boolean;
     boringSidebarEnabled?: boolean;
+    deviceLook?: DeviceLookOverride;
     friendsEnabled?: boolean;
     labsWarningAccepted?: boolean;
     workflowQuestionKind?: string;
@@ -513,6 +518,9 @@ export function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.boringSidebarEnabled === "boolean") {
     preferences.boringSidebarEnabled = parsed.boringSidebarEnabled;
+  }
+  if (isDeviceLookOverride(parsed.deviceLook)) {
+    preferences.deviceLook = parsed.deviceLook;
   }
   if (typeof parsed.friendsEnabled === "boolean") {
     preferences.friendsEnabled = parsed.friendsEnabled;

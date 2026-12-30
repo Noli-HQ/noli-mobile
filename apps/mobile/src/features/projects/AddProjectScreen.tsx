@@ -66,9 +66,10 @@ import {
   ProjectId,
   type TurnItemId,
 } from "@noli/contracts/baseSchemas";
-import type { EnvironmentMachineKind, ScopedThreadRef } from "@noli/contracts/environment";
-import { resolveEnvironmentMachineKind } from "@noli/contracts/server";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
+import { resolveMachineIcon } from "@noli/contracts/server";
 import { SourceControlProviderKind } from "@noli/contracts/sourceControl";
+import type { KnownMachineIconId } from "@noli/contracts/machineIcons";
 import {
   StackActions,
   useNavigation,
@@ -99,7 +100,7 @@ import { environmentSession, useEnvironmentScope, readEnvironmentScope } from ".
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { sourceControlEnvironment } from "../../state/sourceControl";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
-import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { MachineIcon } from "../../components/MachineIcon";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { SourceControlIcon } from "./SourceControlIcon";
 import { sourceControlClients } from "@noli/client-runtime/source-control-clients";
@@ -125,7 +126,7 @@ interface EnvironmentOption {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly platform: string;
-  readonly machine: EnvironmentMachineKind;
+  readonly machine: KnownMachineIconId;
   readonly baseDirectory: string | null;
   readonly newProjectsRoot: string | null;
   readonly connectionState: EnvironmentConnectionPhase;
@@ -481,7 +482,7 @@ function useEnvironmentOptions(
         environmentId: connection.environmentId,
         label: connection.environmentLabel,
         platform: platformFromOs(config?.environment.platform.os ?? null),
-        machine: resolveEnvironmentMachineKind(config ?? null),
+        machine: resolveMachineIcon(config ?? null),
         baseDirectory: config?.settings.addProjectBaseDirectory ?? null,
         newProjectsRoot: config?.newProjectsRoot ?? null,
         connectionState: runtime?.connectionState ?? "available",
@@ -649,8 +650,8 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                 environment={environment}
                 title={environment.label}
                 icon={
-                  <EnvironmentMachineSymbol
-                    kind={environment.machine}
+                  <MachineIcon
+                    icon={environment.machine}
                     size={Platform.OS === "android" ? 24 : 17}
                     tintColorClassName="accent-icon"
                   />
@@ -1264,8 +1265,8 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
             key={option.environmentId}
             title={option.label}
             icon={
-              <EnvironmentMachineSymbol
-                kind={option.machine}
+              <MachineIcon
+                icon={option.machine}
                 size={Platform.OS === "android" ? 24 : 17}
                 tintColorClassName="accent-icon"
               />

@@ -5,8 +5,8 @@ import {
   type EnvironmentConnectionPresentation,
 } from "@noli/client-runtime/connection";
 import type { EnvironmentId } from "@noli/contracts/baseSchemas";
-import type { EnvironmentMachineKind } from "@noli/contracts/environment";
-import { resolveEnvironmentMachineKind, type ServerConfig } from "@noli/contracts/server";
+import { resolveMachineBadge, resolveMachineIcon, type ServerConfig } from "@noli/contracts/server";
+import type { KnownMachineIconId } from "@noli/contracts/machineIcons";
 import { msg } from "gt-react-native";
 
 import type { NodeStatus, PeerTransport } from "../../../modules/noli-mesh";
@@ -26,7 +26,7 @@ export interface MobileMachineNode {
   readonly skew: ConnectionVersionSkew | undefined;
   readonly hasOwnRegistration: boolean;
   readonly refused: boolean;
-  readonly deviceKind: EnvironmentMachineKind;
+  readonly look: { readonly icon: KnownMachineIconId; readonly badge: KnownMachineIconId | null };
   readonly outbound: MobileOutboundRoute | null;
   readonly mapZone: MobileMapZone;
   readonly dualPath: boolean;
@@ -409,7 +409,7 @@ export function buildMobileSpatialTopology(input: {
       skew,
       hasOwnRegistration: own !== undefined,
       refused,
-      deviceKind: resolveEnvironmentMachineKind(serverConfig),
+      look: { icon: resolveMachineIcon(serverConfig), badge: resolveMachineBadge(serverConfig) },
       ...classified,
     };
 

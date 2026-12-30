@@ -22,7 +22,7 @@ import {
   MAX_WEBHOOK_FILTERS,
   scheduledTaskThreadMode,
 } from "@noli/contracts/scheduledTask";
-import { resolveEnvironmentMachineKind } from "@noli/contracts/server";
+import { resolveEnvironmentMachineKind, resolveMachineIcon } from "@noli/contracts/server";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import type { MenuAction } from "@react-native-menu/menu";
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
@@ -57,10 +57,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "../../components/ui/Button";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import {
-  EnvironmentMachineSymbol,
-  ENVIRONMENT_MACHINE_SYMBOLS,
-} from "../../components/EnvironmentMachineSymbol";
+import { MachineIcon, ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/MachineIcon";
 import { Menu } from "../../components/ui/Menu";
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -946,8 +943,8 @@ function TaskForm({
             label={gt`Runs on`}
             value={environmentLabel}
             valueIcon={
-              <EnvironmentMachineSymbol
-                kind={resolveEnvironmentMachineKind(config)}
+              <MachineIcon
+                icon={resolveMachineIcon(config)}
                 size={18}
                 tintColorClassName="accent-foreground-muted"
               />
@@ -1699,8 +1696,8 @@ function EnvironmentTasks({
     <SettingsSection
       title={environment.label}
       titleIcon={
-        <EnvironmentMachineSymbol
-          kind={resolveEnvironmentMachineKind(environment.serverConfig)}
+        <MachineIcon
+          icon={resolveMachineIcon(environment.serverConfig)}
           size={16}
           tintColorClassName={
             Platform.OS === "android" ? "accent-primary" : "accent-foreground-muted"

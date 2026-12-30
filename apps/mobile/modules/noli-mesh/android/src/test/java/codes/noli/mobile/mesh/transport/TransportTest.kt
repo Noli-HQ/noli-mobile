@@ -237,6 +237,25 @@ class TransportTest {
     assertEquals(listOf("guard_lost"), events.map { it.reason })
   }
 
+  @Test fun noAnswerToALookTouchesTheGuard() {
+    val dialer = FakeDialer()
+    val events = Collections.synchronizedList(ArrayList<MeshMachineEvent>())
+    val transport = track(forwardingTransport(dialer) { events += it })
+    // Taken, refused, unreadable, too large, and dropped before an answer.
+    for (raw in listOf(
+      "HTTP/1.1 204 No Content\r\n\r\n",
+      "HTTP/1.1 500 Internal Server Error\r\ncontent-length: 0\r\n\r\n",
+      "nonsense\r\n\r\n",
+      "HTTP/1.1 200 OK\r\ncontent-length: 999999999\r\n\r\n",
+      "",
+    )) {
+      dialer.serve = { peer -> answer(peer, raw) }
+      transport.exchangeNow(MACHINE_A, "POST", MeshExchangeRequest.LOOK_PATH, "{}")
+      assertEquals(raw, MeshListenerMode.FORWARDING, transport.listeners().first().mode)
+    }
+    assertTrue(events.isEmpty())
+  }
+
   @Test fun anUnreachableMachineKeepsItsMode() {
     // Offline is not a verdict: only an answer without the guard, or a denial, changes the mode.
     val dialer = FakeDialer()

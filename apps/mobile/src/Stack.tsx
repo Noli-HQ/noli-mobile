@@ -113,6 +113,10 @@ import { SettingsClientStorageRouteScreen } from "./features/settings/SettingsCl
 import { SettingsProviderAccountsRouteScreen } from "./features/settings/SettingsProviderAccountsRouteScreen";
 import { SettingsPrewalkModelRouteScreen } from "./features/settings/PrewalkSection";
 import { SettingsEnvironmentDetailRouteScreen } from "./features/settings/SettingsEnvironmentDetailRouteScreen";
+import {
+  SettingsDeviceIconRouteScreen,
+  SettingsMachineIconRouteScreen,
+} from "./features/settings/SettingsIconRouteScreens";
 import { SettingsMeshMachineDetailRouteScreen } from "./features/settings/SettingsMeshMachineDetailRouteScreen";
 import { SettingsMeshRemoteRouteScreen } from "./features/settings/SettingsMeshRemoteRouteScreen";
 import {
@@ -184,6 +188,8 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsEnvironments: MESH_PRODUCT,
   SettingsMeshRemote: msg("Remote access"),
   SettingsMeshMachineDetail: msg("Machine"),
+  SettingsMachineIcon: msg("Icon"),
+  SettingsDeviceIcon: msg("Icon"),
   SettingsEnvironmentDetail: msg("Environment"),
   SettingsEnvironmentNewThreads: msg("Threads"),
   SettingsEnvironmentSourceControl: msg("Source control & issues"),
@@ -269,6 +275,14 @@ const SETTINGS_SCREENS = {
   }),
   SettingsMeshMachineDetail: createNativeStackScreen({
     screen: SettingsMeshMachineDetailRouteScreen,
+    options: settingsPage(),
+  }),
+  SettingsMachineIcon: createNativeStackScreen({
+    screen: SettingsMachineIconRouteScreen,
+    options: settingsPage(),
+  }),
+  SettingsDeviceIcon: createNativeStackScreen({
+    screen: SettingsDeviceIconRouteScreen,
     options: settingsPage(),
   }),
   SettingsEnvironmentDetail: createNativeStackScreen({

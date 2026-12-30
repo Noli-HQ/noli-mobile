@@ -1,4 +1,3 @@
-import { MACHINE_ICONS } from "@noli/contracts/machineIcons";
 import { useAtomValue } from "@effect/atom-react";
 import {
   type LinkableMachine,
@@ -26,7 +25,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
-import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { MachineIcon } from "../../components/MachineIcon";
 import type { MessageResolver } from "../../i18n/messages";
 import { peerLinkEnvironment, useLinkableMachines } from "../../state/peerLinks";
 import { useEnvironmentPresentation } from "../../state/presentation";
@@ -382,12 +381,7 @@ function MachineRow(props: {
       disabled={props.disabled}
       onPress={props.onPress}
     >
-      <EnvironmentMachineSymbol
-        // The machine kind it falls back to, until the app draws every icon.
-        kind={MACHINE_ICONS[machine.machine].kind ?? "server"}
-        size={18}
-        tintColorClassName="accent-foreground-muted"
-      />
+      <MachineIcon icon={machine.machine} size={18} tintColorClassName="accent-foreground-muted" />
       <View className="min-w-0 flex-1 gap-0.5">
         <Text className="text-lg text-foreground android:text-base" numberOfLines={1}>
           {machine.label}

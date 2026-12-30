@@ -39,7 +39,7 @@ import { KeyboardController, KeyboardStickyView } from "react-native-keyboard-co
 import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@noli/contracts/chatAttachment";
 import { DEFAULT_PROVIDER_INTERACTION_MODE } from "@noli/contracts/providerPolicy";
-import { resolveEnvironmentMachineKind } from "@noli/contracts/server";
+import { resolveMachineIcon } from "@noli/contracts/server";
 
 import { ComposerEditor, type ComposerEditorHandle } from "../../components/ComposerEditor";
 import { composerContextImportsAtom } from "../../state/use-composer-drafts";
@@ -109,7 +109,7 @@ import {
   incomingShareHoldsRoute,
 } from "./incomingShareImport";
 import { newTaskFlowKey } from "./new-task-flow-state";
-import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { MachineIcon } from "../../components/MachineIcon";
 import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { mobilePreferencesAtom } from "../../state/preferences";
@@ -795,7 +795,7 @@ export function NewTaskDraftScreen(props: {
     <DraftEnvironmentControl
       connectionState={connectionState}
       label={selectedEnvironmentLabel}
-      machineKind={resolveEnvironmentMachineKind(selectedEnvironmentServerConfig)}
+      machineIcon={resolveMachineIcon(selectedEnvironmentServerConfig)}
       disabled={isComposerInteractionLocked}
       onChooseEnvironment={() => openContextPicker("NewTaskEnvironment")}
     />
@@ -931,8 +931,8 @@ export function NewTaskDraftScreen(props: {
           chevronDirection="right"
           disabled={isComposerInteractionLocked}
           renderIcon={(size) => (
-            <EnvironmentMachineSymbol
-              kind={resolveEnvironmentMachineKind(selectedEnvironmentServerConfig)}
+            <MachineIcon
+              icon={resolveMachineIcon(selectedEnvironmentServerConfig)}
               size={size}
               tintColorClassName="accent-icon-muted"
             />

@@ -5,7 +5,7 @@ import {
 } from "@noli/client-runtime/connection";
 import type { ComposerEnvironmentCandidate } from "@noli/client-runtime/composerThreadItems";
 import type { EnvironmentId } from "@noli/contracts/baseSchemas";
-import { resolveEnvironmentMachineKind } from "@noli/contracts/server";
+import { resolveEnvironmentMachineKind, resolveMachineIcon } from "@noli/contracts/server";
 
 import { environmentCatalog } from "../connection/catalog";
 import { environmentPresentations } from "./presentation";
@@ -54,5 +54,6 @@ export function useMentionableEnvironments(): ReadonlyArray<ComposerEnvironmentC
     environmentId: environment.environmentId,
     label: environment.label,
     machine: resolveEnvironmentMachineKind(environment.serverConfig),
+    icon: resolveMachineIcon(environment.serverConfig),
   }));
 }

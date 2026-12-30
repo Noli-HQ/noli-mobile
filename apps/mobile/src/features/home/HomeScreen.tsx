@@ -507,7 +507,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
   const {
     providersByEnvironmentId,
-    machineByEnvironmentId,
+    iconByEnvironmentId,
     settlementEnvironmentIds,
     snoozeEnvironmentIds,
     snoozePresetsByEnvironmentId,
@@ -695,7 +695,7 @@ export function HomeScreen(props: HomeScreenProps) {
               ? (environmentLabelsById.get(item.pendingTask.environmentId) ?? null)
               : null
           }
-          environmentMachine={machineByEnvironmentId.get(item.pendingTask.environmentId)}
+          environmentMachine={iconByEnvironmentId.get(item.pendingTask.environmentId)}
           showPendingDivider={item.showPendingDivider}
           showTrailingDivider={item.showTrailingDivider}
           onSelectPendingTask={props.onSelectPendingTask}
@@ -815,7 +815,7 @@ export function HomeScreen(props: HomeScreenProps) {
             ? (environmentLabelsById.get(thread.environmentId) ?? null)
             : null
         }
-        environmentMachine={machineByEnvironmentId.get(thread.environmentId)}
+        environmentMachine={iconByEnvironmentId.get(thread.environmentId)}
         searchMatch={
           // Only rows listed for their messages show one and open at it.
           contentOnlyThreadKeys.has(
@@ -872,7 +872,7 @@ export function HomeScreen(props: HomeScreenProps) {
     projectIconFallbacksByKey,
     projectTitleByProjectKey: projectTitleByProjectKey,
     providersByEnvironmentId,
-    machineByEnvironmentId,
+    iconByEnvironmentId,
     settlementEnvironmentIds,
     snoozeEnvironmentIds,
     pinningEnvironmentIds,

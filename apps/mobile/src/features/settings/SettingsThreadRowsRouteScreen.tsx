@@ -240,8 +240,7 @@ export function SettingsThreadRowsRouteScreen() {
     primaryProviders && primaryProviders.length > 0 ? primaryProviders : FALLBACK_PROVIDERS;
   const previewProviderInstanceId =
     previewProviders[0]?.instanceId ?? FALLBACK_PROVIDER_INSTANCE_ID;
-  const localMachine =
-    listEnvironments.machineByEnvironmentId.get(primaryEnvironmentId) ?? "server";
+  const localMachine = listEnvironments.iconByEnvironmentId.get(primaryEnvironmentId) ?? "server";
   const localLabel =
     primaryConnection?.environmentLabel ?? gt({ context: "sample machine name" })`Workstation`;
   const showsEnvironments = several ?? connectionList.length > 1;

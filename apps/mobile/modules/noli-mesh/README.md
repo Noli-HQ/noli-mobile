@@ -27,7 +27,7 @@ Starting with Mesh Core 0.2.3, shipped mobile builds:
 - `NoliMesh`: the node. `start`, `enable`, `login` and `disconnect`; discovery and pairing; `forget`, `reset`, `acknowledgeStateReset` and `discardProtectedState`; the status stream (`subscribe`, `useMeshStatus`).
 - `NoliMeshMachines`: the loopback route to each paired machine.
   - `bind(instanceId)` binds the machine's listener on `127.0.0.1`, once per process. It starts **refusing**, and closes every connection at once.
-  - `exchange(instanceId, request)` makes one request over an unforwarded dial. Native code allows only `POST /api/mesh/session`, `GET` and `POST /api/mesh/update`, and `GET /.well-known/noli/environment`, because that stream carries the phone's identity.
+  - `exchange(instanceId, request)` makes one request over an unforwarded dial. Native code allows only `POST /api/mesh/session`, `POST /api/mesh/look`, `GET` and `POST /api/mesh/update`, and `GET /.well-known/noli/environment`, because that stream carries the phone's identity.
   - `setForwarding(instanceId, true)` lets the listener **forward**: each accepted connection gets one forwarded dial. Native code refuses it unless all of these hold:
     - the app is in the foreground;
     - the linked Mesh Core has the forwarded dial;

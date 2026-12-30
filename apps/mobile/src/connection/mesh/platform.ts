@@ -8,9 +8,12 @@ import * as Stream from "effect/Stream";
 import Constants from "expo-constants";
 import { AppState } from "react-native";
 
+import { appAtomRegistry } from "../../state/atom-registry";
+import { deviceLookAtom } from "../../state/device-look";
 import { mobileApplicationActiveWakeup } from "../app-state-wakeups";
 import * as Follower from "./follower";
-import { liveMeshNative } from "./native-live";
+import { makeLookAnnouncer } from "./look-announcer";
+import { liveMeshNative, sendDeviceLook } from "./native-live";
 import * as Store from "./store";
 
 /**
@@ -28,7 +31,22 @@ const layerStore = Layer.effect(Follower.MeshMachineStoreService, Store.make());
 /** The Mesh route follower, once the environment registry exists. */
 export const layerLifecycle = Layer.effect(
   Follower.MeshFollowerService,
-  Follower.make({ clientVersion: Constants.expoConfig?.version ?? "0.0.0" }),
+  Effect.gen(function* () {
+    const look = makeLookAnnouncer(sendDeviceLook);
+    yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        appAtomRegistry.subscribe(
+          deviceLookAtom,
+          (current) => {
+            if (current !== null) look.changed(current);
+          },
+          { immediate: true },
+        ),
+      ),
+      (unsubscribe) => Effect.sync(unsubscribe),
+    );
+    return yield* Follower.make({ clientVersion: Constants.expoConfig?.version ?? "0.0.0", look });
+  }),
 ).pipe(
   Layer.provide(
     Layer.mergeAll(layerStore, Layer.succeed(Follower.MeshNativeClient, liveMeshNative)),

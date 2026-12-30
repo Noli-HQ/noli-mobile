@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicReference
  * allowed, and the check lives here, in native code:
  *
  * - `POST /api/mesh/session`: the session grant;
+ * - `POST /api/mesh/look`: how this phone shows on the machine, never a session;
  * - `GET` and `POST /api/mesh/update`: the server's update status and request;
  * - `GET /.well-known/noli/environment`: the server's descriptor.
  */
@@ -63,6 +64,7 @@ class MeshExchangeRequest(
 
   companion object {
     const val SESSION_PATH = "/api/mesh/session"
+    const val LOOK_PATH = "/api/mesh/look"
     const val UPDATE_PATH = "/api/mesh/update"
     const val DESCRIPTOR_PATH = "/.well-known/noli/environment"
     const val MAX_BODY_BYTES = 16 * 1024
@@ -71,6 +73,7 @@ class MeshExchangeRequest(
     val ALLOWED: Set<String> =
       setOf(
         "POST $SESSION_PATH",
+        "POST $LOOK_PATH",
         "GET $UPDATE_PATH",
         "POST $UPDATE_PATH",
         "GET $DESCRIPTOR_PATH",

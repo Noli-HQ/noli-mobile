@@ -1,9 +1,10 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
 import { Pressable, View } from "react-native";
 import Svg, { Line } from "react-native-svg";
 
 import { NoliMesh } from "../../../modules/noli-mesh";
-import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { MachineIcon } from "../../components/MachineIcon";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -14,7 +15,8 @@ import { Notice } from "../../components/ui/Notice";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { loginMesh, turnOffMesh, turnOnMesh } from "../../connection/mesh/machines";
 import { cn } from "../../lib/cn";
-import { THIS_DEVICE_SYMBOL } from "../../lib/thisDeviceSymbol";
+import { machineLookLabel } from "@noli/client-runtime/machine-icon-labels";
+import { deviceLookAtom, detectedDeviceLook } from "../../state/device-look";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { SettingsSection } from "../settings/components/SettingsSection";
@@ -57,9 +59,11 @@ function MachineChipRow(props: {
   readonly variant: "active" | "attention" | "offline";
   readonly onPress?: () => void;
 }) {
+  const resolve = useMessages();
   const { node, variant, onPress } = props;
   const labelParts = [
     node.row.name,
+    machineLookLabel(node.look, resolve),
     node.connectionLabel,
     ...(node.transportCopy ? [node.transportCopy] : []),
   ];
@@ -77,11 +81,7 @@ function MachineChipRow(props: {
       )}
     >
       <View className="min-w-0 flex-1 flex-row items-center gap-2.5">
-        <EnvironmentMachineSymbol
-          kind={node.deviceKind}
-          size={16}
-          tintColorClassName="accent-foreground-muted"
-        />
+        <MachineIcon {...node.look} size={24} tintColorClassName="accent-foreground-muted" />
         <View className="min-w-0 flex-1 gap-0.5">
           <Text className="text-sm font-noli-medium text-foreground">{node.row.name}</Text>
           <Text
@@ -119,6 +119,7 @@ export function MeshNetworkMap(props: MeshNetworkMapProps) {
   const { view, commands, topology, mode, onOpenRemote, onSelectMachine, onPairMachine } = props;
   const { stage, status, seq, remote } = view;
   const setup = mode === "setup";
+  const deviceLook = useAtomValue(deviceLookAtom) ?? detectedDeviceLook;
 
   const turnOff = useAtomCommand(turnOffMesh, "mesh turn off");
   const turnOn = useAtomCommand(turnOnMesh, "mesh turn on");
@@ -418,9 +419,9 @@ export function MeshNetworkMap(props: MeshNetworkMapProps) {
                 )}
               >
                 <View className="min-w-0 flex-1 flex-row items-center gap-2.5">
-                  <SymbolView
-                    name={THIS_DEVICE_SYMBOL}
-                    size={16}
+                  <MachineIcon
+                    {...deviceLook}
+                    size={24}
                     tintColorClassName="accent-foreground-muted"
                   />
                   <View className="min-w-0 flex-1 gap-0.5">

@@ -3,8 +3,8 @@ import * as Dialog from "../../components/ui/Dialog";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import type { EnvironmentMachineKind } from "@noli/contracts/environment";
-import { resolveEnvironmentMachineKind } from "@noli/contracts/server";
+import { resolveMachineIcon } from "@noli/contracts/server";
+import type { KnownMachineIconId } from "@noli/contracts/machineIcons";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useMemo } from "react";
 import { View } from "react-native";
@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
+import { MachineIcon } from "../../components/MachineIcon";
 import {
   clearClientCacheAtom,
   clientCacheSummaryAtom,
@@ -111,9 +111,7 @@ export function SettingsClientStorageRouteScreen() {
                   savedConnectionsById[environment.environmentId]?.environmentLabel ??
                   environment.environmentId
                 }
-                machine={resolveEnvironmentMachineKind(
-                  serverConfigs.get(environment.environmentId) ?? null,
-                )}
+                machine={resolveMachineIcon(serverConfigs.get(environment.environmentId) ?? null)}
                 disabled={isClearing}
                 first={index === 0}
                 onClear={() => confirmClearEnvironment(environment)}
@@ -173,7 +171,7 @@ export function SettingsClientStorageRouteScreen() {
 function CacheEnvironmentRow(props: {
   readonly environment: EnvironmentClientCacheSummary;
   readonly environmentLabel: string;
-  readonly machine: EnvironmentMachineKind;
+  readonly machine: KnownMachineIconId;
   readonly disabled: boolean;
   readonly first: boolean;
   readonly onClear: () => void;
@@ -182,7 +180,13 @@ function CacheEnvironmentRow(props: {
   return (
     <View className={props.first ? undefined : "border-t border-border"}>
       <SettingsActionRow
-        icon={ENVIRONMENT_MACHINE_SYMBOLS[props.machine]}
+        leading={
+          <MachineIcon
+            icon={props.machine}
+            size={22}
+            tintColorClassName="accent-danger-foreground"
+          />
+        }
         label={props.environmentLabel}
         description={gt`Clear ${{ size: formatBytes(props.environment.payloadBytes) }} of cached data`}
         tone="danger"

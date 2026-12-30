@@ -9,6 +9,7 @@ import type { StatusSnapshot } from "./src/status";
 export { MESH_ERROR_CODES, MeshError, toMeshError, type MeshErrorCode } from "./src/errors";
 export {
   DESCRIPTOR_PATH,
+  LOOK_PATH,
   SESSION_PATH,
   UPDATE_PATH,
   listenerUrls,

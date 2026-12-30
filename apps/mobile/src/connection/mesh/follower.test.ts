@@ -780,6 +780,91 @@ describe("the Mesh route follower", () => {
     ),
   );
 
+  it.effect(
+    "tells the look announcer of each open and stop, and what the grant said, not of refreshes",
+    () => {
+      const told = Queue.unbounded<string>().pipe(Effect.runSync);
+      let answers = 0;
+      return run(
+        fake({
+          session: async () => ({
+            status: 200,
+            body: JSON.stringify({
+              // The fourth session shows a restarted server, updated to one that takes a look.
+              bearerToken: ++answers < 4 ? "fresh" : "restarted",
+              protocolVersions: [2],
+              forwardedGuard: true,
+              ...(answers < 4 ? {} : { machineLook: true }),
+            }),
+          }),
+        }),
+        stored(),
+        ({ sessions }) =>
+          Effect.gen(function* () {
+            yield* until(told, "open a false");
+            yield* Queue.take(sessions);
+            // Two refreshes, then the one that finds the server restarted.
+            for (let refresh = 0; refresh < 3; refresh++) {
+              yield* TestClock.adjust("20 seconds");
+              yield* Queue.take(sessions);
+              // The answer is read, and the next refresh waits on the clock.
+              for (let turn = 0; turn < 20; turn += 1) yield* Effect.yieldNow;
+            }
+            expect(yield* until(told, "open a true")).toEqual(["stop a", "open a true"]);
+          }),
+        {
+          look: {
+            opened: (instanceId, takesLook) =>
+              Queue.offerUnsafe(told, `open ${instanceId.slice(0, 1)} ${takesLook}`),
+            closed: (instanceId) => Queue.offerUnsafe(told, `stop ${instanceId.slice(0, 1)}`),
+          },
+        },
+      );
+    },
+  );
+
+  it.effect(
+    "tells the look announcer a machine stopped at the background, and opened again after",
+    () => {
+      const told = Queue.unbounded<string>().pipe(Effect.runSync);
+      return run(
+        fake({
+          session: async () => ({
+            status: 200,
+            body: JSON.stringify({
+              bearerToken: "fresh",
+              protocolVersions: [2],
+              forwardedGuard: true,
+              machineLook: true,
+            }),
+          }),
+        }),
+        stored(),
+        ({ driver, sessions }) =>
+          Effect.gen(function* () {
+            yield* until(told, "open true");
+            yield* Queue.take(sessions);
+            // Its loop now sleeps until the next refresh, which no turn's own stop covers.
+            for (let turn = 0; turn < 20; turn += 1) yield* Effect.yieldNow;
+            driver.emitLifecycle({ phase: "background", epoch: "3", listeners: [] });
+            expect(yield* Queue.take(told)).toBe("stop");
+            driver.emitLifecycle({
+              phase: "foreground",
+              epoch: "4",
+              listeners: [{ instanceId: A, port: 50_001 }],
+            });
+            yield* until(told, "open true");
+          }),
+        {
+          look: {
+            opened: (_instanceId, takesLook) => Queue.offerUnsafe(told, `open ${takesLook}`),
+            closed: () => Queue.offerUnsafe(told, "stop"),
+          },
+        },
+      );
+    },
+  );
+
   it.effect("keeps every listener refusing on a Mesh Core without the forwarded dial", () =>
     run(fake({ forwardedDial: false }), stored(), ({ driver, snapshots }) =>
       Effect.gen(function* () {

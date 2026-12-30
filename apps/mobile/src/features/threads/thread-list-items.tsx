@@ -32,8 +32,8 @@ import {
   workingDurationShownMs,
 } from "@noli/client-runtime/state/models";
 import type { EnvironmentId } from "@noli/contracts/baseSchemas";
-import type { EnvironmentMachineKind } from "@noli/contracts/environment";
 import type { ThreadGroup } from "@noli/contracts/orchestrationV2";
+import type { KnownMachineIconId } from "@noli/contracts/machineIcons";
 import { toServerClock } from "@noli/client-runtime/clock";
 import type { SnoozePresetSetting } from "@noli/contracts/settings";
 import { canMarkThreadUnread } from "@noli/client-runtime/state/thread-selection";
@@ -77,7 +77,7 @@ import type { ThreadListProvider } from "../../state/thread-list-environments";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
-import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { MachineIcon } from "../../components/MachineIcon";
 import { ThreadGroupIcon, ThreadGroupTint } from "./ThreadGroupEditSheet";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { groupIconFallbacks } from "@noli/client-runtime/state/project-grouping";
@@ -1098,7 +1098,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
   /** Projects whose icons the row tries, in order, when its own checkout has none. */
   readonly projectIconFallbacks: ReadonlyArray<EnvironmentProject> | undefined;
   readonly environmentLabel: string | null;
-  readonly environmentMachine?: EnvironmentMachineKind;
+  readonly environmentMachine?: KnownMachineIconId;
   readonly pane?: "screen" | "sidebar";
   readonly showPendingDivider: boolean;
   readonly showTrailingDivider?: boolean;
@@ -1340,7 +1340,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly providers: ReadonlyArray<ThreadListProvider> | undefined;
   readonly providerInstance: ThreadRowProviderInstance | null;
   readonly environmentLabel: string | null;
-  readonly environmentMachine?: EnvironmentMachineKind;
+  readonly environmentMachine?: KnownMachineIconId;
   readonly rowLayout: SidebarRowLayout;
   readonly threadSwipes?: ThreadSwipePreferences;
   readonly pane?: "screen" | "sidebar";
@@ -2740,7 +2740,7 @@ export interface ThreadRowItemContent {
   /** Makes the pull request badge a button; the settings preview leaves it inert. */
   readonly pullRequestAction?: { readonly label: string; readonly onPress: () => void } | null;
   readonly environmentLabel: string | null;
-  readonly environmentMachine?: EnvironmentMachineKind | undefined;
+  readonly environmentMachine?: KnownMachineIconId | undefined;
   readonly agents: {
     readonly instance: ThreadRowProviderInstance;
     readonly badgeText?: string | undefined;
@@ -2831,8 +2831,8 @@ export function threadRowItemNode(
       return content.environmentLabel ? (
         <View className="min-w-0 flex-row items-center gap-1">
           {content.environmentMachine ? (
-            <EnvironmentMachineSymbol
-              kind={content.environmentMachine}
+            <MachineIcon
+              icon={content.environmentMachine}
               size={metrics.machineIconSize}
               tintColorClassName={tone.icon}
             />

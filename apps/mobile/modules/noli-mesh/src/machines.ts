@@ -12,17 +12,19 @@ import type {
 
 /**
  * The requests `exchange()` may make over an unforwarded dial: the session,
- * the update status and request, and the descriptor. The native module
+ * this device's look, the update status and request, and the descriptor. The native module
  * refuses anything else (`not_allowed`), whatever this type says, because
  * an unforwarded stream carries this phone's Mesh identity.
  */
 export type ExchangeRequest =
   | { readonly method: "POST"; readonly path: "/api/mesh/session"; readonly body: string }
+  | { readonly method: "POST"; readonly path: "/api/mesh/look"; readonly body: string }
   | { readonly method: "GET"; readonly path: "/api/mesh/update" }
   | { readonly method: "POST"; readonly path: "/api/mesh/update"; readonly body?: string }
   | { readonly method: "GET"; readonly path: "/.well-known/noli/environment" };
 
 export const SESSION_PATH = "/api/mesh/session";
+export const LOOK_PATH = "/api/mesh/look";
 export const UPDATE_PATH = "/api/mesh/update";
 export const DESCRIPTOR_PATH = "/.well-known/noli/environment";
 

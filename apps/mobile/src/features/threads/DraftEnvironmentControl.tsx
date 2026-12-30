@@ -1,8 +1,8 @@
 import { T, useGT, Var } from "gt-react-native";
 import { Pressable } from "react-native";
-import type { EnvironmentMachineKind } from "@noli/contracts/environment";
+import type { KnownMachineIconId } from "@noli/contracts/machineIcons";
 import type { EnvironmentConnectionPhase } from "@noli/client-runtime/connection";
-import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { MachineIcon } from "../../components/MachineIcon";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 
@@ -11,7 +11,7 @@ import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 export function DraftEnvironmentControl(props: {
   readonly label: string;
   readonly connectionState: EnvironmentConnectionPhase;
-  readonly machineKind: EnvironmentMachineKind;
+  readonly machineIcon: KnownMachineIconId;
   readonly disabled: boolean;
   readonly onChooseEnvironment: () => void;
 }) {
@@ -29,11 +29,7 @@ export function DraftEnvironmentControl(props: {
       onPress={props.onChooseEnvironment}
       className="flex-row items-center gap-1.5 rounded-xl px-3 py-2 active:opacity-65"
     >
-      <EnvironmentMachineSymbol
-        kind={props.machineKind}
-        size={13}
-        tintColorClassName="accent-icon-muted"
-      />
+      <MachineIcon icon={props.machineIcon} size={13} tintColorClassName="accent-icon-muted" />
       <Text className="shrink text-sm text-foreground-muted" numberOfLines={1}>
         <T>
           on <Var>{props.label}</Var>

@@ -2,6 +2,30 @@
   "customNotices": [
     {
       "bundles": ["mobile"],
+      "license": "ISC",
+      "name": "Lucide (machine icon drawings)",
+      "sourceUrl": "https://github.com/lucide-icons/lucide",
+      "generatedNotices": [
+        {
+          "licenseId": "ISC",
+          "copyrights": ["Copyright (c) 2026 Lucide Icons and Contributors"]
+        }
+      ]
+    },
+    {
+      "bundles": ["mobile"],
+      "license": "MIT",
+      "name": "Tabler Icons (AWS and Azure machine icons)",
+      "sourceUrl": "https://github.com/tabler/tabler-icons",
+      "generatedNotices": [
+        {
+          "licenseId": "MIT",
+          "copyrights": ["Copyright (c) 2020-2026 Paweł Kuna"]
+        }
+      ]
+    },
+    {
+      "bundles": ["mobile"],
       "license": "MIT",
       "name": "Built-in color themes (Evergruv, Ayu, Catppuccin, Dracula, GitHub Theme, Gruvbox, Night Owl, Nord, One Dark Pro, Rosé Pine, Solarized, Tokyo Night)",
       "sourceUrl": "https://github.com/Noli-HQ/noli/blob/dff33ea576c13a7b222779b64f6c48a4dca2dcba/NOTICE",

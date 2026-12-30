@@ -113,6 +113,8 @@ import { SettingsClientStorageRouteScreen } from "./features/settings/SettingsCl
 import { SettingsProviderAccountsRouteScreen } from "./features/settings/SettingsProviderAccountsRouteScreen";
 import { SettingsPrewalkModelRouteScreen } from "./features/settings/PrewalkSection";
 import { SettingsEnvironmentDetailRouteScreen } from "./features/settings/SettingsEnvironmentDetailRouteScreen";
+import { SettingsMeshMachineDetailRouteScreen } from "./features/settings/SettingsMeshMachineDetailRouteScreen";
+import { SettingsMeshRemoteRouteScreen } from "./features/settings/SettingsMeshRemoteRouteScreen";
 import {
   SettingsIssueTrackerRouteScreen,
   SettingsSourceControlProviderRouteScreen,
@@ -180,6 +182,8 @@ const { title: _compactBrandTitle, ...compactBrandHeaderOptions } = getCompactBr
 const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   Settings: msg("Settings"),
   SettingsEnvironments: MESH_PRODUCT,
+  SettingsMeshRemote: msg("Remote access"),
+  SettingsMeshMachineDetail: msg("Machine"),
   SettingsEnvironmentDetail: msg("Environment"),
   SettingsEnvironmentNewThreads: msg("Threads"),
   SettingsEnvironmentSourceControl: msg("Source control & issues"),
@@ -256,6 +260,15 @@ const SETTINGS_SCREENS = {
   SettingsEnvironments: createNativeStackScreen({
     screen: SettingsEnvironmentsRouteScreen,
     linking: { path: "settings/noli-mesh", alias: ["settings/environments"] },
+    options: settingsPage(),
+  }),
+  SettingsMeshRemote: createNativeStackScreen({
+    screen: SettingsMeshRemoteRouteScreen,
+    linking: "settings/noli-mesh/remote",
+    options: settingsPage(),
+  }),
+  SettingsMeshMachineDetail: createNativeStackScreen({
+    screen: SettingsMeshMachineDetailRouteScreen,
     options: settingsPage(),
   }),
   SettingsEnvironmentDetail: createNativeStackScreen({
@@ -864,7 +877,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
     Connections: createNativeStackScreen({
       screen: ConnectionsRouteScreen,
       linking: "connections",
-      options: sheetRoute({ detent: 0.55, maxDetent: 0.7, android: "card" }),
+      options: sheetRoute({ detent: 0.55, maxDetent: 0.9, android: "card" }),
     }),
     // The first run opens over Home on a fresh install (features/first-run/useFirstRunLaunch.ts).
     FirstRun: createNativeStackScreen({

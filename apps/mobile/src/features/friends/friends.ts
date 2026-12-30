@@ -18,6 +18,19 @@ export type SharedThread = Pick<
   "id" | "title" | "lineage" | "archivedAt" | "deletedAt" | "handoff" | "guestShare"
 >;
 
+export type FriendsSheetGate = "loading" | "dismiss" | "allow";
+
+/** Gates FriendsSheet so restored or deep-linked routes render nothing and dismiss when Labs is off. */
+export function friendsSheetGate(
+  preferences: AsyncResult.AsyncResult<{ readonly friendsEnabled?: boolean }, unknown>,
+): FriendsSheetGate {
+  if (AsyncResult.isInitial(preferences)) return "loading";
+  if (AsyncResult.isSuccess(preferences) && preferences.value.friendsEnabled === true) {
+    return "allow";
+  }
+  return "dismiss";
+}
+
 export function canWatchFriends(
   connected: boolean,
   supported: boolean | undefined,

@@ -1,4 +1,5 @@
 import { DEVELOPMENT_BUILD } from "../../lib/developmentBuild";
+import { tryOpenWebLink } from "../../lib/openExternalUrl";
 import { rootNavigationRef } from "../../lib/rootNavigation";
 import { overflowNavigationTabs } from "../layout/workspace/navigation-tab-order";
 import {
@@ -27,11 +28,13 @@ import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context
 import { MESH_PRODUCT } from "../mesh/product";
 import { usePairedMachineCount } from "../mesh/usePairedMachineCount";
 import { SettingsRow } from "./components/SettingsRow";
+import { REPOSITORY_URL } from "./lib/legal-document-url";
 import { SettingsSection, SettingsSidebarContext } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { UnreadableSettingsNotice } from "./components/UnreadableSettingsNotice";
 import type { SettingsPageTarget } from "./components/settings-page-targets";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
+import { selectedSettingsSidebarPage } from "./settings-navigation";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { filterSettingsSections } from "./settings-search";
 import { usePaneRole } from "../../components/ui/Pane";
@@ -63,7 +66,7 @@ function useSettingsListPlacement() {
     const list = state.routes.findIndex((route) => route.name === "Settings");
     return list < 0
       ? rememberedSettingsPage(currentWorkspaceSelections())
-      : (state.routes[list + 1]?.name ?? null);
+      : selectedSettingsSidebarPage(state.routes);
   });
   return { sidebar, selected };
 }
@@ -261,6 +264,13 @@ function useSettingsIndexSections(): SettingsListSection[] {
           "archivebox",
           gt({ context: "noun, settings page of archived threads" })`Archive`,
         ),
+        {
+          id: "ProjectGitHub",
+          icon: "brand.github",
+          label: gt`Fork me on GitHub`,
+          external: true,
+          onPress: () => void tryOpenWebLink(REPOSITORY_URL),
+        },
       ],
     },
     // Development builds only: the component catalog, which the Maestro flows open.

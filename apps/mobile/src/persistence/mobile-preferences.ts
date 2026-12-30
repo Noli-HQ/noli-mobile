@@ -203,6 +203,8 @@ export interface Preferences {
   readonly sidebarThreadGroupTint?: boolean;
   readonly workingShelfEnabled?: boolean;
   readonly boringSidebarEnabled?: boolean;
+  /** Labs toggle enabling Friends sharing UI on this device (off by default). */
+  readonly friendsEnabled?: boolean;
   /** Set once the Labs page's unstable-features warning is accepted. */
   readonly labsWarningAccepted?: boolean;
   /** The kind of question the Workflows tab's Needs you list was last narrowed to. */
@@ -342,6 +344,7 @@ export function sanitizePreferences(parsed: Preferences): Preferences {
     sidebarThreadGroupTint?: boolean;
     workingShelfEnabled?: boolean;
     boringSidebarEnabled?: boolean;
+    friendsEnabled?: boolean;
     labsWarningAccepted?: boolean;
     workflowQuestionKind?: string;
     useLastProjectForNewThreads?: boolean;
@@ -515,6 +518,9 @@ export function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.boringSidebarEnabled === "boolean") {
     preferences.boringSidebarEnabled = parsed.boringSidebarEnabled;
+  }
+  if (typeof parsed.friendsEnabled === "boolean") {
+    preferences.friendsEnabled = parsed.friendsEnabled;
   }
   if (typeof parsed.labsWarningAccepted === "boolean") {
     preferences.labsWarningAccepted = parsed.labsWarningAccepted;

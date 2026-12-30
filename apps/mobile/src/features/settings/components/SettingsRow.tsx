@@ -17,6 +17,7 @@ export function SettingsRow(props: {
   readonly value?: string;
   readonly valuePosition?: "below" | "trailing";
   readonly target?: SettingsPageTarget;
+  readonly external?: boolean;
   readonly onPress?: () => void;
 }) {
   const navigation = useNavigation();
@@ -26,6 +27,7 @@ export function SettingsRow(props: {
   const valueBelow =
     props.valuePosition === "below" ||
     (props.valuePosition === undefined && Platform.OS === "android");
+  const accessibilityRole = props.external ? "link" : "button";
   const content = {
     icon: props.icon,
     label: props.label,
@@ -45,7 +47,7 @@ export function SettingsRow(props: {
     const selected = props.target !== undefined && props.target === sidebar.selected;
     return (
       <RowPressable
-        accessibilityRole="button"
+        accessibilityRole={accessibilityRole}
         accessibilityLabel={[props.label, props.value].filter(Boolean).join(", ")}
         accessibilityState={{ disabled: Boolean(props.disabled), selected }}
         disabled={props.disabled}
@@ -56,5 +58,5 @@ export function SettingsRow(props: {
       </RowPressable>
     );
   }
-  return <ListRow {...content} onPress={onPress} />;
+  return <ListRow {...content} accessibilityRole={accessibilityRole} onPress={onPress} />;
 }

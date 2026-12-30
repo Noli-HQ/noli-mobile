@@ -1,11 +1,9 @@
 import type { ConnectionCatalogEntry } from "@noli/client-runtime/connection";
 import type { EnvironmentId } from "@noli/contracts";
-import { msg } from "gt-react-native";
 
 import type { NodeStatus } from "../../../modules/noli-mesh";
 import type { PendingMachine } from "../../connection/mesh/follower";
 import type { RetiredBinding, StoredMachine } from "../../connection/mesh/machines-document";
-import { m, type MessageResolver } from "../../i18n/messages";
 
 const MESH = "mesh:";
 const RETIRED = "mesh-retired:";
@@ -129,8 +127,10 @@ export function meshMachines(input: {
     ) === true;
   const servers = new Map(input.status?.servers.map((server) => [server.instance_id, server]));
   const presenceOf = (instanceId: string): MeshMachineRow["presence"] => {
-    const peer = input.status?.peers.find((candidate) => candidate.instance_id === instanceId);
-    return peer === undefined ? "unknown" : peer.online ? "online" : "offline";
+    const matching =
+      input.status?.peers.filter((candidate) => candidate.instance_id === instanceId) ?? [];
+    if (matching.length === 0) return "unknown";
+    return matching.some((candidate) => candidate.online) ? "online" : "offline";
   };
   const pairedOf = (instanceId: string) => (input.status === null ? null : servers.has(instanceId));
 
@@ -252,86 +252,3 @@ function distinct(rows: readonly MeshMachineRow[]): MeshMachineRow[] {
  */
 export const canHandOver = (state: MachineState): boolean =>
   state.kind === "waiting" && state.holder !== null && !state.holderOnline;
-
-/**
- * What a machine's row says under its name. `connection` is the registry's status line for a
- * registered machine (Connected, Offline, Update Noli on it), shown only while it is switched on;
- * null while the registry has not installed it.
- */
-export function machineDescription(
-  row: MeshMachineRow,
-  connection: string | null,
-  resolve: MessageResolver = m,
-): string {
-  const presence =
-    row.presence === "online"
-      ? resolve(msg({ context: "a machine seen on the tailnet now" })`Online`)
-      : row.presence === "offline"
-        ? resolve(msg({ context: "a machine not on the tailnet now" })`Offline`)
-        : null;
-  const join = (...parts: ReadonlyArray<string | null>) =>
-    parts.filter((part): part is string => part !== null && part !== "").join(" · ");
-  const state = row.state;
-  switch (state.kind) {
-    case "registered":
-      if (row.paired === false) {
-        // After a reset of this phone's identity, pairing it again keeps what Forget deletes.
-        if (row.afterReset === true) {
-          return resolve(
-            msg(
-              "Paired with this device's old identity. Pair it again to keep what this device holds for it.",
-            ),
-          );
-        }
-        // A machine waiting for its environment could keep what Forget would delete.
-        return row.claimant === undefined
-          ? resolve(
-              msg(
-                "No longer paired with this device. Forget it to delete what this device keeps of it.",
-              ),
-            )
-          : resolve(
-              msg`No longer paired with this device. ${{ machine: row.claimant }} can use what this device keeps of it, if it is the same machine.`,
-            );
-      }
-      return join(
-        presence,
-        state.enabled
-          ? (connection ?? resolve(msg("Setting up the connection.")))
-          : resolve(msg({ context: "a machine switched off on this phone" })`Off`),
-        // Paired still (a reinstalled machine's old pin stays), it can be handed over all the same.
-        row.claimant === undefined
-          ? null
-          : resolve(
-              msg`${{ machine: row.claimant }} reports the same environment and can use what this device keeps of it, if it is the same machine.`,
-            ),
-      );
-    case "denied":
-      return join(presence, resolve(msg("This machine no longer accepts this device.")));
-    case "older":
-      return join(
-        presence,
-        resolve(msg("This machine runs an older Noli. Update Noli on it to use it here.")),
-      );
-    case "waiting": {
-      // No holder: the environment is being removed by a Forget, and it is let in once it has.
-      if (state.holder === null) {
-        return resolve(msg("Waiting while this device deletes what it kept for this environment."));
-      }
-      // Only the environment is known to match: whether it is the same machine is the user's call.
-      const waiting = resolve(
-        msg`Waiting: it reports the same environment as ${{ holder: state.holder.label }}, which this device keeps data for.`,
-      );
-      return state.holderOnline
-        ? join(
-            waiting,
-            resolve(
-              msg`${{ label: state.holder.label }} is online, so it is another machine. Forget the one that isn't yours.`,
-            ),
-          )
-        : waiting;
-    }
-    case "settingUp":
-      return join(presence, resolve(msg("Setting up the connection.")));
-  }
-}

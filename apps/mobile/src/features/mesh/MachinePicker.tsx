@@ -102,7 +102,7 @@ export function MachinePicker(props: {
         title={gt`Available Noli machines`}
         footer={
           searched && !searching && list.discovered.length === 0
-            ? gt`None found. A machine shows here only while Noli runs on it, with Noli Mesh on in its Settings › Environments › Noli Mesh and pairing open on this network.`
+            ? gt`None found. A machine shows here only while Noli runs on it, with Noli Mesh on in its Settings › Noli Mesh and pairing open on this network.`
             : gt`Each machine approves this device in its own Noli app. Pairing one grants nothing on the others.`
         }
       >

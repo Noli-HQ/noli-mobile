@@ -9,6 +9,7 @@ import {
   type FriendsState,
 } from "@noli/contracts";
 import { useIsFocused } from "@react-navigation/native";
+import { AsyncResult } from "effect/reactivity";
 import * as Option from "effect/Option";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
@@ -23,6 +24,7 @@ import {
 import { useAppForeground } from "../lib/appState";
 import { isForegroundHandoffActive } from "../lib/foreground-handoff";
 import { appAtomRegistry } from "./atom-registry";
+import { mobilePreferencesAtom } from "./preferences";
 import { environmentPresentations } from "./presentation";
 import { useEnvironmentQuery } from "./query";
 import { serverEnvironment } from "./server";
@@ -41,6 +43,9 @@ export const friends = createFriendsAtoms(
 export function useFriendHost(environmentId: EnvironmentId) {
   const active = useAppForeground() || isForegroundHandoffActive();
   const focused = useIsFocused();
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const friendsEnabledInLabs =
+    AsyncResult.isSuccess(preferences) && preferences.value.friendsEnabled === true;
   const connected =
     useAtomValue(environmentPresentations.connectionPhaseAtom(environmentId)) === "connected";
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
@@ -48,6 +53,7 @@ export function useFriendHost(environmentId: EnvironmentId) {
   const permitted = useAtomValue(friends.action.permissionAtom(environmentId));
   const settingsWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const watch =
+    friendsEnabledInLabs &&
     active &&
     focused &&
     canWatchFriends(connected, config?.environment.capabilities.friends, readable);
@@ -72,6 +78,10 @@ function allowedNow(
   input: MobileFriendAction,
   verify?: (state: FriendsState) => boolean,
 ) {
+  const preferences = appAtomRegistry.get(mobilePreferencesAtom);
+  if (!AsyncResult.isSuccess(preferences) || preferences.value.friendsEnabled !== true) {
+    return false;
+  }
   if (
     !canWatchFriends(
       appAtomRegistry.get(environmentPresentations.connectionPhaseAtom(environmentId)) ===

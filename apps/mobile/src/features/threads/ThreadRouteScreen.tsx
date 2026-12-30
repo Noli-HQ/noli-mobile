@@ -28,7 +28,7 @@ import {
 } from "react";
 import { useGT, useMessages } from "gt-react-native";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthFilesystemReadScope,
@@ -75,6 +75,7 @@ import { connectionTone } from "../connection/connectionTone";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
 import { useRetryEnvironment } from "../connection/useRetryEnvironment";
 import { useEnvironmentPresentation } from "../../state/presentation";
+import { mobilePreferencesAtom } from "../../state/preferences";
 import { useRemoteEnvironmentRuntime } from "../../state/use-remote-environment-registry";
 import { useKnownTerminalSessions } from "../../state/use-terminal-session";
 import { uuidv4 } from "../../lib/uuid";
@@ -713,6 +714,7 @@ function ThreadRouteContent(
 ) {
   const gt = useGT();
   const m = useMessages();
+  const preferences = useAtomValue(mobilePreferencesAtom);
   const { layout, showInspector, toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
   const onReconnectEnvironment = useRetryEnvironment();
   const {
@@ -1507,7 +1509,10 @@ function ThreadRouteContent(
     selectedThreadDetail.runs.findLast((run) => run.workspacePreparation !== undefined)
       ?.workspacePreparation?.type === "worktree";
   const serverConfig = routeEnvironmentRuntime?.serverConfig ?? null;
+  const friendsEnabledInLabs =
+    AsyncResult.isSuccess(preferences) && preferences.value.friendsEnabled === true;
   const friendThread =
+    friendsEnabledInLabs &&
     routeConnectionState === "connected" &&
     !environmentUnconfirmed &&
     selectedThreadDetailState.status === "live" &&

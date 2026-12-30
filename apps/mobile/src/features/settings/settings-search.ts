@@ -18,10 +18,15 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`sign in`,
     msg({ context: "settings search keyword" })`reset identity`,
     msg({ context: "settings search keyword" })`remote`,
+    msg({ context: "settings search keyword" })`remote access`,
+    msg({ context: "settings search keyword" })`local network`,
+    msg({ context: "settings search keyword" })`control server`,
     msg({ context: "settings search keyword" })`linked environments`,
     msg({ context: "settings search keyword" })`link machine`,
     "mesh",
+    "lan",
     "tailscale",
+    "headscale",
   ],
   SettingsAppearance: [
     msg({ context: "settings search keyword" })`show usage consumed`,
@@ -196,6 +201,7 @@ const SETTINGS_SEARCH_TERMS = {
   ],
   SettingsLabs: [
     msg({ context: "settings search keyword" })`beta`,
+    msg({ context: "settings search keyword" })`friends`,
     msg({ context: "settings search keyword" })`boring sidebar`,
     msg({ context: "settings search keyword" })`group by project`,
     msg({ context: "settings search keyword" })`project folders`,
@@ -213,6 +219,8 @@ const SETTINGS_SEARCH_TERMS = {
   ],
   SettingsAbout: [
     msg({ context: "settings search keyword" })`version`,
+    "mesh core",
+    msg({ context: "settings search keyword" })`mesh core`,
     msg({ context: "settings search keyword" })`client storage`,
     msg({ context: "settings search keyword" })`cache`,
     msg({ context: "settings search keyword" })`legal`,
@@ -220,7 +228,8 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`support`,
     msg({ context: "settings search keyword" })`open source licenses`,
   ],
-} satisfies Partial<Record<SettingsPageTarget, readonly (string | Msg)[]>>;
+  ProjectGitHub: [msg({ context: "settings search keyword" })`source code`],
+} satisfies Partial<Record<SettingsPageTarget | "ProjectGitHub", readonly (string | Msg)[]>>;
 const termsById: ReadonlyMap<string, readonly (string | Msg)[]> = new Map(
   Object.entries(SETTINGS_SEARCH_TERMS),
 );
@@ -255,7 +264,9 @@ export function filterSettingsSections<
             [
               row.label,
               ...(section ? [section] : []),
-              ...(termsById.get(row.id) ?? []).map((term) => resolve(term)),
+              ...(termsById.get(row.id) ?? []).map((term) =>
+                typeof term === "string" ? term : resolve(term),
+              ),
             ],
             options,
           ),

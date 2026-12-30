@@ -88,6 +88,21 @@ describe("stored mobile preferences", () => {
     ).toEqual({});
   });
 
+  it("keep friendsEnabled when boolean, drop non-booleans, and leave it unset by default", () => {
+    expect(MobilePreferences.sanitizePreferences({ friendsEnabled: true })).toEqual({
+      friendsEnabled: true,
+    });
+    expect(MobilePreferences.sanitizePreferences({ friendsEnabled: false })).toEqual({
+      friendsEnabled: false,
+    });
+    expect(
+      MobilePreferences.sanitizePreferences({
+        friendsEnabled: "on",
+      } as unknown as MobilePreferences.Preferences),
+    ).toEqual({});
+    expect(MobilePreferences.sanitizePreferences({}).friendsEnabled).toBeUndefined();
+  });
+
   it("load an earlier build's copy that still names the removed fields, without them", () => {
     // Crash reports, connection traces and Connect onboarding opt-outs: upstream fields nothing read.
     const stored = JSON.parse(

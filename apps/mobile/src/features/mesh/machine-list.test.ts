@@ -9,13 +9,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { NodeStatus } from "../../../modules/noli-mesh";
 import type { PendingMachine } from "../../connection/mesh/follower";
 import type { StoredMachine } from "../../connection/mesh/machines-document";
-import {
-  canHandOver,
-  machineDescription,
-  meshBindingOf,
-  meshMachines,
-  ownEntry,
-} from "./machine-list";
+import { canHandOver, meshBindingOf, meshMachines, ownEntry } from "./machine-list";
 
 const A = "a".repeat(64);
 const B = "b".repeat(64);
@@ -100,7 +94,22 @@ describe("the Noli Mesh machines in Settings", () => {
         state: { kind: "registered", environmentId: envA, enabled: false },
       },
     ]);
-    expect(machineDescription(list.machines[0]!, "Connected")).toBe("Online · Off");
+  });
+
+  it("aggregates duplicate peer entries so an offline peer before an online peer still reports online", () => {
+    const list = meshMachines({
+      status: status({
+        servers: [{ instance_id: A, peer_id: "peer-a", name: "studio" }],
+        peers: [
+          { peer_id: "peer-a", instance_id: A, name: "studio", online: false, paired: true },
+          { peer_id: "", instance_id: A, name: "studio", online: true, paired: true },
+        ],
+      }),
+      entries: new Map([[envA, entry(envA, `mesh:${A}`, "Studio")]]),
+      stored: [stored(A, envA, "Studio")],
+      pending: NO_PENDING,
+    });
+    expect(list.machines[0]?.presence).toBe("online");
   });
 
   it("lists registered machines by their saved label before the node has reported", () => {
@@ -111,7 +120,6 @@ describe("the Noli Mesh machines in Settings", () => {
       pending: NO_PENDING,
     });
     expect(list.machines[0]).toMatchObject({ name: "Studio", presence: "unknown", paired: null });
-    expect(machineDescription(list.machines[0]!, "Offline")).toBe("Offline");
   });
 
   it("says when Mesh Core no longer pairs a registered machine", () => {
@@ -122,7 +130,6 @@ describe("the Noli Mesh machines in Settings", () => {
       pending: NO_PENDING,
     });
     expect(list.machines[0]?.paired).toBe(false);
-    expect(machineDescription(list.machines[0]!, "Connected")).toMatch(/No longer paired/);
   });
 
   it("shows paired machines with no registration: denied, waiting, or setting up", () => {
@@ -158,12 +165,6 @@ describe("the Noli Mesh machines in Settings", () => {
     ]);
     const waiting = list.machines.find((row) => row.instanceId === C)!;
     expect(canHandOver(waiting.state)).toBe(true);
-    expect(machineDescription(waiting, null)).toBe(
-      "Waiting: it reports the same environment as Studio, which this device keeps data for.",
-    );
-    expect(machineDescription(list.machines[1]!, null)).toBe(
-      "This machine no longer accepts this device.",
-    );
   });
 
   it("offers the hand-over only while the older record's machine is not online", () => {
@@ -173,18 +174,6 @@ describe("the Noli Mesh machines in Settings", () => {
     expect(canHandOver({ kind: "waiting", holder, holderOnline: true })).toBe(false);
     expect(canHandOver({ kind: "waiting", holder: null, holderOnline: false })).toBe(false);
     expect(canHandOver({ kind: "denied" })).toBe(false);
-    expect(
-      machineDescription(
-        {
-          instanceId: C,
-          name: "studio",
-          presence: "unknown",
-          paired: true,
-          state: { kind: "waiting", holder, holderOnline: true },
-        },
-        null,
-      ),
-    ).toMatch(/Studio is online, so it is another machine/);
   });
 
   it("lists a machine's earlier environment under the machine's current name", () => {
@@ -322,7 +311,8 @@ describe("the Noli Mesh machines in Settings", () => {
       stored: [stored(A, envA, "Studio")],
       pending: NO_PENDING,
     });
-    expect(machineDescription(list.machines[0]!, null)).toMatch(/Pair it again to keep/);
+    expect(list.machines[0]?.afterReset).toBe(true);
+    expect(list.machines[0]?.paired).toBe(false);
   });
 
   it("tells machines with one name apart by their instance", () => {
@@ -373,9 +363,11 @@ describe("the Noli Mesh machines in Settings", () => {
       stored: [stored(A, envA, "Studio")],
       pending: NO_PENDING,
     });
-    // Switched on, it says it is setting up until the registry has a status line for it.
-    expect(machineDescription(on.machines[0]!, null)).toBe("Setting up the connection.");
-    expect(machineDescription(on.machines[0]!, "Connected")).toBe("Connected");
+    expect(on.machines[0]?.state).toEqual({
+      kind: "registered",
+      environmentId: envA,
+      enabled: true,
+    });
   });
 
   it("shows a machine only its own registration's status, not one still holding its environment", () => {
@@ -439,8 +431,5 @@ describe("the Noli Mesh machines in Settings", () => {
       pending: new Map([[B, { instanceId: B, name: "laptop", reason: "older" as const }]]),
     });
     expect(list.machines.map((row) => row.state)).toEqual([{ kind: "older" }]);
-    expect(machineDescription(list.machines[0]!, null)).toBe(
-      "This machine runs an older Noli. Update Noli on it to use it here.",
-    );
   });
 });

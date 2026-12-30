@@ -19,6 +19,7 @@ import {
   pairingOwnership,
   pairingStep,
   requestIdOf,
+  resolveEffectiveRemoteOpen,
   sharedPairingOwners,
   type PairingFlowStep,
   type PairingOutcome,
@@ -41,7 +42,7 @@ export interface PairingFlowProps {
   readonly onStep?: (step: PairingFlowStep, outcome?: PairingOutcome) => void;
   /**
    * Offers "Scan a pairing code" on the machine list: the code a machine shows under Settings ›
-   * Environments › Noli Mesh › Pair a phone picks it among those discovered, by instance id.
+   * Noli Mesh › Pair a device picks it among those discovered, by instance id.
    */
   readonly scanCodes?: boolean;
   /**
@@ -56,6 +57,9 @@ export interface PairingFlowProps {
   readonly again?: string;
   /** When true (First Run), holds on step "node" while remote access is not online so LAN-only users can choose remote sign-in or proceed manually. */
   readonly holdOnNode?: boolean;
+  /** Controlled Remote access sub-view state owned by the host screen (FirstRun, MeshPairing, Connections). */
+  readonly remoteOpen?: boolean;
+  readonly onRemoteOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -71,6 +75,8 @@ export function PairingFlow({
   onEndedDone,
   again,
   holdOnNode,
+  remoteOpen,
+  onRemoteOpenChange,
 }: PairingFlowProps) {
   const gt = useGT();
   const view = useNodeView();
@@ -260,13 +266,28 @@ export function PairingFlow({
     if (againPeer !== null) pairAgain(againPeer);
   }, [againPeer]);
 
+  const effectiveRemoteOpen = resolveEffectiveRemoteOpen(step.step, remoteOpen);
+  const resetRemoteOpen = useEffectEvent(() => {
+    onRemoteOpenChange?.(false);
+  });
+  // oxlint-disable-next-line noli/no-unreasoned-state-sync -- auto-closes host Remote access header/Back state when sign-in succeeds or a pairing arrives and leaves step "node"
+  useEffect(() => {
+    if (step.step !== "node" && remoteOpen) {
+      resetRemoteOpen();
+    }
+  }, [step.step, remoteOpen]);
+
   return (
     <>
-      <ProblemNotice problem={commands.problem} onDismiss={commands.dismiss} />
+      {effectiveRemoteOpen ? null : (
+        <ProblemNotice problem={commands.problem} onDismiss={commands.dismiss} />
+      )}
       {step.step === "node" ? (
         <NodeSection
           view={view}
           commands={commands}
+          remoteOpen={effectiveRemoteOpen}
+          onRemoteOpenChange={(open) => onRemoteOpenChange?.(open)}
           onFindOnNetwork={
             holdOnNode === true
               ? () => {

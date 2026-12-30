@@ -55,19 +55,23 @@ export function ConnectionDiagnosisDetails(props: {
     <View className="gap-3">
       <View className="gap-0.5">
         {diagnosis.hops.map((hop) => (
-          <Text
-            key={hop.hop}
-            className={cn(
-              "text-sm",
-              hop.result === "failed" ? "text-danger-foreground" : "text-foreground-muted",
-            )}
-          >
-            {hop.result === "failed"
-              ? gt`${{ mark: HOP_MARK[hop.result] }}  ${{ hop: hop.label }} · Failed`
-              : hop.result === "unchecked"
-                ? gt`${{ mark: HOP_MARK[hop.result] }}  ${{ hop: hop.label }} · Not checked`
-                : `${HOP_MARK[hop.result]}  ${hop.label}`}
-          </Text>
+          <View key={hop.hop} className="flex-row flex-wrap items-center gap-2">
+            <Text
+              className={cn(
+                "text-sm",
+                hop.result === "failed" ? "text-danger-foreground" : "text-foreground-muted",
+              )}
+            >
+              {`${HOP_MARK[hop.result]}  ${hop.label}`}
+            </Text>
+            {hop.result === "failed" ? (
+              <Text className="font-chrome text-chrome-xs text-danger-foreground">{gt`Failed`}</Text>
+            ) : hop.result === "unchecked" ? (
+              <Text className="font-chrome text-chrome-xs text-foreground-muted">
+                {gt`Not checked`}
+              </Text>
+            ) : null}
+          </View>
         ))}
       </View>
       <View className="gap-0.5">

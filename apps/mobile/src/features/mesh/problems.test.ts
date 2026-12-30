@@ -18,4 +18,14 @@ describe("a store that could not save", () => {
     expect(problemCode(error)).toBe("store_load");
     expect(describeProblem("handOver", error).detail).toContain("nothing changed");
   });
+
+  it("never leaks raw pre-auth key messages in ProblemNotice", () => {
+    const leaked = Object.assign(new Error("rejected key tskey-auth-super-secret-value"), {
+      code: "invalid_argument",
+    });
+    const problem = describeProblem("enableWithAuthKey", leaked);
+    expect(problem.detail).toContain("Pre-auth key was rejected");
+    expect(problem.raw).toBe("invalid_argument");
+    expect(problem.raw).not.toContain("super-secret");
+  });
 });

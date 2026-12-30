@@ -17,6 +17,20 @@ const ask = (
     { text: confirm, style: destructive ? "destructive" : "default", onPress: onConfirm },
   ]);
 
+/** Non-destructive remote sign-out: preserves identity, pairings, LAN, and cached threads. */
+export function confirmTailscaleSignOut(serverLabel: string, onConfirm: () => void): void {
+  ask(
+    m(msg`Sign out of ${{ server: serverLabel }}?`),
+    m(
+      msg(
+        "Remote access stops on this device. Your device ID, paired machines, local network connections, and cached threads stay.",
+      ),
+    ),
+    m(msg("Sign out")),
+    onConfirm,
+  );
+}
+
 /** Reset deletes every Mesh machine's data here: the count comes first. */
 export async function confirmResetIdentity(
   environmentIds: readonly EnvironmentId[],
@@ -29,7 +43,7 @@ export async function confirmResetIdentity(
       unsentSummary(counts),
       m(
         msg(
-          "This device gets a new Noli Mesh identity. Its keys, every pairing, its Tailscale sign-in, and every machine's cached threads here are deleted. Threads on your machines are not touched. Each machine keeps this device's old grant until you revoke it there.",
+          "This device gets a new Noli Mesh identity. Its keys, every pairing, its remote access sign-in, and every machine's cached threads here are deleted. Threads on your machines are not touched. Each machine keeps this device's old grant until you revoke it there.",
         ),
       ),
     ].join("\n\n"),

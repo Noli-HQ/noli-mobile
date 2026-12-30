@@ -18,14 +18,15 @@ end
 mesh_core_root = File.realpath(mesh_core_link)
 mesh_core = Pathname.new(mesh_core_root).relative_path_from(Pathname.new(__dir__)).to_s
 
-# The module needs mobile_c_abi 2 exactly: it calls noli_mesh_dial_forwarded,
-# which ABI 2 added, and the lock pins a release with it. Any other header is a
-# stale or foreign package, so pod install stops rather than build against it.
+# The module needs mobile_c_abi 3 exactly: it calls the LAN-direct and Headscale
+# exports ABI 3 added (on top of noli_mesh_dial_forwarded), and the lock pins a
+# release with it. Any other header is a stale or foreign package, so pod install
+# stops rather than build against it.
 header = File.read(File.join(mesh_core_root, 'noli_mesh.h'))
 abi = header[/^\s*#define\s+NOLI_MESH_ABI_VERSION\s+(\d+)[uU]?\b/, 1]
 raise "NoliMeshRuntime: #{mesh_core_root}/noli_mesh.h declares no NOLI_MESH_ABI_VERSION" if abi.nil?
-unless abi == '2'
-  raise "NoliMeshRuntime: #{mesh_core_root}/noli_mesh.h is mobile_c_abi #{abi}; this module needs 2. " \
+unless abi == '3'
+  raise "NoliMeshRuntime: #{mesh_core_root}/noli_mesh.h is mobile_c_abi #{abi}; this module needs 3. " \
         "Run: node apps/mobile/modules/noli-mesh/scripts/mesh-core.mts fetch ios android"
 end
 

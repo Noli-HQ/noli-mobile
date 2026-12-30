@@ -249,6 +249,37 @@ function makeNative(fake: Fake, sessions: Queue.Queue<string>) {
       if (fake.enableFails === true) throw nativeFailure("busy");
       enabledNow = true;
     },
+    login: async () => {
+      calls.push("login");
+      if (fake.enableFails === true) throw nativeFailure("busy");
+      enabledNow = true;
+    },
+    setControlServer: async (controlUrl) => {
+      calls.push(`setControlServer ${controlUrl}`);
+    },
+    tailscaleSignOut: async () => {
+      calls.push("tailscaleSignOut");
+      if (fake.disconnectFails === true) throw nativeFailure("busy");
+      if (fake.nodeOff === true) {
+        enabledNow = false;
+        grants.clear();
+        forwarding.clear();
+      }
+    },
+    enableWithAuthKey: async (_authKey) => {
+      calls.push("enableWithAuthKey");
+      if (fake.enableFails === true) throw nativeFailure("busy");
+      enabledNow = true;
+    },
+    setLanEnabled: async (on) => {
+      calls.push(`setLanEnabled ${on}`);
+      if (on && fake.enableFails === true) throw nativeFailure("busy");
+      enabledNow = on;
+      if (!on) {
+        grants.clear();
+        forwarding.clear();
+      }
+    },
     disconnect: async () => {
       calls.push("disconnect");
       if (fake.disconnectFails === true) throw nativeFailure("busy");
@@ -6437,6 +6468,52 @@ describe("whether this phone has a paired machine", () => {
           expect(yield* follower.hasMachines).toBe(true);
         }),
       quickBackoff,
+    ),
+  );
+
+  it.effect(
+    "connects paired machines after setLanEnabled(true) on a previously disabled node",
+    () =>
+      run(fake({ nodeOff: true }), stored(), ({ follower, driver, changes }) =>
+        Effect.gen(function* () {
+          yield* Effect.promise(() => driver.pairedReady);
+          driver.emitPaired([{ instanceId: A, name: "studio" }], false);
+          yield* TestClock.adjust("500 millis");
+          expect(driver.calls).not.toContain("session a");
+
+          yield* follower.setLanEnabled(true);
+          yield* until(changes, `resume ${envA}`);
+          expect(driver.calls).toContain("setLanEnabled true");
+          expect(driver.calls).toContain("forward a true");
+
+          yield* follower.setLanEnabled(false);
+          expect(driver.calls).toContain("setLanEnabled false");
+          expect(driver.calls).toContain("forward a false");
+        }),
+      ),
+  );
+
+  it.effect("connects paired machines after login or enableWithAuthKey on a disabled node", () =>
+    run(fake({ nodeOff: true }), stored(), ({ follower, driver, changes }) =>
+      Effect.gen(function* () {
+        yield* Effect.promise(() => driver.pairedReady);
+        driver.emitPaired([{ instanceId: A, name: "studio" }], false);
+        yield* TestClock.adjust("500 millis");
+        expect(driver.calls).not.toContain("session a");
+
+        yield* follower.enableWithAuthKey("tskey-auth-test");
+        yield* until(changes, `resume ${envA}`);
+        expect(driver.calls).toContain("enableWithAuthKey");
+        expect(driver.calls).toContain("forward a true");
+
+        yield* follower.tailscaleSignOut;
+        expect(driver.calls).toContain("tailscaleSignOut");
+        expect(driver.calls).toContain("forward a false");
+
+        yield* follower.login;
+        yield* until(changes, `resume ${envA}`);
+        expect(driver.calls).toContain("login");
+      }),
     ),
   );
 });

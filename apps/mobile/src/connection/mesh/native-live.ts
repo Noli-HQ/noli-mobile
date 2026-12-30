@@ -62,6 +62,31 @@ export const liveMeshNative: MeshNative = {
   descriptor: (instanceId) =>
     NoliMeshMachines.exchange(instanceId, { method: "GET", path: DESCRIPTOR_PATH }),
   enable: () => NoliMesh.enable(),
+  login: async () => {
+    const current = await NoliMesh.status();
+    if (!current.enabled) {
+      await NoliMesh.enable();
+      const after = await NoliMesh.status();
+      if (after.tailscale.state === "disabled") {
+        await NoliMesh.login();
+      }
+      return;
+    }
+    // setControlServer already starts tsSlot in "starting" when Tailscale was active, and
+    // noli_mesh_login refuses "starting"/"online"/"needs_approval" with E_STATE.
+    if (
+      current.tailscale.state === "starting" ||
+      current.tailscale.state === "online" ||
+      current.tailscale.state === "needs_approval"
+    ) {
+      return;
+    }
+    await NoliMesh.login();
+  },
+  setControlServer: (controlUrl) => NoliMesh.setControlServer(controlUrl),
+  tailscaleSignOut: () => NoliMesh.tailscaleSignOut(),
+  enableWithAuthKey: (authKey) => NoliMesh.enableWithAuthKey(authKey),
+  setLanEnabled: (enabled) => NoliMesh.setLanEnabled(enabled),
   disconnect: () => NoliMesh.disconnect(),
   reset: () => NoliMesh.reset(),
   acknowledgeStateReset: () => NoliMesh.acknowledgeStateReset(),

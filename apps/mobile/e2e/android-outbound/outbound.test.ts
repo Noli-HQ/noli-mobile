@@ -1101,3 +1101,651 @@ describe("reading tshark's fields", () => {
     });
   });
 });
+
+describe("5-scenario outbound audit split (LAN-only, Headscale, suspend-disable)", () => {
+  it("judges lan-only with locally originated _noli-mesh._tcp mDNS and fixture RFC 1918 peer", async () => {
+    const { scenarioAllowlist } = await import("../../../../scripts/lib/outbound-allowlist.ts");
+    const lanAllowlist = scenarioAllowlist("lan-only", "android", {
+      lan: { peers: [{ ip: "192.168.1.50", port: 7443 }] },
+    });
+    const ping = (time: number, dst: string): Packet => ({
+      ...base,
+      time,
+      dst,
+      dscp: CONTROL_DSCP,
+      protocol: "icmp",
+      srcPort: null,
+      dstPort: null,
+    });
+    const packets: Packet[] = [
+      ping(0, CONTROL_IPV4),
+      ping(0, CONTROL_IPV6),
+      marker("launch", 10),
+      marker("lan_only", 50),
+      // Locally originated _noli-mesh._tcp mDNS query
+      {
+        ...base,
+        time: 55,
+        src: GUEST,
+        dst: "224.0.0.251",
+        protocol: "udp",
+        srcPort: 5353,
+        dstPort: 5353,
+        queries: ["_noli-mesh._tcp.local"],
+      },
+      // Paired TLS session directly to fixture RFC 1918 IP:port (namedBy === "none")
+      {
+        ...base,
+        time: 60,
+        src: GUEST,
+        dst: "192.168.1.50",
+        dscp: APP_DSCP,
+        protocol: "tcp",
+        srcPort: 51000,
+        dstPort: 7443,
+        syn: true,
+        payload: 200,
+      },
+      {
+        ...base,
+        time: 61,
+        src: "192.168.1.50",
+        dst: GUEST,
+        dscp: 0,
+        protocol: "tcp",
+        srcPort: 7443,
+        dstPort: 51000,
+        ack: true,
+        payload: 1500,
+      },
+      marker("suspend", 80),
+      ping(90, CONTROL_IPV4),
+      ping(90, CONTROL_IPV6),
+      marker("end", 110),
+    ];
+
+    expect(judge({ packets, unreadable: 0 }, lanAllowlist, EMULATOR).failures).toEqual([]);
+
+    // Removing locally originated mDNS query (leaving only incoming fixture query) must fail.
+    const incomingOnly = packets.map((p) =>
+      p.dstPort === 5353 ? { ...p, src: "192.168.1.50" } : p,
+    );
+    expect(
+      judge({ packets: incomingOnly, unreadable: 0 }, lanAllowlist, EMULATOR).failures,
+    ).toContainEqual(expect.stringContaining("locally originated _noli-mesh._tcp"));
+
+    // mDNS query during suspend must fail.
+    const mdnsInSuspend: Packet[] = [
+      ...packets,
+      {
+        ...base,
+        time: 95,
+        src: GUEST,
+        dst: "224.0.0.251",
+        protocol: "udp",
+        srcPort: 5353,
+        dstPort: 5353,
+        queries: ["_noli-mesh._tcp.local"],
+      },
+    ];
+    expect(
+      judge({ packets: mdnsInSuspend, unreadable: 0 }, lanAllowlist, EMULATOR).failures,
+    ).toContainEqual(expect.stringContaining("mDNS is forbidden"));
+  });
+
+  it("judges headscale on custom ports and rejects tailscale.com leaks", async () => {
+    const { scenarioAllowlist } = await import("../../../../scripts/lib/outbound-allowlist.ts");
+    expect(() =>
+      scenarioAllowlist("headscale", "android", {
+        headscale: { controlHost: "controlplane.tailscale.com", derpEndpoints: [] },
+      }),
+    ).toThrow(/Tailscale domain/);
+
+    const hsAllowlist = scenarioAllowlist("headscale", "android", {
+      headscale: {
+        controlHost: "hs.example.com",
+        controlPort: 8443,
+        derpEndpoints: [{ host: "derp.example.com", port: 8444 }],
+      },
+    });
+    const ping = (time: number, dst: string): Packet => ({
+      ...base,
+      time,
+      dst,
+      dscp: CONTROL_DSCP,
+      protocol: "icmp",
+      srcPort: null,
+      dstPort: null,
+    });
+    const hsExchange = (t: number, port: number): Packet[] => [
+      {
+        ...base,
+        time: t,
+        src: GUEST,
+        dst: "203.0.113.10",
+        dscp: APP_DSCP,
+        protocol: "tcp",
+        srcPort: 52000 + t,
+        dstPort: port,
+        syn: true,
+        payload: 300,
+        sni: "hs.example.com",
+      },
+      {
+        ...base,
+        time: t + 1,
+        src: "203.0.113.10",
+        dst: GUEST,
+        dscp: 0,
+        protocol: "tcp",
+        srcPort: port,
+        dstPort: 52000 + t,
+        ack: true,
+        payload: 1200,
+      },
+    ];
+    const packets: Packet[] = [
+      ping(0, CONTROL_IPV4),
+      ping(0, CONTROL_IPV6),
+      marker("launch", 10),
+      marker("headscale_firstrun", 50),
+      ...hsExchange(55, 8443),
+      marker("headscale_mesh", 75),
+      ...hsExchange(80, 8443),
+      marker("suspend", 105),
+      ping(115, CONTROL_IPV4),
+      ping(115, CONTROL_IPV6),
+      marker("end", 135),
+    ];
+    expect(judge({ packets, unreadable: 0 }, hsAllowlist, EMULATOR).failures).toEqual([]);
+
+    // Resolver DNS lookup for controlplane.tailscale.com must fail on Android.
+    const leakedDns: Packet[] = [
+      ...packets,
+      {
+        ...base,
+        time: 82,
+        src: GUEST,
+        dst: "10.0.2.3",
+        dscp: 0,
+        queries: ["controlplane.tailscale.com"],
+      },
+    ];
+    expect(
+      judge({ packets: leakedDns, unreadable: 0 }, hsAllowlist, EMULATOR).failures,
+    ).toContainEqual(expect.stringContaining("forbidden host controlplane.tailscale.com"));
+
+    // Wrong port on Headscale control host (443 instead of pinned 8443) must fail.
+    const wrongPort = [...packets, ...hsExchange(85, 443)];
+    expect(
+      judge({ packets: wrongPort, unreadable: 0 }, hsAllowlist, EMULATOR).failures,
+    ).toContainEqual(expect.stringContaining("over tcp, which no entry for it lists"));
+  });
+
+  it("judges launch-disabled and suspend-disable scenarios and rejects unicast or out-of-phase mDNS", async () => {
+    const { scenarioAllowlist } = await import("../../../../scripts/lib/outbound-allowlist.ts");
+    const {
+      assertProcessSurvivedSuspend,
+      buildAndroidAdbCaptureArgv,
+      buildAndroidLanNetwork,
+      buildAndroidLanTcpdumpArgs,
+      buildAndroidMangleRules,
+      buildAndroidTcpdumpShellCommand,
+      controlPingTos,
+      parseAndroidScenarioArgs,
+      SHELL_UID,
+    } = await import("./run-lan.mts");
+
+    const ping = (time: number, dst: string): Packet => ({
+      ...base,
+      time,
+      dst,
+      dscp: CONTROL_DSCP,
+      protocol: "icmp",
+      srcPort: null,
+      dstPort: null,
+    });
+
+    // launch-disabled: silent pass, fails on any mDNS query or out-of-phase mDNS query
+    const launchDisabled = scenarioAllowlist("launch-disabled", "android");
+    const silentLaunch: Packet[] = [
+      ping(0, CONTROL_IPV4),
+      ping(0, CONTROL_IPV6),
+      marker("launch", 10),
+      marker("disabled", 80),
+      ping(100, CONTROL_IPV4),
+      ping(100, CONTROL_IPV6),
+      marker("end", 120),
+    ];
+    expect(
+      judge({ packets: silentLaunch, unreadable: 0 }, launchDisabled, EMULATOR).failures,
+    ).toEqual([]);
+
+    const outOfPhaseMdns: Packet[] = [
+      ...silentLaunch,
+      {
+        ...base,
+        time: 5,
+        src: GUEST,
+        dst: "224.0.0.251",
+        protocol: "udp",
+        srcPort: 5353,
+        dstPort: 5353,
+        queries: ["_noli-mesh._tcp.local"],
+      },
+    ];
+    expect(
+      judge({ packets: outOfPhaseMdns, unreadable: 0 }, launchDisabled, EMULATOR).failures,
+    ).toContainEqual(expect.stringContaining("outside every phase"));
+
+    // Unicast UDP/5353 packet naming _noli-mesh._tcp must NOT evade auditing or satisfy mDNS.
+    const lanAllowlist = scenarioAllowlist("lan-only", "android", {
+      lan: { peers: [{ ip: "192.168.1.50", port: 7443 }] },
+    });
+    const unicastMdns: Packet[] = [
+      ping(0, CONTROL_IPV4),
+      ping(0, CONTROL_IPV6),
+      marker("launch", 10),
+      marker("lan_only", 50),
+      {
+        ...base,
+        time: 55,
+        src: GUEST,
+        dst: "203.0.113.99",
+        dscp: APP_DSCP,
+        protocol: "udp",
+        srcPort: 5353,
+        dstPort: 5353,
+        payload: 64,
+        queries: ["_noli-mesh._tcp.local"],
+      },
+      marker("suspend", 80),
+      ping(90, CONTROL_IPV4),
+      ping(90, CONTROL_IPV6),
+      marker("end", 110),
+    ];
+    const unicastFailures = judge(
+      { packets: unicastMdns, unreadable: 0 },
+      lanAllowlist,
+      EMULATOR,
+    ).failures;
+    expect(unicastFailures).toContainEqual(expect.stringContaining("203.0.113.99"));
+    expect(unicastFailures).toContainEqual(
+      expect.stringContaining("locally originated _noli-mesh._tcp"),
+    );
+    expect(unicastFailures).toContainEqual(expect.stringContaining("bidirectional exchange"));
+
+    // suspend-disable requires a fixture transport (--peer and/or --control-host), rejects
+    // --browser-host (pre-auth enrollment only), and iOS Headscale rejects --stun-port.
+    expect(() => scenarioAllowlist("suspend-disable", "android")).toThrow(
+      /requires a fixture transport/,
+    );
+    expect(() =>
+      scenarioAllowlist("suspend-disable", "android", {
+        headscale: {
+          controlHost: "hs.example.org",
+          derpEndpoints: [{ host: "derp.example.org", port: 8444 }],
+          browserHost: "auth.example.org",
+        },
+      }),
+    ).toThrow(/--browser-host/);
+    expect(() =>
+      scenarioAllowlist("headscale", "ios", {
+        headscale: {
+          controlHost: "hs.example.org",
+          derpEndpoints: [{ host: "derp.example.org", port: 8444 }],
+          stunPorts: [3478],
+        },
+      }),
+    ).toThrow(/--stun-port/);
+
+    // suspend-disable with LAN fixture: active (mDNS + LAN peer exchange) -> silent suspended
+    // -> disabling (optional mDNS / transient LAN reconnect) -> silent disabled.
+    const sdLan = scenarioAllowlist("suspend-disable", "android", {
+      lan: { peers: [{ ip: "192.168.1.50", port: 7443 }] },
+    });
+    const sdLanPackets: Packet[] = [
+      ping(0, CONTROL_IPV4),
+      ping(0, CONTROL_IPV6),
+      marker("active", 10),
+      {
+        ...base,
+        time: 12,
+        src: GUEST,
+        dst: "224.0.0.251",
+        dscp: 0,
+        protocol: "udp",
+        srcPort: 5353,
+        dstPort: 5353,
+        queries: ["_noli-mesh._tcp.local"],
+      },
+      {
+        ...base,
+        time: 15,
+        src: GUEST,
+        dst: "192.168.1.50",
+        dscp: APP_DSCP,
+        protocol: "tcp",
+        srcPort: 53000,
+        dstPort: 7443,
+        syn: true,
+        payload: 200,
+      },
+      {
+        ...base,
+        time: 16,
+        src: "192.168.1.50",
+        dst: GUEST,
+        dscp: 0,
+        protocol: "tcp",
+        srcPort: 7443,
+        dstPort: 53000,
+        ack: true,
+        payload: 1400,
+      },
+      marker("suspended", 35),
+      marker("disabling", 60),
+      // Transient LAN resume/teardown in `disabling` is allowed without requiring an exchange.
+      {
+        ...base,
+        time: 61,
+        src: GUEST,
+        dst: "192.168.1.50",
+        dscp: APP_DSCP,
+        protocol: "tcp",
+        srcPort: 53020,
+        dstPort: 7443,
+        syn: true,
+        payload: 120,
+      },
+      marker("disabled", 65),
+      ping(75, CONTROL_IPV4),
+      ping(75, CONTROL_IPV6),
+      marker("end", 95),
+    ];
+    expect(judge({ packets: sdLanPackets, unreadable: 0 }, sdLan, EMULATOR).failures).toEqual([]);
+
+    // Negative controls: any app traffic or mDNS query inside `suspended` or `disabled` must fail.
+    for (const [phaseName, atTime] of [
+      ["suspended", 45],
+      ["disabled", 72],
+    ] as const) {
+      const leakedMdnsPackets: Packet[] = [
+        ...sdLanPackets,
+        {
+          ...base,
+          time: atTime,
+          src: GUEST,
+          dst: "224.0.0.251",
+          dscp: 0,
+          protocol: "udp" as const,
+          srcPort: 5353,
+          dstPort: 5353,
+          queries: ["_noli-mesh._tcp.local"],
+        },
+      ].sort((a, b) => a.time - b.time);
+      const leakedMdns = judge(
+        { packets: leakedMdnsPackets, unreadable: 0 },
+        sdLan,
+        EMULATOR,
+      ).failures;
+      expect(leakedMdns).toContainEqual(
+        expect.stringContaining(`${phaseName}: saw 1 locally originated _noli-mesh._tcp`),
+      );
+      const leakedTcpPackets: Packet[] = [
+        ...sdLanPackets,
+        {
+          ...base,
+          time: atTime,
+          src: GUEST,
+          dst: "192.168.1.50",
+          dscp: APP_DSCP,
+          protocol: "tcp" as const,
+          srcPort: 53999,
+          dstPort: 7443,
+          syn: true,
+          payload: 100,
+        },
+      ].sort((a, b) => a.time - b.time);
+      const leakedTcp = judge(
+        { packets: leakedTcpPackets, unreadable: 0 },
+        sdLan,
+        EMULATOR,
+      ).failures;
+      expect(leakedTcp).toContainEqual(expect.stringContaining(`${phaseName}: the app reached`));
+    }
+
+    // suspend-disable with pre-enrolled Headscale fixture: active (control + DERP + STUN)
+    // -> silent suspended -> disabling (control/DERP resume) -> silent disabled.
+    const sdHeadscale = scenarioAllowlist("suspend-disable", "android", {
+      headscale: {
+        controlHost: "hs.example.org",
+        controlPort: 8443,
+        derpEndpoints: [{ host: "derp.example.org", port: 8444 }],
+        stunPorts: [3478],
+      },
+    });
+    const sdHeadscalePackets: Packet[] = [
+      ping(0, CONTROL_IPV4),
+      ping(0, CONTROL_IPV6),
+      marker("active", 10),
+      {
+        ...base,
+        time: 14,
+        src: EMULATOR.resolvers[0]!,
+        dst: GUEST,
+        dscp: 0,
+        protocol: "udp",
+        srcPort: 53,
+        dstPort: 51000,
+        answer: { names: ["derp.example.org"], addresses: ["198.51.100.11"] },
+      },
+      {
+        ...base,
+        time: 15,
+        src: GUEST,
+        dst: "198.51.100.10",
+        dscp: APP_DSCP,
+        protocol: "tcp",
+        srcPort: 53100,
+        dstPort: 8443,
+        syn: true,
+        payload: 200,
+        sni: "hs.example.org",
+      },
+      {
+        ...base,
+        time: 16,
+        src: "198.51.100.10",
+        dst: GUEST,
+        dscp: 0,
+        protocol: "tcp",
+        srcPort: 8443,
+        dstPort: 53100,
+        ack: true,
+        payload: 1400,
+      },
+      {
+        ...base,
+        time: 18,
+        src: GUEST,
+        dst: "198.51.100.11",
+        dscp: APP_DSCP,
+        protocol: "tcp",
+        srcPort: 53101,
+        dstPort: 8444,
+        syn: true,
+        payload: 150,
+        sni: "derp.example.org",
+      },
+      {
+        ...base,
+        time: 19,
+        src: GUEST,
+        dst: "198.51.100.11",
+        dscp: APP_DSCP,
+        protocol: "udp",
+        srcPort: 53102,
+        dstPort: 3478,
+        payload: 48,
+      },
+      marker("suspended", 35),
+      marker("disabling", 60),
+      {
+        ...base,
+        time: 61,
+        src: GUEST,
+        dst: "198.51.100.10",
+        dscp: APP_DSCP,
+        protocol: "tcp",
+        srcPort: 53120,
+        dstPort: 8443,
+        syn: true,
+        payload: 200,
+        sni: "hs.example.org",
+      },
+      {
+        ...base,
+        time: 62,
+        src: "198.51.100.10",
+        dst: GUEST,
+        dscp: 0,
+        protocol: "tcp",
+        srcPort: 8443,
+        dstPort: 53120,
+        ack: true,
+        payload: 900,
+      },
+      marker("disabled", 65),
+      ping(75, CONTROL_IPV4),
+      ping(75, CONTROL_IPV6),
+      marker("end", 95),
+    ];
+    expect(
+      judge({ packets: sdHeadscalePackets, unreadable: 0 }, sdHeadscale, EMULATOR).failures,
+    ).toEqual([]);
+
+    // Process death or PID replacement across suspend must fail continuity check.
+    expect(() => assertProcessSurvivedSuspend(4200, 4200, "suspended")).not.toThrow();
+    expect(() => assertProcessSurvivedSuspend(4200, null, "suspended")).toThrow(/died/);
+    expect(() => assertProcessSurvivedSuspend(4200, 4299, "suspended")).toThrow(/changed pid/);
+
+    // CLI + dynamic Wi-Fi network config (no hardcoded 10.0.2.15)
+    const parsed = parseAndroidScenarioArgs([
+      "--scenario",
+      "lan-only",
+      "--serial",
+      "R5CT1234",
+      "--device-ip",
+      "192.168.1.42",
+      "--gateway",
+      "192.168.1.1",
+      "--resolver",
+      "192.168.1.1",
+      "--peer",
+      "192.168.1.50:7443",
+    ]);
+    const net = buildAndroidLanNetwork(parsed.network);
+    expect(net.guests).toEqual(["192.168.1.42"]);
+    expect(net.gateway).toBe("192.168.1.1");
+    expect(buildAndroidLanTcpdumpArgs({ outputPath: "/data/local/tmp/lan.pcap" })).toContain(
+      "wlan0",
+    );
+
+    // Control ping TOS matches CONTROL_DSCP << 2, mangle rules mark app/browser/shell UIDs on wlan0,
+    // and tcpdump command properly single-quotes the BPF filter for adb shell.
+    expect(controlPingTos()).toBe(CONTROL_DSCP << 2);
+    const rules = buildAndroidMangleRules({
+      appUid: 10234,
+      browserUid: 10111,
+      interfaceName: "wlan0",
+      chainName: "NOLI_TEST",
+    });
+    expect(rules.install).toContain(
+      `iptables -w -t mangle -I OUTPUT -m owner --uid-owner 10234 -j DSCP --set-dscp ${APP_DSCP}`,
+    );
+    expect(rules.install).toContain(
+      `ip6tables -w -t mangle -I OUTPUT -m owner --uid-owner ${SHELL_UID} -j DSCP --set-dscp ${CONTROL_DSCP}`,
+    );
+    expect(rules.install).toContain("iptables -w -A NOLI_TEST -o wlan0 -j RETURN");
+    expect(rules.teardown).toContain(
+      `iptables -w -t mangle -D OUTPUT -m owner --uid-owner 10234 -j DSCP --set-dscp ${APP_DSCP} || true`,
+    );
+    const cmd = buildAndroidTcpdumpShellCommand({
+      interfaceName: "wlan0",
+      outputPath: "/data/local/tmp/lan.pcap",
+      pidFile: "/data/local/tmp/lan.pid",
+    });
+    expect(cmd).toContain("'(ip or ip6) and (tcp or udp or icmp or icmp6)'");
+    expect(cmd).toContain("/data/local/tmp/lan.pid");
+    // Final adb argv passes the entire `su 0 sh -c '...'` as one quoted remote shell string.
+    const adbArgv = buildAndroidAdbCaptureArgv({
+      serial: "R5CT1234",
+      interfaceName: "wlan0",
+      outputPath: "/data/local/tmp/lan.pcap",
+      pidFile: "/data/local/tmp/lan.pid",
+    });
+    expect(adbArgv.slice(0, 3)).toEqual(["-s", "R5CT1234", "shell"]);
+    expect(adbArgv).toHaveLength(4);
+    expect(adbArgv[3]).toMatch(/^su 0 sh -c '.*'$/);
+
+    // Bundled unrelated query on multicast UDP/5353 must not evade auditing, AND even when
+    // attributed to `system` (e.g. mDNSResponder on iOS), its forbidden _noli-mesh._tcp query is caught.
+    const bundledMdns: Packet[] = [
+      ...silentLaunch,
+      {
+        ...base,
+        time: 25,
+        src: GUEST,
+        dst: "224.0.0.251",
+        dscp: APP_DSCP,
+        protocol: "udp",
+        srcPort: 5353,
+        dstPort: 5353,
+        payload: 90,
+        queries: ["_noli-mesh._tcp.local", "_airplay._tcp.local"],
+      },
+    ];
+    expect(
+      judge({ packets: bundledMdns, unreadable: 0 }, launchDisabled, EMULATOR).failures,
+    ).toContainEqual(expect.stringContaining("224.0.0.251"));
+
+    const mixedSystemMdns: Packet[] = [
+      ...silentLaunch,
+      {
+        ...base,
+        time: 26,
+        src: GUEST,
+        dst: "224.0.0.251",
+        dscp: 0,
+        party: "system",
+        protocol: "udp",
+        srcPort: 5353,
+        dstPort: 5353,
+        payload: 90,
+        queries: ["_noli-mesh._tcp.local", "_airplay._tcp.local"],
+      },
+    ];
+    expect(
+      judge(
+        { packets: mixedSystemMdns, unreadable: 0 },
+        scenarioAllowlist("launch-disabled", "ios"),
+        {
+          ...EMULATOR,
+          reviewsLookups: false,
+        },
+      ).failures,
+    ).toContainEqual(expect.stringContaining("mDNS is forbidden"));
+
+    // iOS DNS attribution caveat reaches the formatted markdown report.
+    const iosLaunchVerdict = judge(
+      { packets: silentLaunch, unreadable: 0 },
+      scenarioAllowlist("launch-disabled", "ios"),
+      { ...EMULATOR, reviewsLookups: false },
+    );
+    expect(iosLaunchVerdict.failures).toEqual([]);
+    expect(formatReport(iosLaunchVerdict)).toContain(
+      "iOS system resolver DNS queries cannot be attributed per-app",
+    );
+  });
+});

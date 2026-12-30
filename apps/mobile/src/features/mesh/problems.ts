@@ -9,6 +9,11 @@ export type MeshAction =
   | "discard"
   | "turnOn"
   | "turnOff"
+  | "setControlServer"
+  | "tailscaleSignOut"
+  | "enableWithAuthKey"
+  | "setLanEnabled"
+  | "discoverLan"
   | "signIn"
   | "newLink"
   | "restart"
@@ -41,6 +46,16 @@ function titleOf(action: MeshAction, resolve: MessageResolver): string {
       return resolve(msg`Couldn't turn on ${{ product: MESH_PRODUCT }}`);
     case "turnOff":
       return resolve(msg`Couldn't turn off ${{ product: MESH_PRODUCT }}`);
+    case "setControlServer":
+      return resolve(msg("Couldn't change the control server"));
+    case "tailscaleSignOut":
+      return resolve(msg("Couldn't sign out of remote access"));
+    case "enableWithAuthKey":
+      return resolve(msg("Couldn't connect with the pre-auth key"));
+    case "setLanEnabled":
+      return resolve(msg("Couldn't change local network access"));
+    case "discoverLan":
+      return resolve(msg("Couldn't look for machines on this network"));
     case "signIn":
       return resolve(msg("Couldn't open sign-in"));
     case "newLink":
@@ -107,7 +122,20 @@ function hintFor(code: string | null, action: MeshAction, resolve: MessageResolv
       );
     case "busy":
       return resolve(msg("Noli Mesh is busy with another step. Try again in a moment."));
+    case "invalid_argument":
+      if (action === "enableWithAuthKey") {
+        return resolve(
+          msg("Pre-auth key was rejected. Create a fresh key on your server and try again."),
+        );
+      }
+      if (action === "setControlServer") {
+        return resolve(msg("Enter a valid https:// server URL with no path or credentials."));
+      }
+      return resolve(msg("Check the details you entered and try again."));
     case "state":
+      if (action === "enableWithAuthKey") {
+        return resolve(msg("Sign out of remote access before connecting with a pre-auth key."));
+      }
       return action === "confirm"
         ? resolve(
             msg(
@@ -128,10 +156,10 @@ function hintFor(code: string | null, action: MeshAction, resolve: MessageResolv
       return action === "pair" || action === "update"
         ? resolve(
             msg(
-              "The machine didn't answer. Noli must be running on it, and the tailnet must let this device reach it.",
+              "The machine didn't answer. Noli must be running on it and reachable on this network or your tailnet.",
             ),
           )
-        : resolve(msg("Noli Mesh couldn't reach the tailnet in time."));
+        : resolve(msg("Noli Mesh couldn't reach the network in time."));
     case "not_started":
       return resolve(msg("Noli Mesh hasn't started on this device yet."));
     case "not_paired":
@@ -202,10 +230,14 @@ export function describeProblem(
     typeof error === "object" && error !== null && "message" in error
       ? String(error.message)
       : null;
-  const raw = [code, message].filter((part) => part !== null && part !== "").join(": ");
+  // Never surface raw native messages for pre-auth key operations so keys cannot leak into UI logs.
+  const raw =
+    action === "enableWithAuthKey"
+      ? code
+      : [code, message].filter((part) => part !== null && part !== "").join(": ");
   return {
     title: titleOf(action, resolve),
     detail: hintFor(code, action, resolve),
-    raw: raw === "" ? null : raw,
+    raw: raw === null || raw === "" ? null : raw,
   };
 }

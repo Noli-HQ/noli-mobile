@@ -23,7 +23,12 @@ extension MeshRuntime {
     func reset() async throws {
         transport.fence(nil)
         defer { transport.unfence(nil) }
-        try await command(MeshCore.reset)
+        try await onWorker {
+            let current = try self.requireHandle()
+            self.lock.withLock { self.lanDesired = false }
+            self.stopLanDiscoveryOnWorker(clearCore: true, handle: current)
+            try MeshCore.reset(current)
+        }
     }
 
     func acknowledgeStateReset() async throws { try await command(MeshCore.acknowledgeStateReset) }

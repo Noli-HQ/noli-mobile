@@ -15,7 +15,7 @@ const APP_VARIANT = resolveAppVariant(repoEnv.APP_VARIANT);
 const isIosPersonalTeamBuild = repoEnv.NOLI_IOS_PERSONAL_TEAM === "1";
 
 /** The app's version (CFBundleShortVersionString, Android versionName), matching the desktop's. */
-export const APP_VERSION = "0.2.2";
+export const APP_VERSION = "0.2.3";
 
 /**
  * The store build number for a version: major * 10000 + minor * 100 + patch, so 0.2.0 is 200.
@@ -198,7 +198,8 @@ const config: ExpoConfig = {
         "UIInterfaceOrientationLandscapeRight",
       ],
       NSLocalNetworkUsageDescription:
-        "Noli connects directly to your machines on this network when possible. Otherwise it uses Tailscale relays.",
+        "Noli connects directly to your machines on this network when possible.",
+      NSBonjourServices: ["_noli-mesh._tcp"],
       // Built with the iOS 27 SDK, only view controllers can hide or style the status bar.
       UIViewControllerBasedStatusBarAppearance: true,
       NSPhotoLibraryAddUsageDescription:
@@ -248,7 +249,7 @@ const config: ExpoConfig = {
     favicon: variant.assets.appIcon,
   },
   plugins: [
-    // Store variants declare no Bonjour service; before expo-dev-client, so it runs after.
+    // Store variants strip the dev launcher's _expo._tcp Bonjour service while keeping _noli-mesh._tcp; before expo-dev-client, so it runs after.
     ...(APP_VARIANT === "development" ? [] : ["./plugins/withoutDevLauncherBonjour.cjs"]),
     "expo-asset",
     [

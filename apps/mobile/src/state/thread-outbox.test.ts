@@ -482,6 +482,127 @@ describe("thread outbox", () => {
     ).toEqual({ step: "send" });
   });
 
+  it("retries >50 MiB queued files on unknown route, allows 2 GiB on direct routes, and preserves 1 MiB limits", async () => {
+    const { BearerConnectionTarget } = await import("@noli/client-runtime/connection");
+    const TWO_GIB = 2 * 1024 * 1024 * 1024;
+    const envId = EnvironmentId.make("environment-1");
+    const directConnection = {
+      target: new BearerConnectionTarget({
+        environmentId: envId,
+        connectionId: "mesh-1",
+        label: "Studio",
+      }),
+      httpBaseUrl: "http://127.0.0.1:4321",
+    };
+    const nonDirectConnection = {
+      target: new BearerConnectionTarget({
+        environmentId: envId,
+        connectionId: "remote-1",
+        label: "Remote",
+      }),
+      httpBaseUrl: "https://remote.example.com",
+    };
+    const magicDnsConnection = {
+      target: new BearerConnectionTarget({
+        environmentId: envId,
+        connectionId: "ts-1",
+        label: "Studio",
+      }),
+      httpBaseUrl: "https://studio:3773",
+    };
+
+    // 2 MiB file against a 1 MiB server restores on known and unknown routes alike.
+    for (const connection of [directConnection, nonDirectConnection, null]) {
+      expect(
+        resolveThreadOutboxDispatchStep({
+          deliveryAction: "send",
+          environmentId: envId,
+          fileAttachments: [{ name: "big.zip", sizeBytes: 2 * 1024 * 1024 }],
+          serverConfig: { maxFileUploadBytes: 1024 * 1024 },
+          connection,
+        }),
+      ).toEqual({ step: "restore", reason: "'big.zip' exceeds the 1 MB attachment limit." });
+    }
+
+    // 200 MiB file on a 2 GiB server: null connection retries instead of bouncing out of the outbox.
+    expect(
+      resolveThreadOutboxDispatchStep({
+        deliveryAction: "send",
+        environmentId: envId,
+        fileAttachments: [{ name: "bundle.zip", sizeBytes: 200 * 1024 * 1024 }],
+        serverConfig: { maxFileUploadBytes: TWO_GIB },
+        connection: null,
+      }),
+    ).toEqual({ step: "retry" });
+    // <= 50 MiB proceeds even when connection is null.
+    expect(
+      resolveThreadOutboxDispatchStep({
+        deliveryAction: "send",
+        environmentId: envId,
+        fileAttachments: [{ name: "small.zip", sizeBytes: 10 * 1024 * 1024 }],
+        serverConfig: { maxFileUploadBytes: TWO_GIB },
+        connection: null,
+      }),
+    ).toEqual({ step: "send" });
+    // > 2 GiB restores immediately even when connection is null.
+    expect(
+      resolveThreadOutboxDispatchStep({
+        deliveryAction: "send",
+        environmentId: envId,
+        fileAttachments: [{ name: "huge.bin", sizeBytes: TWO_GIB + 1 }],
+        serverConfig: { maxFileUploadBytes: TWO_GIB },
+        connection: null,
+      }),
+    ).toEqual({ step: "restore", reason: "'huge.bin' exceeds the 2048 MB attachment limit." });
+
+    // Direct loopback and tailscalePeer MagicDNS send exact 2^31; non-direct clamps to 50 MiB.
+    expect(
+      resolveThreadOutboxDispatchStep({
+        deliveryAction: "send",
+        environmentId: envId,
+        fileAttachments: [{ name: "exact.bin", sizeBytes: TWO_GIB }],
+        serverConfig: { maxFileUploadBytes: TWO_GIB },
+        connection: directConnection,
+      }),
+    ).toEqual({ step: "send" });
+    expect(
+      resolveThreadOutboxDispatchStep({
+        deliveryAction: "send",
+        environmentId: envId,
+        fileAttachments: [{ name: "bundle.zip", sizeBytes: 200 * 1024 * 1024 }],
+        serverConfig: { maxFileUploadBytes: TWO_GIB, tailscalePeer: true },
+        connection: magicDnsConnection,
+      }),
+    ).toEqual({ step: "send" });
+    expect(
+      resolveThreadOutboxDispatchStep({
+        deliveryAction: "send",
+        environmentId: envId,
+        fileAttachments: [{ name: "bundle.zip", sizeBytes: 200 * 1024 * 1024 }],
+        serverConfig: { maxFileUploadBytes: TWO_GIB },
+        connection: nonDirectConnection,
+      }),
+    ).toEqual({ step: "restore", reason: "'bundle.zip' exceeds the 50 MB attachment limit." });
+
+    // Already uploaded to the same environment skips route-downgrade rejection.
+    expect(
+      resolveThreadOutboxDispatchStep({
+        deliveryAction: "send",
+        environmentId: envId,
+        fileAttachments: [
+          {
+            name: "bundle.zip",
+            sizeBytes: 200 * 1024 * 1024,
+            uploadedAttachmentId: "uploaded-1",
+            uploadEnvironmentId: envId,
+          },
+        ],
+        serverConfig: { maxFileUploadBytes: TWO_GIB },
+        connection: nonDirectConnection,
+      }),
+    ).toEqual({ step: "send" });
+  });
+
   it("only removes a missing-thread message after shell synchronization is live", () => {
     expect(
       resolveThreadOutboxDeliveryAction({

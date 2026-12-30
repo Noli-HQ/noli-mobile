@@ -27,6 +27,13 @@ export interface NativeStatusSnapshot {
 
 export type NetworkAvailability = "available" | "unavailable" | "unknown";
 
+export type LanPermissionState = "granted" | "denied" | "undetermined" | "unavailable";
+
+export interface NativeLanPermissionEvent {
+  readonly status: LanPermissionState;
+  readonly canAskAgain?: boolean;
+}
+
 export interface NativeDiagnostics {
   readonly opens: number;
   /** Whether a node handle is held. */
@@ -54,6 +61,14 @@ export interface NativeDiagnostics {
   readonly forwarding: number;
   /** The transport's epoch: it moves at every background and foreground. Decimal u64. */
   readonly epoch: string;
+  /** Platform local-network permission state for LAN mDNS discovery, when known. */
+  readonly lanPermission?: LanPermissionState;
+  /** Whether the user can be prompted again for local-network permission on this platform. */
+  readonly lanPermissionCanAskAgain?: boolean;
+  /** Whether the OS + targetSdk require an explicit runtime local-network permission prompt (Android 17+ targeting API 37+). */
+  readonly lanPermissionRequired?: boolean;
+  /** Whether native LAN discovery (NWBrowser / NsdManager) is currently running. */
+  readonly lanDiscoveryActive?: boolean;
 }
 
 /** What a listener does with an accepted connection. */
@@ -103,6 +118,10 @@ export interface NoliMeshNativeModule {
   start(): Promise<NativeStartInfo>;
   enable(): Promise<void>;
   login(): Promise<void>;
+  setControlServer(controlUrl: string): Promise<void>;
+  tailscaleSignOut(): Promise<void>;
+  enableWithAuthKey(authKey: string): Promise<void>;
+  setLanEnabled(enabled: boolean): Promise<void>;
   disconnect(): Promise<void>;
   /** Resolves with the first snapshot newer than `afterSeq` ("0" for the current one). */
   nextStatus(afterSeq: string): Promise<NativeStatusSnapshot>;
@@ -110,6 +129,7 @@ export interface NoliMeshNativeModule {
 
   // Mesh Core pairing (C ABI). JSON as in noli_mesh.h status `pairings`.
   discover(): Promise<void>;
+  discoverLan(): Promise<void>;
   pairStart(peerId: string): Promise<string>;
   pairConfirm(requestId: string): Promise<void>;
   pairCancel(requestId: string): Promise<void>;
@@ -143,5 +163,9 @@ export interface NoliMeshNativeModule {
   addListener(
     event: "lifecycle",
     listener: (event: NativeLifecycleEvent) => void,
+  ): { remove(): void };
+  addListener(
+    event: "lanPermissionChanged",
+    listener: (event: NativeLanPermissionEvent) => void,
   ): { remove(): void };
 }

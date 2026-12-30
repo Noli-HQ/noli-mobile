@@ -80,7 +80,7 @@ export function ScanPanel(props: {
           <View className="flex-row items-center gap-3 px-1 py-4">
             <AppActivityIndicator />
             <Text textRole="body" className="text-foreground">
-              {gt`Looking for that machine on your tailnet…`}
+              {gt`Looking for that machine on this network or your tailnet…`}
             </Text>
           </View>
           <View className="flex-row flex-wrap gap-3">{back}</View>
@@ -98,7 +98,7 @@ export function ScanPanel(props: {
       {state.kind === "looking" && match?.kind === "notFound" ? (
         <View className="gap-3">
           <Notice
-            message={gt`That machine isn't on your tailnet right now. Noli must be running on it with Noli Mesh on, and your tailnet must let this device reach it.`}
+            message={gt`That machine wasn't found right now. Noli must be running on it with Noli Mesh on, and reachable on this network or your tailnet.`}
           />
           <View className="flex-row flex-wrap gap-3">
             <Button

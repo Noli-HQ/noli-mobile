@@ -1,15 +1,15 @@
 {
-  "mobile_c_abi": 2,
+  "mobile_c_abi": 3,
   "platforms": {
     "android": {
       "archive": {
         "filename": "noli-mesh-android.tar.gz",
-        "sha256": "c43e09698a3f30c1373388665cab7ce4d3f69b561a01388f8d8b569772e8f1bf",
-        "size": 14403311
+        "sha256": "bcb33f00ca5f7107e0102fcf10fc5eb09156fd8ceca247729e34bb9fcb1529f1",
+        "size": 14672258
       },
       "manifest": {
         "filename": "manifest-android.json",
-        "sha256": "954f4574f59e2f0f9d95064fd21c9590b606f3574ab596fe6a1ba9e5a00f1953",
+        "sha256": "cebb853e41d3d7abb42990eba51d4b93835888585fd2b162b9bd564792bcc65d",
         "size": 19196
       },
       "targets": ["android-arm64-v8a", "android-x86_64"]
@@ -17,20 +17,20 @@
     "ios": {
       "archive": {
         "filename": "noli-mesh-ios.tar.gz",
-        "sha256": "6f23abc081797136bda705c1ad1c9af866fbbe809be1474174402a90e8d9c7a0",
-        "size": 15366561
+        "sha256": "8ac0718a1b8f486c6fa7d4689b984a92f488270eab7b1570845f12ea077e7260",
+        "size": 15653285
       },
       "manifest": {
         "filename": "manifest-ios.json",
-        "sha256": "4baf7d22e9dc30cef4f3d889173840f0bc4e3e588998214702d1a3d02a31f1fb",
+        "sha256": "79e449b7d92cb6c0d3c0b738c6777a19c6ad3e08d2650e0db48b54b936f7f332",
         "size": 19420
       },
       "targets": ["ios-arm64", "ios-arm64-simulator"]
     }
   },
-  "registry": "https://github.com/Noli-HQ/noli-mesh-core/releases/download/v0.2.3",
+  "registry": "https://github.com/Noli-HQ/noli-mesh-core/releases/download/v0.2.5",
   "schema_version": 1,
-  "source_commit": "9c66500df3084131dfa2f18617a31c1943f48f2e",
-  "tag": "v0.2.3",
-  "version": "0.2.3"
+  "source_commit": "686aa66dd48e7f2e5f58dd7791d86e4c05803cad",
+  "tag": "v0.2.5",
+  "version": "0.2.5"
 }

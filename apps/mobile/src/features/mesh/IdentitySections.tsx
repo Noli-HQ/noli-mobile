@@ -74,13 +74,17 @@ export function IdentitySection(props: {
   return (
     <SettingsSection
       title={gt`Identity`}
-      footer={gt`Lost this device? On each machine, revoke it in Noli › Settings › Environments › Noli Mesh, then remove it in the Tailscale admin console. A device that is offline can't be erased from here.`}
+      footer={gt`Lost this device? On each machine, revoke it in Noli › Settings › Environments › Noli Mesh, and remove it from your remote access server if you signed in. A device that is offline can't be erased from here.`}
     >
       {status?.instance_id ? (
         <ListRowLayout
           icon={THIS_DEVICE_SYMBOL}
           label={gt`This device's ID`}
-          description={status.instance_id}
+          meta={
+            <Text selectable textRole="caption" className="font-mono text-foreground-muted">
+              {status.instance_id}
+            </Text>
+          }
         />
       ) : null}
       <ListActionRow

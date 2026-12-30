@@ -37,6 +37,19 @@ const status = (overrides: Partial<NodeStatus>): NodeStatus => ({
   servers: [],
   controllers: [],
   pairings: [],
+  tailscale: {
+    enabled: overrides.enabled ?? true,
+    state:
+      overrides.state === "suspended_unrecognized" ? "disabled" : (overrides.state ?? "online"),
+    control_url: "",
+    auth_url: overrides.auth_url ?? null,
+    error: overrides.error ?? null,
+  },
+  lan: {
+    enabled: false,
+    state: "disabled",
+    error: null,
+  },
   ...overrides,
 });
 

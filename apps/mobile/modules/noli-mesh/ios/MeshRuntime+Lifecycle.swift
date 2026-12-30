@@ -17,6 +17,7 @@ extension MeshRuntime {
             self.worker.async {
                 self.reportNetwork()
                 self.announceNetwork()
+                self.handleNetworkChangeForLanOnWorker()
             }
         }
         monitor.start(queue: DispatchQueue(label: "codes.noli.mobile.mesh.path", qos: .utility))
@@ -129,6 +130,7 @@ extension MeshRuntime {
         lock.withLock { lifecycle = "suspending" }
         worker.async {
             let current = self.lock.withLock { self.handle }
+            self.stopLanDiscoveryOnWorker(clearCore: current != 0, handle: current)
             if current != 0 {
                 // At least a moment: the core keeps stopping past it either way.
                 let timeout = UInt32(max(1, min(Double(Self.suspendTimeoutMs), deadline.timeIntervalSinceNow * 1000)))
@@ -168,6 +170,9 @@ extension MeshRuntime {
             if current != 0 {
                 try? MeshCore.resume(current)
                 self.lock.withLock { self.suspendedHandle = 0 }
+                self.lanPathDebounceWork?.cancel()
+                self.lanPathDebounceWork = nil
+                self.reconcileLanDiscoveryOnWorker()
             }
             guard let (epoch, listeners) = self.transport.enterForeground(rebind: true, requestedAt: requestedAt) else {
                 return
@@ -178,6 +183,109 @@ extension MeshRuntime {
 
     func observeLifecycleEvents(view: Int, _ listener: @escaping (LifecycleEvent) -> Void) {
         lock.withLock { if liveViews.contains(view) { lifecycleListeners[view] = listener } }
+    }
+
+    func observeLanPermission(view: Int, _ listener: @escaping (String, Bool) -> Void) {
+        lock.withLock { if liveViews.contains(view) { lanPermissionListeners[view] = listener } }
+    }
+
+    // MARK: - Foreground opt-in LAN discovery lifecycle (worker only)
+
+    func reconcileLanDiscoveryOnWorker() {
+        let (current, shouldRun, isActive, pathEpoch) = lock.withLock {
+            let shouldRun = handle != 0 && lanDesired && lifecycle == "foreground"
+            return (handle, shouldRun, lanDiscoveryActive, lanPathEpoch)
+        }
+        if shouldRun {
+            // Respect an active 250 ms path-change debounce so status updates from
+            // setLanPeers("[]") do not immediately restart browsing mid-transition.
+            guard !isActive, lanPathDebounceWork == nil else { return }
+            let browser = ensureLanDiscoveryOnWorker()
+            let sessionGen: UInt64 = lock.withLock {
+                lanSessionGen &+= 1
+                lanDiscoveryActive = true
+                return lanSessionGen
+            }
+            browser.start(sessionGen: sessionGen, pathEpoch: pathEpoch)
+        } else if isActive {
+            stopLanDiscoveryOnWorker(clearCore: current != 0, handle: current)
+        }
+    }
+
+    func stopLanDiscoveryOnWorker(clearCore: Bool, handle: UInt64) {
+        lanPathDebounceWork?.cancel()
+        lanPathDebounceWork = nil
+        let wasActive = lock.withLock {
+            let active = lanDiscoveryActive
+            lanDiscoveryActive = false
+            lanSessionGen &+= 1
+            return active
+        }
+        if wasActive, let browser = lanDiscovery {
+            browser.stop(clearSnapshot: false)
+        }
+        if clearCore && handle != 0 {
+            try? MeshCore.setLanPeers(handle, json: "[]")
+        }
+    }
+
+    private func handleNetworkChangeForLanOnWorker() {
+        let (current, desired) = lock.withLock {
+            lanPathEpoch &+= 1
+            return (handle, lanDesired)
+        }
+        stopLanDiscoveryOnWorker(clearCore: current != 0, handle: current)
+        guard desired else { return }
+        let work = DispatchWorkItem { [weak self] in
+            self?.lanPathDebounceWork = nil
+            self?.reconcileLanDiscoveryOnWorker()
+        }
+        lanPathDebounceWork = work
+        worker.asyncAfter(deadline: .now() + 0.25, execute: work)
+    }
+
+    private func ensureLanDiscoveryOnWorker() -> LanDiscovery {
+        if let existing = lanDiscovery { return existing }
+        let created = LanDiscovery(
+            onSnapshot: { [weak self] sessionGen, pathEpoch, json in
+                guard let self else { return }
+                self.worker.async {
+                    let (current, active, currentSessionGen, currentPathEpoch) = self.lock.withLock {
+                        (self.handle, self.lanDiscoveryActive, self.lanSessionGen, self.lanPathEpoch)
+                    }
+                    guard current != 0,
+                          active,
+                          sessionGen == currentSessionGen,
+                          pathEpoch == currentPathEpoch
+                    else { return }
+                    try? MeshCore.setLanPeers(current, json: json)
+                }
+            },
+            onPermission: { [weak self] status, canAskAgain in
+                guard let self else { return }
+                let listeners: [(String, Bool) -> Void] = self.lock.withLock {
+                    guard self.lanPermission != status || self.lanPermissionCanAskAgain != canAskAgain else {
+                        return []
+                    }
+                    self.lanPermission = status
+                    self.lanPermissionCanAskAgain = canAskAgain
+                    return Array(self.lanPermissionListeners.values)
+                }
+                for listener in listeners { listener(status, canAskAgain) }
+            },
+            onDiscoveryStopped: { [weak self] sessionGen in
+                guard let self else { return }
+                self.worker.async {
+                    self.lock.withLock {
+                        if self.lanSessionGen == sessionGen {
+                            self.lanDiscoveryActive = false
+                        }
+                    }
+                }
+            }
+        )
+        lanDiscovery = created
+        return created
     }
 
     /// Where the app is as the transport sees it, for a JavaScript runtime that starts (or reloads) late.

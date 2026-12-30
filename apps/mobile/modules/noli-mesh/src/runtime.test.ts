@@ -17,6 +17,18 @@ const status = (state: string) =>
     servers: [],
     controllers: [],
     pairings: [],
+    tailscale: {
+      enabled: state !== "disabled",
+      state,
+      control_url: "",
+      auth_url: null,
+      error: null,
+    },
+    lan: {
+      enabled: false,
+      state: "disabled",
+      error: null,
+    },
   });
 
 interface Pending {
@@ -44,14 +56,19 @@ function fakeNative() {
     start: vi.fn(async () => {
       const opened = !started;
       started = true;
-      return { abiVersion: 2, opens: 1, opened, forwardedDial: true };
+      return { abiVersion: 3, opens: 1, opened, forwardedDial: true };
     }),
     enable: vi.fn(async () => undefined),
     login: vi.fn(async () => {
       throw Object.assign(new Error("Not valid now"), { code: "state" });
     }),
+    setControlServer: vi.fn(async () => undefined),
+    tailscaleSignOut: vi.fn(async () => undefined),
+    enableWithAuthKey: vi.fn(async () => undefined),
+    setLanEnabled: vi.fn(async () => undefined),
     disconnect: vi.fn(async () => undefined),
     discover: vi.fn(async () => undefined),
+    discoverLan: vi.fn(async () => undefined),
     pairStart: vi.fn(async () => "{}"),
     pairConfirm: vi.fn(async () => undefined),
     pairCancel: vi.fn(async () => undefined),
@@ -349,5 +366,33 @@ describe("createRuntimeClient", () => {
     expect(client.latest()).toBeNull();
     vi.mocked(fake.native.status).mockResolvedValueOnce("{");
     await expect(client.status()).rejects.toBeInstanceOf(TypeError);
+  });
+
+  it("validates control URLs and pre-auth keys before calling native ABI 3 methods", async () => {
+    const fake = fakeNative();
+    const client = createRuntimeClient(fake.native);
+    await client.setControlServer("https://HeadScale.Example.COM:443/");
+    expect(fake.native.setControlServer).toHaveBeenCalledWith("https://headscale.example.com");
+    await client.setControlServer("https://controlplane.tailscale.com/");
+    expect(fake.native.setControlServer).toHaveBeenCalledWith("");
+    await expect(client.setControlServer("http://127.0.0.1:8080")).rejects.toMatchObject({
+      code: "invalid_argument",
+    });
+
+    await client.enableWithAuthKey("tskey-auth-secret123");
+    expect(fake.native.enableWithAuthKey).toHaveBeenCalledWith("tskey-auth-secret123");
+    await expect(client.enableWithAuthKey("tskey-client-oauth123")).rejects.toMatchObject({
+      code: "invalid_argument",
+    });
+    await expect(client.enableWithAuthKey("")).rejects.toMatchObject({
+      code: "invalid_argument",
+    });
+
+    await client.setLanEnabled(true);
+    expect(fake.native.setLanEnabled).toHaveBeenCalledWith(true);
+    await client.discoverLan();
+    expect(fake.native.discoverLan).toHaveBeenCalledTimes(1);
+    await client.tailscaleSignOut();
+    expect(fake.native.tailscaleSignOut).toHaveBeenCalledTimes(1);
   });
 });

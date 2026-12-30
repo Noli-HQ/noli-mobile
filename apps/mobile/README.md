@@ -33,9 +33,11 @@ keystore. For one that is only checked or run on an emulator, make a throwaway k
 repository root: `eval "$(.github/scripts/throwaway-keystore.sh)"`. It can't update an install
 signed with the project key.
 
-Only the development variant (`APP_VARIANT=development`, as `pnpm ios:dev` and `pnpm android:dev`
-set it) declares the dev launcher's Bonjour service on iOS. A Debug build of the preview or
-production variant can't find Metro on the network by itself: enter Metro's URL in its launcher.
+All variants declare `_noli-mesh._tcp` in `NSBonjourServices` on iOS for opt-in local-network
+discovery; only the development variant (`APP_VARIANT=development`, as `pnpm ios:dev` and
+`pnpm android:dev` set it) also declares the dev launcher's `_expo._tcp` Bonjour service. A Debug
+build of the preview or production variant can't find Metro on the network by itself: enter Metro's
+URL in its launcher.
 
 ## Checks
 

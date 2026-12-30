@@ -26,6 +26,10 @@ import {
   type ComposerDraftInsertion,
 } from "./use-composer-drafts";
 import { startComposerDraftOperation } from "./composerDraftOperations";
+import {
+  pickerFileAttachmentUploadBytes,
+  type UploadRouteConnection,
+} from "../lib/fileAttachmentUploadLimit";
 import type { AttachPreviewFile } from "../lib/mediaActionsSource";
 
 export type NativeImagePaste = (
@@ -40,12 +44,14 @@ function commitImmediately(insert: () => number) {
 export function useComposerAttachmentActions(props: {
   readonly draftKey: string | null;
   readonly serverConfig: ServerConfig | null | undefined;
+  readonly connection: UploadRouteConnection | null;
   readonly locked?: boolean;
   /** A queued message being edited keeps its attachments outside the draft. */
   readonly existingAttachmentNames?: ReadonlyArray<string>;
 }) {
   const reservedNames = useRef(new Map<string, Set<string>>());
   const capabilities = props.serverConfig?.environment.capabilities;
+  const maxFileBytes = pickerFileAttachmentUploadBytes(capabilities, props.connection);
   const append = async (
     key: string,
     signal: AbortSignal,
@@ -95,7 +101,7 @@ export function useComposerAttachmentActions(props: {
       const result = await pickComposerMedia({
         existingCount: countComposerDraftAttachmentsAfterSelection(key, insertion),
         source,
-        maxVideoBytes: capabilities?.fileAttachments?.maxUploadBytes,
+        maxVideoBytes: maxFileBytes,
       });
       report(
         m(msg("Could not attach photo or video")),
@@ -107,8 +113,7 @@ export function useComposerAttachmentActions(props: {
   const onPickDraftFiles = async () => {
     const key = props.draftKey;
     if (!key || props.locked) return;
-    const maxBytes = capabilities?.fileAttachments?.maxUploadBytes;
-    if (maxBytes === undefined) {
+    if (maxFileBytes === undefined) {
       Dialog.alert(
         m(msg("Could not attach file")),
         m(msg("This server does not support file attachments.")),
@@ -119,7 +124,7 @@ export function useComposerAttachmentActions(props: {
     await withDraftOperation(key, async (signal) => {
       const result = await pickComposerFiles({
         existingCount: countComposerDraftAttachmentsAfterSelection(key, insertion),
-        maxBytes,
+        maxBytes: maxFileBytes,
       });
       report(
         m(msg("Could not attach file")),
@@ -153,7 +158,6 @@ export function useComposerAttachmentActions(props: {
   const onAttachPreviewFile: AttachPreviewFile = async (loadFile) => {
     const key = props.draftKey;
     if (!key || props.locked) return;
-    const maxBytes = capabilities?.fileAttachments?.maxUploadBytes;
     const insertion = captureComposerDraftInsertion(key);
     await withDraftOperation(key, async (signal) => {
       const file = await loadFile(signal);
@@ -164,7 +168,7 @@ export function useComposerAttachmentActions(props: {
       }
       if (!file.mimeType.startsWith("image/") && imageMimeType(file) === null) {
         // Videos, PDFs and other files take the file picker's path.
-        if (maxBytes === undefined) {
+        if (maxFileBytes === undefined) {
           file.dispose();
           throw new Error(m(msg("This server does not support file attachments.")));
         }
@@ -173,7 +177,7 @@ export function useComposerAttachmentActions(props: {
           name: file.name,
           mimeType: file.mimeType || "application/octet-stream",
           sizeBytes: null,
-          maxBytes: clampFileAttachmentUploadBytes(maxBytes),
+          maxBytes: maxFileBytes,
         }).finally(file.dispose);
         const rejected = await append(key, signal, [attachment], insertion);
         if (rejected) await removePersistedComposerAttachmentFile(attachment.fileUri);

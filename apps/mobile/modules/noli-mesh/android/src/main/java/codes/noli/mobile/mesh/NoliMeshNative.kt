@@ -27,7 +27,7 @@ internal object NoliMeshNative {
   /** The `mobile_c_abi` of the `noli_mesh.h` the shim was compiled against; the library must match it. */
   @JvmStatic external fun headerAbiVersion(): Int
 
-  /** Whether the shim links `noli_mesh_dial_forwarded` (mobile_c_abi 2). */
+  /** Whether the shim links `noli_mesh_dial_forwarded` (mobile_c_abi 2+). */
   @JvmStatic external fun forwardedDialAvailable(): Boolean
 
   /** Returns the new handle; the bridge stays referenced until [close] returns. */
@@ -42,6 +42,31 @@ internal object NoliMeshNative {
   @JvmStatic external fun enable(handle: Long)
 
   @JvmStatic external fun login(handle: Long)
+
+  @JvmStatic external fun setControlServer(
+    handle: Long,
+    controlUrl: ByteArray
+  )
+
+  @JvmStatic external fun tailscaleSignOut(handle: Long)
+
+  /** Enrolls with a one-shot pre-auth key; the JNI shim zeroes [authKey] before returning. */
+  @JvmStatic external fun enableWithAuthKey(
+    handle: Long,
+    authKey: ByteArray
+  )
+
+  @JvmStatic external fun setLanEnabled(
+    handle: Long,
+    enabled: Boolean
+  )
+
+  @JvmStatic external fun setLanPeers(
+    handle: Long,
+    peersJson: ByteArray
+  )
+
+  @JvmStatic external fun discoverLan(handle: Long)
 
   @JvmStatic external fun disconnect(handle: Long)
 

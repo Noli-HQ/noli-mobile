@@ -1,11 +1,15 @@
 import { EnvironmentId, type ServerConfig } from "@noli/contracts";
-import { clampFileAttachmentUploadBytes } from "@noli/client-runtime/state/attachments";
+import { fileAttachmentTooLargeMessage } from "@noli/client-runtime/state/attachments";
 import type { AttachmentUploadStatus } from "@noli/client-runtime/state/attachment-uploads";
 import { msg } from "gt-react-native";
 import { m, type MessageResolver } from "../i18n/messages";
 
 import { parseLegacyNewTaskDraftKey } from "../state/new-task-draft-key";
 import type { DraftComposerAttachment } from "./composerImages";
+import {
+  resolveFileAttachmentUploadLimit,
+  type UploadRouteConnection,
+} from "./fileAttachmentUploadLimit";
 
 export interface ComposerAttachmentUploadRequest {
   readonly environmentId: EnvironmentId;
@@ -62,18 +66,33 @@ type UploadServerConfig = {
   };
 };
 
+function isAlreadyUploadedToEnvironment(
+  attachment: DraftComposerAttachment,
+  environmentId: EnvironmentId,
+): boolean {
+  return (
+    attachment.uploadedAttachmentId !== undefined &&
+    attachment.uploadEnvironmentId === environmentId
+  );
+}
+
 export function canUploadComposerAttachment(
   attachment: DraftComposerAttachment,
   config: UploadServerConfig | null | undefined,
+  connection: UploadRouteConnection | null,
 ): boolean {
   const capabilities = config?.environment.capabilities;
-  return (
-    capabilities !== undefined &&
-    (attachment.type === "image" ||
-      (capabilities.fileAttachments !== undefined &&
-        attachment.sizeBytes <=
-          clampFileAttachmentUploadBytes(capabilities.fileAttachments.maxUploadBytes)))
-  );
+  if (capabilities === undefined) return false;
+  if (attachment.type === "image") return true;
+  const limit = resolveFileAttachmentUploadLimit(capabilities, connection);
+  switch (limit.status) {
+    case "unsupported":
+      return false;
+    case "unknown-route":
+      return attachment.sizeBytes <= limit.baseMaxBytes;
+    case "ready":
+      return attachment.sizeBytes <= limit.maxBytes;
+  }
 }
 
 /** Render callers pass `useMessages()` so the reason follows a language switch. */
@@ -83,15 +102,38 @@ export function composerAttachmentUploadBlockReason(
     readonly attachments: ReadonlyArray<DraftComposerAttachment>;
     readonly connected: boolean;
     readonly serverConfig: UploadServerConfig | null;
+    readonly connection: UploadRouteConnection | null;
     readonly states: Readonly<Record<string, ComposerAttachmentUploadState>>;
   },
   resolve: MessageResolver = m,
 ): string | null {
   if (!input.connected) return null;
   for (const attachment of input.attachments) {
-    if (!canUploadComposerAttachment(attachment, input.serverConfig)) continue;
-    const state = input.states[composerAttachmentUploadKey(input.environmentId, attachment.id)];
-    if (state?.status === "failed") return resolve(msg("Retry or remove the failed attachment"));
+    if (canUploadComposerAttachment(attachment, input.serverConfig, input.connection)) {
+      const state = input.states[composerAttachmentUploadKey(input.environmentId, attachment.id)];
+      if (state?.status === "failed") return resolve(msg("Retry or remove the failed attachment"));
+      continue;
+    }
+    if (
+      attachment.type !== "file" ||
+      input.serverConfig === null ||
+      isAlreadyUploadedToEnvironment(attachment, input.environmentId)
+    ) {
+      continue;
+    }
+    const limit = resolveFileAttachmentUploadLimit(
+      input.serverConfig.environment.capabilities,
+      input.connection,
+    );
+    if (limit.status === "unsupported") {
+      return resolve(msg("This server does not support file attachments."));
+    }
+    if (limit.status === "unknown-route" && attachment.sizeBytes > limit.advertisedMaxBytes) {
+      return fileAttachmentTooLargeMessage(attachment.name, limit.advertisedMaxBytes, resolve);
+    }
+    if (limit.status === "ready" && attachment.sizeBytes > limit.maxBytes) {
+      return fileAttachmentTooLargeMessage(attachment.name, limit.maxBytes, resolve);
+    }
   }
   return null;
 }
@@ -100,11 +142,29 @@ export function composerAttachmentsStillUploading(input: {
   readonly environmentId: EnvironmentId;
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly serverConfig: UploadServerConfig | null;
+  readonly connection: UploadRouteConnection | null;
   readonly states: Readonly<Record<string, ComposerAttachmentUploadState>>;
 }): boolean {
   return input.attachments.some((attachment) => {
-    if (!canUploadComposerAttachment(attachment, input.serverConfig)) return false;
-    const state = input.states[composerAttachmentUploadKey(input.environmentId, attachment.id)];
-    return state?.status !== "ready" && state?.status !== "failed";
+    if (canUploadComposerAttachment(attachment, input.serverConfig, input.connection)) {
+      const state = input.states[composerAttachmentUploadKey(input.environmentId, attachment.id)];
+      return state?.status !== "ready" && state?.status !== "failed";
+    }
+    if (
+      attachment.type !== "file" ||
+      input.serverConfig === null ||
+      isAlreadyUploadedToEnvironment(attachment, input.environmentId)
+    ) {
+      return false;
+    }
+    const limit = resolveFileAttachmentUploadLimit(
+      input.serverConfig.environment.capabilities,
+      input.connection,
+    );
+    return (
+      limit.status === "unknown-route" &&
+      attachment.sizeBytes > limit.baseMaxBytes &&
+      attachment.sizeBytes <= limit.advertisedMaxBytes
+    );
   });
 }

@@ -55,21 +55,31 @@ export function displayFilter(
     streams.tcp.length === 0 ? null : `tcp.stream in {${set(streams.tcp)}}`,
     streams.udp.length === 0 ? null : `udp.stream in {${set(streams.udp)}}`,
     `frame.darwin.process_info.pname in {"ping", "ping6", "dig"}`,
-    // Answers the Mac's resolver gives, not other devices' mDNS, which the gate never uses.
+    // Retain locally mediated multicast _noli-mesh._tcp Bonjour queries from mDNSResponder while
+    // dropping unrelated macOS mDNS chatter, plus regular resolver answers.
+    '(frame.darwin.process_info.pname == "mDNSResponder" && udp.dstport == 5353 && (ip.dst == 224.0.0.251 || ipv6.dst == ff02::fb) && dns.flags.response == 0 && dns.qry.name matches "(?i)_noli-mesh\\\\._tcp")',
     "(dns.flags.response == 1 && !mdns)",
   ]
     .filter((clause) => clause !== null)
     .join(" || ");
 }
 
-const tshark = (pcap: string, filter: string, fields: ReadonlyArray<string>) =>
+const tshark = (
+  pcap: string,
+  filter: string,
+  fields: ReadonlyArray<string>,
+  extraTlsPorts: ReadonlyArray<number> = [],
+) =>
   NodeChildProcess.spawnSync(
     TSHARK,
     [
       "-n",
       "-r",
       pcap,
-      ...TLS_PORTS.flatMap((port) => ["-d", `tcp.port==${port},tls`]),
+      ...[...new Set([...TLS_PORTS, ...extraTlsPorts])].flatMap((port) => [
+        "-d",
+        `tcp.port==${port},tls`,
+      ]),
       "-Y",
       filter,
       "-T",
@@ -94,18 +104,26 @@ export function analyze(
   processes: ReadonlyArray<Process>,
   host: Host,
   allowlistPath = ALLOWLIST,
+  options: {
+    readonly allowlist?: import("../../../../scripts/lib/outbound-allowlist.ts").OutboundAllowlist;
+    readonly extraTlsPorts?: ReadonlyArray<number>;
+  } = {},
 ): Verdict {
-  const { allowlist, problems } = readAllowlist(NodeFS.readFileSync(allowlistPath, "utf8"));
-  if (allowlist === null) {
+  const resolved =
+    options.allowlist !== undefined
+      ? { allowlist: options.allowlist, problems: [] as string[] }
+      : readAllowlist(NodeFS.readFileSync(allowlistPath, "utf8"));
+  if (resolved.allowlist === null) {
     return {
-      failures: problems.map((problem) => `the allowlist: ${problem}`),
+      failures: resolved.problems.map((problem) => `the allowlist: ${problem}`),
       phases: [],
       review: [],
     };
   }
+  const extraTlsPorts = options.extraTlsPorts ?? [];
   const pids = processes.map((process) => process.pid);
   // First, every connection the simulator's processes touched.
-  const touched = tshark(pcap, processFilter(pids), ["tcp.stream", "udp.stream"]);
+  const touched = tshark(pcap, processFilter(pids), ["tcp.stream", "udp.stream"], extraTlsPorts);
   const first = failed(touched);
   if (first !== null) {
     return { failures: [`tshark could not read the capture: ${first}`], phases: [], review: [] };
@@ -121,6 +139,7 @@ export function analyze(
     pcap,
     displayFilter(pids, { tcp: [...streams.tcp], udp: [...streams.udp] }, processes),
     PKTAP_FIELDS,
+    extraTlsPorts,
   );
   const second = failed(rows);
   if (second !== null) {
@@ -129,7 +148,7 @@ export function analyze(
   const network = macNetwork(host);
   return judge(
     pktapPacketsFrom(rows.stdout, processes, network),
-    forPlatform(allowlist, "ios"),
+    options.allowlist !== undefined ? resolved.allowlist : forPlatform(resolved.allowlist, "ios"),
     network,
   );
 }
@@ -141,8 +160,12 @@ export function analyzeAndReport(
   host: Host,
   report: string,
   allowlistPath = ALLOWLIST,
+  options: {
+    readonly allowlist?: import("../../../../scripts/lib/outbound-allowlist.ts").OutboundAllowlist;
+    readonly extraTlsPorts?: ReadonlyArray<number>;
+  } = {},
 ): number {
-  const verdict = analyze(pcap, processes, host, allowlistPath);
+  const verdict = analyze(pcap, processes, host, allowlistPath, options);
   const text = formatReport(verdict);
   NodeFS.writeFileSync(report, text);
   console.log(text);

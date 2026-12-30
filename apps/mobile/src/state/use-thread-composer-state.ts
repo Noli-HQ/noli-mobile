@@ -2,9 +2,10 @@ import { isRetiredAutoModel } from "../lib/retiredAutoModel";
 import { useComposerAttachmentActions } from "./use-composer-attachment-actions";
 import { errorDisplayMessage } from "@noli/client-runtime/errors";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Dialog from "../components/ui/Dialog";
 import { AuthOrchestrationOperateScope } from "@noli/contracts";
-import { readEnvironmentScope } from "./session";
+import { environmentSession, readEnvironmentScope, usePreparedConnection } from "./session";
 import { useAtomValue } from "@effect/atom-react";
 import { compactBeforeSendTokens } from "@noli/client-runtime/state/context-window";
 import { threadRuntimeIsActive } from "@noli/client-runtime/state/shell";
@@ -719,12 +720,18 @@ export function useThreadComposerState(input: {
     const thread = selectedThreadShell;
     const text = trimMessageText(draft.text);
     const attachments = draft.attachments;
+    const sendConnection = Option.getOrNull(
+      appAtomRegistry.get(
+        environmentSession.preparedConnectionValueAtom(selectedThreadShell.environmentId),
+      ),
+    );
     if (
       composerAttachmentUploadBlockReason({
         environmentId: selectedThreadShell.environmentId,
         attachments,
         connected: selectedEnvironmentRuntime?.connectionState === "connected",
         serverConfig: selectedEnvironmentRuntime?.serverConfig ?? null,
+        connection: sendConnection,
         states: appAtomRegistry.get(composerAttachmentUploadsAtom),
       }) !== null
     )
@@ -1106,6 +1113,9 @@ export function useThreadComposerState(input: {
     setComposerDraftText(threadKey, value);
   };
 
+  const selectedPreparedConnection = Option.getOrNull(
+    usePreparedConnection(selectedThreadShell?.environmentId ?? null),
+  );
   const {
     onPickDraftMedia,
     onPickDraftFiles,
@@ -1115,6 +1125,7 @@ export function useThreadComposerState(input: {
   } = useComposerAttachmentActions({
     draftKey: selectedThreadShell ? activeComposerDraftKey(selectedThreadShell) : null,
     serverConfig: selectedEnvironmentRuntime?.serverConfig,
+    connection: selectedPreparedConnection,
     existingAttachmentNames: queuedRunEdit?.existingAttachments.map(({ name }) => name),
   });
 

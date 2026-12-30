@@ -79,11 +79,19 @@ class NoliMeshRuntime internal constructor(
   private var lastNetworkError: String? = null
   private var statusThread: Thread? = null
   private var networkReporter: NetworkReporter? = null
+  private var lanDesired = false
+  private var lanDiscoveryActive = false
+  private var lanSessionGen = 0L
+  private var lanPermission = "undetermined"
+  private var lanPermissionCanAskAgain = false
+  private var lastReportedNetworkJson: String? = null
+  private var lanDiscovery: LanDiscovery? = null
 
   /** Each live view's listeners. Guarded by lock. */
   private val networkListeners = HashMap<View, () -> Unit>()
   private val machineListeners = HashMap<View, (MeshMachineEvent) -> Unit>()
   private val lifecycleListeners = HashMap<View, (LifecycleEvent) -> Unit>()
+  private val lanPermissionListeners = HashMap<View, (String, Boolean) -> Unit>()
 
   /** Lifecycle announcements go out in epoch order. */
   private val lifecycleGate = MeshEpochGate()
@@ -240,6 +248,50 @@ class NoliMeshRuntime internal constructor(
         null
       }
 
+    fun setControlServer(
+      controlUrl: String,
+      reply: Reply
+    ) = command(reply) {
+      NoliMeshNative.setControlServer(requireHandle(), controlUrl.utf8())
+      null
+    }
+
+    fun tailscaleSignOut(reply: Reply) =
+      command(reply) {
+        NoliMeshNative.tailscaleSignOut(requireHandle())
+        null
+      }
+
+    fun enableWithAuthKey(
+      authKey: String,
+      reply: Reply
+    ) = command(reply) {
+      val bytes = authKey.utf8()
+      try {
+        NoliMeshNative.enableWithAuthKey(requireHandle(), bytes)
+      } finally {
+        bytes.fill(0)
+      }
+      null
+    }
+
+    fun setLanEnabled(
+      enabled: Boolean,
+      reply: Reply
+    ) = command(reply) {
+      val current = requireHandle()
+      if (!enabled) {
+        synchronized(lock) { lanDesired = false }
+        stopLanDiscoveryOnWorker(clearCore = true, currentHandle = current)
+      }
+      NoliMeshNative.setLanEnabled(current, enabled)
+      if (enabled) {
+        synchronized(lock) { lanDesired = true }
+        reconcileLanDiscoveryOnWorker()
+      }
+      null
+    }
+
     /**
      * Every machine's grant lapses from before the disconnect is queued until
      * after it ran: after the node comes back, each machine needs a fresh
@@ -249,7 +301,10 @@ class NoliMeshRuntime internal constructor(
       if (isDestroyed()) return reply.reject(CANCELLED, "the module was destroyed")
       transport.fence(null)
       command(reply, after = { transport.unfence(null) }) {
-        NoliMeshNative.disconnect(requireHandle())
+        val current = requireHandle()
+        synchronized(lock) { lanDesired = false }
+        stopLanDiscoveryOnWorker(clearCore = true, currentHandle = current)
+        NoliMeshNative.disconnect(current)
         null
       }
     }
@@ -308,6 +363,7 @@ class NoliMeshRuntime internal constructor(
           networkListeners.remove(this)
           machineListeners.remove(this)
           lifecycleListeners.remove(this)
+          lanPermissionListeners.remove(this)
           waiters.filter { it.view === this }.also { waiters.removeAll(it.toSet()) }
         }
       cancelled.forEach { it.reply.reject(CANCELLED, "the module was destroyed") }
@@ -329,6 +385,11 @@ class NoliMeshRuntime internal constructor(
     /** The app went to the background, or came back with its listeners ready. */
     fun onLifecycle(listener: (LifecycleEvent) -> Unit) {
       synchronized(lock) { if (!destroyed) lifecycleListeners[this] = listener }
+    }
+
+    /** Platform local-network permission updates (Android 17+ ACCESS_LOCAL_NETWORK). */
+    fun onLanPermissionChanged(listener: (String, Boolean) -> Unit) {
+      synchronized(lock) { if (!destroyed) lanPermissionListeners[this] = listener }
     }
 
     /** A view whose JavaScript runtime went away changes nothing: not even the shared transport. */
@@ -372,6 +433,28 @@ class NoliMeshRuntime internal constructor(
       fun discover(reply: Reply) =
         command(reply) {
           NoliMeshNative.discover(requireHandle())
+          null
+        }
+
+      /**
+       * Explicitly probes pairing-open (p=1) LAN candidates discovered on the local network.
+       * On API 26–33, refreshes known legacy services first so p=0 -> p=1 TXT changes are pushed
+       * to Mesh Core before the probe runs.
+       */
+      fun discoverLan(reply: Reply) =
+        command(reply) {
+          val current = requireHandle()
+          val (active, discovery, currentGen) =
+            synchronized(lock) { Triple(lanDiscoveryActive, lanDiscovery, lanSessionGen) }
+          if (active && discovery != null) {
+            val refreshed = discovery.refreshForManualDiscovery()
+            if (refreshed != null && refreshed.first == currentGen) {
+              meshCall("refresh lan peers") {
+                NoliMeshNative.setLanPeers(current, refreshed.second.utf8())
+              }
+            }
+          }
+          NoliMeshNative.discoverLan(current)
           null
         }
 
@@ -439,7 +522,10 @@ class NoliMeshRuntime internal constructor(
         if (isDestroyed()) return reply.reject(CANCELLED, "the module was destroyed")
         transport.fence(null)
         command(reply, after = { transport.unfence(null) }) {
-          NoliMeshNative.reset(requireHandle())
+          val current = requireHandle()
+          synchronized(lock) { lanDesired = false }
+          stopLanDiscoveryOnWorker(clearCore = true, currentHandle = current)
+          NoliMeshNative.reset(current)
           null
         }
       }
@@ -533,8 +619,11 @@ class NoliMeshRuntime internal constructor(
             (handle to networkReporter).also {
               handle = 0L
               networkReporter = null
+              lanDesired = false
             }
           }
+        stopLanDiscoveryOnWorker(clearCore = closing != 0L, currentHandle = closing)
+        synchronized(lock) { lanDiscovery.also { lanDiscovery = null } }?.close()
         reporter?.stop()
         if (closing != 0L) NoliMeshNative.close(closing)
       }.get()
@@ -593,12 +682,19 @@ class NoliMeshRuntime internal constructor(
     val openedBridge = ProtectorBridge(protector)
     val opened = NoliMeshNative.open(stateDir.absolutePath.utf8(), device.utf8(), openedBridge)
     val reporter =
-      NetworkReporter(appContext) { json ->
-        submit {
-          reportNetwork(json)
-          announceNetwork()
-        }
-      }
+      NetworkReporter(
+        appContext,
+        report = { json ->
+          submit {
+            val changed = reportNetwork(json)
+            announceNetwork()
+            if (changed) handleNetworkReportChangeForLanOnWorker()
+          }
+        },
+        onLocalNetworkChanged = {
+          submit { handleLocalNetworkChangeOnWorker() }
+        },
+      )
     val previous =
       synchronized(lock) {
         handle = opened
@@ -606,6 +702,7 @@ class NoliMeshRuntime internal constructor(
         bridge = openedBridge
         // A node opened again numbers its status from the start.
         latest = null
+        lastReportedNetworkJson = null
         networkReporter.also { networkReporter = reporter }
       }
     // A node opened again after one was lost: the earlier reporter goes.
@@ -630,19 +727,25 @@ class NoliMeshRuntime internal constructor(
   /**
    * Reports the canonical Android network snapshot to Mesh Core. Identical
    * snapshots are deduplicated inside Mesh Core without kicking `netmon`.
+   * Returns true when a changed snapshot was accepted by Mesh Core (which clears
+   * Mesh Core's LAN peer cache and bumps its LAN generation).
    */
-  private fun reportNetwork(json: String) {
+  private fun reportNetwork(json: String): Boolean {
     val current = synchronized(lock) { handle }
-    if (current == 0L) return
+    if (current == 0L) return false
+    val previous = synchronized(lock) { lastReportedNetworkJson }
     try {
       NoliMeshNative.setNetwork(current, json.utf8())
       synchronized(lock) {
         networkReports += 1
         lastNetworkError = null
+        lastReportedNetworkJson = json
       }
+      return previous != null && previous != json
     } catch (error: NoliMeshException) {
       synchronized(lock) { lastNetworkError = "${error.code}: ${error.message}" }
       Log.w(TAG, "network report refused: ${error.code} (${error.message})")
+      return false
     }
   }
 
@@ -671,6 +774,7 @@ class NoliMeshRuntime internal constructor(
 
   private fun suspendNode() {
     val current = synchronized(lock) { handle }
+    stopLanDiscoveryOnWorker(clearCore = current != 0L, currentHandle = current)
     // UNAVAILABLE is expected when stopping overruns: the core continues.
     if (current !=
       0L
@@ -692,11 +796,128 @@ class NoliMeshRuntime internal constructor(
     // start): nothing to resume.
     if (!transport.foregroundWouldCommit(requestedAt)) return
     val current = synchronized(lock) { handle }
-    if (current != 0L) meshCall("resume") { NoliMeshNative.resume(current) }
+    if (current != 0L) {
+      meshCall("resume") { NoliMeshNative.resume(current) }
+      refreshLanPermissionAfterSettingsReturn()
+      reconcileLanDiscoveryOnWorker()
+    }
     val (epoch, listeners) = transport.enterForeground(rebind = false, requestedAt = requestedAt)
       ?: return
     announceLifecycle(LifecycleEvent(FOREGROUND, epoch, listeners))
   }
+
+  private fun refreshLanPermissionAfterSettingsReturn() {
+    val listeners =
+      synchronized(lock) {
+        if (lanPermission != "denied" || !LanDiscovery.hasLocalNetworkPermission(appContext)) {
+          return
+        }
+        lanPermission = "granted"
+        lanPermissionCanAskAgain = false
+        lanPermissionListeners.values.toList()
+      }
+    listeners.forEach { it("granted", false) }
+  }
+
+  private fun reconcileLanDiscoveryOnWorker(forceRestart: Boolean = false) {
+    val (current, shouldRun, isActive, localNetwork) =
+      synchronized(lock) {
+        val network = networkReporter?.currentLocalNetwork()
+        val run = handle != 0L && lanDesired && lifecycleState.get() == FOREGROUND && network != null
+        Quad(handle, run, lanDiscoveryActive, network)
+      }
+    if (shouldRun) {
+      if (isActive && !forceRestart) return
+      val discovery = ensureLanDiscoveryOnWorker()
+      val sessionGen =
+        synchronized(lock) {
+          lanSessionGen += 1L
+          lanDiscoveryActive = true
+          lanSessionGen
+        }
+      discovery.start(sessionGen, localNetwork)
+    } else if (isActive) {
+      stopLanDiscoveryOnWorker(clearCore = current != 0L, currentHandle = current)
+    }
+  }
+
+  private fun stopLanDiscoveryOnWorker(clearCore: Boolean, currentHandle: Long) {
+    val (wasActive, discovery) =
+      synchronized(lock) {
+        val active = lanDiscoveryActive
+        lanDiscoveryActive = false
+        lanSessionGen += 1L
+        active to lanDiscovery
+      }
+    if (wasActive && discovery != null) {
+      discovery.stop(clearSnapshot = false)
+    }
+    if (clearCore && currentHandle != 0L) {
+      meshCall("clear lan peers") { NoliMeshNative.setLanPeers(currentHandle, "[]".utf8()) }
+    }
+  }
+
+  private fun handleLocalNetworkChangeOnWorker() {
+    val (current, desired) = synchronized(lock) { handle to lanDesired }
+    stopLanDiscoveryOnWorker(clearCore = current != 0L, currentHandle = current)
+    if (desired) {
+      reconcileLanDiscoveryOnWorker(forceRestart = true)
+    }
+  }
+
+  /**
+   * Mesh Core clears `lanPeers` and `lanCandidates` on every changed `setNetwork` report
+   * (e.g., DHCP renewal or IPv6 change on the same Wi-Fi Network). Restart discovery so
+   * LAN peers are re-advertised immediately.
+   */
+  private fun handleNetworkReportChangeForLanOnWorker() {
+    val desired = synchronized(lock) { lanDesired }
+    if (desired) {
+      reconcileLanDiscoveryOnWorker(forceRestart = true)
+    }
+  }
+
+  private fun ensureLanDiscoveryOnWorker(): LanDiscovery {
+    synchronized(lock) { lanDiscovery }?.let { return it }
+    val created =
+      LanDiscovery(
+        appContext,
+        onSnapshot = { sessionGen, json ->
+          submit {
+            val (current, active, currentGen) =
+              synchronized(lock) { Triple(handle, lanDiscoveryActive, lanSessionGen) }
+            if (current != 0L && active && sessionGen == currentGen) {
+              meshCall("set lan peers") { NoliMeshNative.setLanPeers(current, json.utf8()) }
+            }
+          }
+        },
+        onPermission = { status, canAskAgain ->
+          val listeners =
+            synchronized(lock) {
+              if (lanPermission == status && lanPermissionCanAskAgain == canAskAgain) {
+                return@LanDiscovery
+              }
+              lanPermission = status
+              lanPermissionCanAskAgain = canAskAgain
+              lanPermissionListeners.values.toList()
+            }
+          listeners.forEach { it(status, canAskAgain) }
+        },
+        onDiscoveryStopped = { sessionGen ->
+          submit {
+            synchronized(lock) {
+              if (lanSessionGen == sessionGen) {
+                lanDiscoveryActive = false
+              }
+            }
+          }
+        },
+      )
+    synchronized(lock) { lanDiscovery = created }
+    return created
+  }
+
+  private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
   private inline fun meshCall(
     what: String,
@@ -754,9 +975,11 @@ class NoliMeshRuntime internal constructor(
         // The open it came from, by generation too: a handle value Mesh Core gave again is not it.
         if (handle != opened || opens != generation) return
         handle = 0L
+        lanDesired = false
         latest = null
         waiters.toList().also { waiters.clear() }
       }
+    submit { stopLanDiscoveryOnWorker(clearCore = false, currentHandle = 0L) }
     ended.forEach { it.reply.reject("handle", "the Mesh node's handle was lost") }
   }
 
@@ -767,14 +990,17 @@ class NoliMeshRuntime internal constructor(
    */
   private fun publish(snapshot: NativeStatus, from: Long, generation: Int) {
     val seq = snapshot.seq.toULong()
+    val lanRequested = isLanDesired(snapshot.json)
     val satisfied =
       synchronized(lock) {
         if (handle != from || opens != generation) return
         val current = latest
         if (current != null && current.seq.toULong() >= seq) return
         latest = snapshot
+        lanDesired = lanRequested
         waiters.filter { it.afterSeq < seq }.also { waiters.removeAll(it.toSet()) }
       }
+    submit { reconcileLanDiscoveryOnWorker() }
     val value = snapshotValue(snapshot)
     satisfied.forEach { it.reply.resolve(value) }
   }
@@ -874,6 +1100,10 @@ class NoliMeshRuntime internal constructor(
         "listeners" to listeners.size,
         "forwarding" to listeners.count { it.mode == MeshListenerMode.FORWARDING },
         "epoch" to epoch.toString(),
+        "lanPermission" to lanPermission,
+        "lanPermissionCanAskAgain" to lanPermissionCanAskAgain,
+        "lanPermissionRequired" to LanDiscovery.requiresRuntimePermission(appContext),
+        "lanDiscoveryActive" to lanDiscoveryActive,
       )
     }
   }
@@ -941,6 +1171,14 @@ class NoliMeshRuntime internal constructor(
     private fun isEnabled(json: String): Boolean =
       try {
         JSONObject(json).optBoolean("enabled", false)
+      } catch (ignored: JSONException) {
+        false
+      }
+
+    private fun isLanDesired(json: String): Boolean =
+      try {
+        val root = JSONObject(json)
+        root.optBoolean("enabled", false) && (root.optJSONObject("lan")?.optBoolean("enabled", false) ?: false)
       } catch (ignored: JSONException) {
         false
       }

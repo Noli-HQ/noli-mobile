@@ -12,7 +12,10 @@ const SECTIONS = [
     ],
   },
   {
-    rows: [{ id: "SettingsLabs", label: "Labs" }],
+    rows: [
+      { id: "SettingsLabs", label: "Labs" },
+      { id: "SettingsAbout", label: "About" },
+    ],
   },
   {
     title: "Interface",
@@ -62,6 +65,7 @@ describe("filterSettingsSections", () => {
     { query: "headscale", expected: [["Connections", ["Noli Mesh"]]] },
     { query: "local network", expected: [["Connections", ["Noli Mesh"]]] },
     { query: "friends", expected: [[null, ["Labs"]]] },
+    { query: "mesh core", expected: [[null, ["About"]]] },
     {
       query: "server settings",
       expected: [["Server settings", ["Provider accounts", "Source control & issues"]]],

@@ -61,7 +61,7 @@ export const E2E_STRINGS = {
   // The product's name, which no catalog translates.
   nolimesh: { literal: MESH_PRODUCT },
   pairMachine: "Pair a machine",
-  pairedMachines: "Paired machines",
+  localNetwork: "Local network",
   noMachines: "No machines are paired with this device yet.",
   agents: "Agents",
   providers: "Providers",

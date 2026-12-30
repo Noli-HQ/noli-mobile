@@ -241,6 +241,14 @@ export function pairingStep(input: {
   return { step: "pick" };
 }
 
+/** Remote access sub-view is only active while PairingFlow remains on the `"node"` step. */
+export function resolveEffectiveRemoteOpen(
+  stepKind: PairingStep["step"],
+  remoteOpen?: boolean,
+): boolean {
+  return stepKind === "node" && Boolean(remoteOpen);
+}
+
 /**
  * The pairing on screen that no flow owns, if one is still waiting for the machine: left from
  * before a JavaScript reload, say. The flow takes it as its own, so leaving cancels it. One the

@@ -8,8 +8,11 @@ const SECTIONS = [
     title: "Connections",
     rows: [
       { id: "account", label: "Noli Account" },
-      { id: "SettingsEnvironments", label: "Environments" },
+      { id: "SettingsEnvironments", label: "Noli Mesh" },
     ],
+  },
+  {
+    rows: [{ id: "SettingsLabs", label: "Labs" }],
   },
   {
     title: "Interface",
@@ -56,6 +59,9 @@ describe("filterSettingsSections", () => {
     { query: "auto for new threads", expected: [["Server settings", ["Provider accounts"]]] },
     { query: "prewalk", expected: [["Server settings", ["Provider accounts"]]] },
     { query: "implement on", expected: [["Server settings", ["Provider accounts"]]] },
+    { query: "headscale", expected: [["Connections", ["Noli Mesh"]]] },
+    { query: "local network", expected: [["Connections", ["Noli Mesh"]]] },
+    { query: "friends", expected: [[null, ["Labs"]]] },
     {
       query: "server settings",
       expected: [["Server settings", ["Provider accounts", "Source control & issues"]]],

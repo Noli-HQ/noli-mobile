@@ -13,6 +13,7 @@ import {
   pairingStep,
   pickerList,
   requestIdOf,
+  resolveEffectiveRemoteOpen,
   runAutoDiscovery,
   runManualDiscovery,
   shouldAutoDiscoverRemote,
@@ -474,6 +475,15 @@ describe("the pairing flow", () => {
     expect(step(complete, { started: ["r1"], confirmed: "r1" })).toBe("done");
     const failed = pairingOutcomes([pairing({ request_id: "r1", state: "error" })], NONE);
     expect(step(failed, { started: ["r1"], confirmed: "r1" })).toBe("ended");
+  });
+
+  it("keeps Remote access sub-view open only on the node step", () => {
+    expect(resolveEffectiveRemoteOpen("node", true)).toBe(true);
+    expect(resolveEffectiveRemoteOpen("node", false)).toBe(false);
+    expect(resolveEffectiveRemoteOpen("pick", true)).toBe(false);
+    expect(resolveEffectiveRemoteOpen("compare", true)).toBe(false);
+    expect(resolveEffectiveRemoteOpen("ended", true)).toBe(false);
+    expect(resolveEffectiveRemoteOpen("done", true)).toBe(false);
   });
 });
 

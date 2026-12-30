@@ -32,8 +32,34 @@ export function settingsOpenIn(workspaceRoutes: readonly { readonly name: string
 }
 
 /**
- * A `settings/...` link names only its page, so put the Settings tab's route under it. A bare
- * `settings` link opens `page` beside the list when the window has columns.
+ * Settings child routes that belong under a parent Settings page when opened directly via a cold
+ * or warm deep link, so split-view sidebar selection and Back return to their parent page.
+ */
+const SETTINGS_LINK_PARENTS: Readonly<Partial<Record<string, SettingsPageName>>> = {
+  SettingsMeshRemote: "SettingsEnvironments",
+  SettingsMeshMachineDetail: "SettingsEnvironments",
+  SettingsEnvironmentDetail: "SettingsEnvironments",
+};
+
+/**
+ * Resolves which Settings sidebar row should appear selected for the route sitting immediately
+ * above `Settings`, mapping Mesh child pages to `SettingsEnvironments` while preserving the
+ * originating sidebar row (such as Maintenance) for ordinary pushes.
+ */
+export function selectedSettingsSidebarPage(
+  routes: readonly { readonly name: string }[],
+): string | null {
+  const list = routes.findIndex((route) => route.name === "Settings");
+  if (list < 0) return null;
+  const next = routes[list + 1]?.name ?? null;
+  if (next === null) return null;
+  return SETTINGS_LINK_PARENTS[next] ?? next;
+}
+
+/**
+ * A `settings/...` link names only its page, so put the Settings tab's route (and any linked
+ * parent page) under it. A bare `settings` link opens `page` beside the list when the window has
+ * columns.
  */
 export function restoreSettingsLinkState(
   state: PartialState<NavigationState> | undefined,
@@ -45,6 +71,12 @@ export function restoreSettingsLinkState(
   const first = routes.findIndex((route) => isSettingsRoute(route.name));
   if (first < 0) return state;
   if (list < 0) routes.splice(first, 0, { name: "Settings" });
+  const settingsIndex = routes.findIndex((route) => route.name === "Settings");
+  const firstPage = routes[settingsIndex + 1];
+  const parent = firstPage ? SETTINGS_LINK_PARENTS[firstPage.name] : undefined;
+  if (parent !== undefined && firstPage?.name !== parent) {
+    routes.splice(settingsIndex + 1, 0, { name: parent });
+  }
   const top = routes.at(-1);
   if (page && top?.name === "Settings") routes.push({ name: page });
   return routes.length === state.routes.length
@@ -77,9 +109,17 @@ export function settingsNavigationState<State extends { readonly routes: readonl
         (route) => route.name === page && JSON.stringify(route.params) === JSON.stringify(params),
       )
     : undefined;
+  const parentName = page ? SETTINGS_LINK_PARENTS[page] : undefined;
+  const parentRoute =
+    parentName !== undefined && parentName !== page
+      ? (state.routes.find((route) => route.name === parentName && route.params === undefined) ?? {
+          name: parentName,
+        })
+      : undefined;
   const routes = [
     home,
     list,
+    ...(parentRoute ? [parentRoute] : []),
     ...(page ? [current ?? (key ? { key, name: page, params } : { name: page, params })] : []),
   ];
   return { ...state, index: routes.length - 1, routes };

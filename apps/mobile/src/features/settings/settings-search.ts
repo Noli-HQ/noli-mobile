@@ -18,10 +18,15 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`sign in`,
     msg({ context: "settings search keyword" })`reset identity`,
     msg({ context: "settings search keyword" })`remote`,
+    msg({ context: "settings search keyword" })`remote access`,
+    msg({ context: "settings search keyword" })`local network`,
+    msg({ context: "settings search keyword" })`control server`,
     msg({ context: "settings search keyword" })`linked environments`,
     msg({ context: "settings search keyword" })`link machine`,
     "mesh",
+    "lan",
     "tailscale",
+    "headscale",
   ],
   SettingsAppearance: [
     msg({ context: "settings search keyword" })`show usage consumed`,
@@ -196,6 +201,7 @@ const SETTINGS_SEARCH_TERMS = {
   ],
   SettingsLabs: [
     msg({ context: "settings search keyword" })`beta`,
+    msg({ context: "settings search keyword" })`friends`,
     msg({ context: "settings search keyword" })`boring sidebar`,
     msg({ context: "settings search keyword" })`group by project`,
     msg({ context: "settings search keyword" })`project folders`,

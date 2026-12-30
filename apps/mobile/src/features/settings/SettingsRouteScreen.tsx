@@ -32,6 +32,7 @@ import { SettingsScreen } from "./components/SettingsScreen";
 import { UnreadableSettingsNotice } from "./components/UnreadableSettingsNotice";
 import type { SettingsPageTarget } from "./components/settings-page-targets";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
+import { selectedSettingsSidebarPage } from "./settings-navigation";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { filterSettingsSections } from "./settings-search";
 import { usePaneRole } from "../../components/ui/Pane";
@@ -63,7 +64,7 @@ function useSettingsListPlacement() {
     const list = state.routes.findIndex((route) => route.name === "Settings");
     return list < 0
       ? rememberedSettingsPage(currentWorkspaceSelections())
-      : (state.routes[list + 1]?.name ?? null);
+      : selectedSettingsSidebarPage(state.routes);
   });
   return { sidebar, selected };
 }

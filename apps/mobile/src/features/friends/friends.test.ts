@@ -24,6 +24,7 @@ import {
   canShare,
   canWatchFriends,
   friendLabel,
+  friendsSheetGate,
   isReadReceipt,
   createReaderAtom,
   friendShare,
@@ -376,5 +377,15 @@ describe("shared thread identity and connectivity", () => {
       status: "failed",
     };
     expect(outstandingDeliveries(customShareId, [failedCustom], [])).toEqual([failedCustom]);
+  });
+
+  it("gates FriendsSheet on Labs preference: loading waits, disabled/unset/failed dismisses, enabled allows", () => {
+    expect(friendsSheetGate(AsyncResult.initial())).toBe("loading");
+    expect(friendsSheetGate(AsyncResult.success({}))).toBe("dismiss");
+    expect(friendsSheetGate(AsyncResult.success({ friendsEnabled: false }))).toBe("dismiss");
+    expect(friendsSheetGate(AsyncResult.failure(Cause.fail(new Error("unreadable"))))).toBe(
+      "dismiss",
+    );
+    expect(friendsSheetGate(AsyncResult.success({ friendsEnabled: true }))).toBe("allow");
   });
 });

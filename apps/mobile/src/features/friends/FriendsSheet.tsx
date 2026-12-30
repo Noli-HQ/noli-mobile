@@ -1,8 +1,9 @@
+import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, GuestShareId, ThreadId } from "@noli/contracts";
 import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
 import * as Option from "effect/Option";
 import { useGT } from "gt-react-native";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -16,8 +17,9 @@ import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { SheetPane } from "../../components/ui/SheetPane";
 import { useFriendHost } from "../../state/friends";
+import { mobilePreferencesAtom } from "../../state/preferences";
 import { useEnvironmentThread } from "../../state/threads";
-import { sharedListing } from "./friends";
+import { friendsSheetGate, sharedListing } from "./friends";
 import { Sharing } from "./Sharing";
 import { Delivery, SharedReader } from "./SharedReader";
 import { emptySuggestion, type SuggestionDraft } from "./SuggestionEditor";
@@ -30,6 +32,19 @@ type Reader = {
 };
 
 export function FriendsSheet({ route }: StaticScreenProps<Target>) {
+  const navigation = useNavigation();
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const gate = friendsSheetGate(preferences);
+  const dismissed = useRef(false);
+
+  // oxlint-disable-next-line noli/no-unreasoned-state-sync -- dismisses restored or active Friends routes when Friends is disabled in Labs
+  useEffect(() => {
+    if (gate !== "dismiss" || dismissed.current) return;
+    dismissed.current = true;
+    if (navigation.canGoBack()) navigation.goBack();
+  }, [gate, navigation]);
+
+  if (gate !== "allow") return null;
   return <Friends key={route.params.environmentId} {...route.params} />;
 }
 

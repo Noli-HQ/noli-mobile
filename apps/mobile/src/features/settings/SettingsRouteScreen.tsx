@@ -28,7 +28,7 @@ import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context
 import { MESH_PRODUCT } from "../mesh/product";
 import { usePairedMachineCount } from "../mesh/usePairedMachineCount";
 import { SettingsRow } from "./components/SettingsRow";
-import { DONATION_URL, REPOSITORY_URL } from "./lib/legal-document-url";
+import { REPOSITORY_URL } from "./lib/legal-document-url";
 import { SettingsSection, SettingsSidebarContext } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { UnreadableSettingsNotice } from "./components/UnreadableSettingsNotice";
@@ -268,13 +268,8 @@ function useSettingsIndexSections(): SettingsListSection[] {
           id: "ProjectGitHub",
           icon: "brand.github",
           label: gt`Fork me on GitHub`,
+          external: true,
           onPress: () => void tryOpenWebLink(REPOSITORY_URL),
-        },
-        {
-          id: "ProjectDonate",
-          icon: "cup.and.saucer",
-          label: gt`Buy me a coffee`,
-          onPress: () => void tryOpenWebLink(DONATION_URL),
         },
       ],
     },

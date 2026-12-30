@@ -219,6 +219,7 @@ const SETTINGS_SEARCH_TERMS = {
   ],
   SettingsAbout: [
     msg({ context: "settings search keyword" })`version`,
+    "mesh core",
     msg({ context: "settings search keyword" })`mesh core`,
     msg({ context: "settings search keyword" })`client storage`,
     msg({ context: "settings search keyword" })`cache`,
@@ -228,14 +229,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`open source licenses`,
   ],
   ProjectGitHub: [msg({ context: "settings search keyword" })`source code`],
-  ProjectDonate: [
-    msg({ context: "settings search keyword" })`ko-fi`,
-    msg({ context: "settings search keyword" })`kofi`,
-    msg({ context: "settings search keyword" })`donate`,
-  ],
-} satisfies Partial<
-  Record<SettingsPageTarget | "ProjectGitHub" | "ProjectDonate", readonly (string | Msg)[]>
->;
+} satisfies Partial<Record<SettingsPageTarget | "ProjectGitHub", readonly (string | Msg)[]>>;
 const termsById: ReadonlyMap<string, readonly (string | Msg)[]> = new Map(
   Object.entries(SETTINGS_SEARCH_TERMS),
 );
@@ -270,7 +264,9 @@ export function filterSettingsSections<
             [
               row.label,
               ...(section ? [section] : []),
-              ...(termsById.get(row.id) ?? []).map((term) => resolve(term)),
+              ...(termsById.get(row.id) ?? []).map((term) =>
+                typeof term === "string" ? term : resolve(term),
+              ),
             ],
             options,
           ),

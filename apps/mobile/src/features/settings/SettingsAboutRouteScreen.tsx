@@ -1,13 +1,12 @@
-import { T, useGT } from "gt-react-native";
+import { useGT } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
-import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MESH_CORE } from "../../../modules/noli-mesh";
 import { AppText as Text } from "../../components/ui/AppText";
-import { SymbolView } from "../../components/ui/AppSymbol";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { tryOpenWebLink } from "../../lib/openExternalUrl";
 import { MESH_PRODUCT } from "../mesh/product";
 import { SettingsRow } from "./components/SettingsRow";
@@ -44,40 +43,6 @@ function AppSettingsSection() {
   const build = Application.nativeBuildVersion;
   const versionWithBuild = build ? `${version} (${build})` : version;
   const versionLabel = variantLabel ? `${versionWithBuild} · ${variantLabel}` : versionWithBuild;
-  const versionRow = (
-    <View className="flex-row items-center gap-4 p-4">
-      <SymbolView
-        name="info.circle"
-        size={22}
-        tintColorClassName="accent-icon"
-        type="monochrome"
-        weight="regular"
-      />
-      <Text className="flex-1 text-lg text-foreground">
-        <T>Version</T>
-      </Text>
-      <View className="items-end">
-        <Text className="text-lg text-foreground-muted">{versionLabel}</Text>
-      </View>
-    </View>
-  );
-  const meshCoreVersionRow = (
-    <View className="flex-row items-center gap-4 p-4">
-      <SymbolView
-        name="point.3.connected.trianglepath.dotted"
-        size={22}
-        tintColorClassName="accent-icon"
-        type="monochrome"
-        weight="regular"
-      />
-      <Text className="flex-1 text-lg text-foreground">
-        {gt`${{ product: MESH_PRODUCT }} Core`}
-      </Text>
-      <View className="items-end">
-        <Text className="text-lg text-foreground-muted">{MESH_CORE.version}</Text>
-      </View>
-    </View>
-  );
 
   return (
     <SettingsSection title={gt({ context: "settings section about this mobile app" })`App`}>
@@ -90,15 +55,33 @@ function AppSettingsSection() {
       <SettingsRow
         icon="eye.slash"
         label={gt`Privacy`}
+        external
         onPress={() => void tryOpenWebLink(PRIVACY_POLICY_URL)}
       />
       <SettingsRow
         icon="questionmark.bubble"
         label={gt`Support`}
+        external
         onPress={() => void tryOpenWebLink(SUPPORT_URL)}
       />
-      {versionRow}
-      {meshCoreVersionRow}
+      <ListRowLayout
+        icon="info.circle"
+        label={gt`Version`}
+        accessory={
+          <Text selectable textRole="footnote" className="tabular-nums text-foreground-muted">
+            {versionLabel}
+          </Text>
+        }
+      />
+      <ListRowLayout
+        icon="point.3.connected.trianglepath.dotted"
+        label={gt`${{ product: MESH_PRODUCT }} Core`}
+        accessory={
+          <Text selectable textRole="footnote" className="tabular-nums text-foreground-muted">
+            {MESH_CORE.version}
+          </Text>
+        }
+      />
     </SettingsSection>
   );
 }

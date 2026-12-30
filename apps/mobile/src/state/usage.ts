@@ -27,6 +27,7 @@ import { use, useCallback, useMemo } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { useAtomValueWhileVisible } from "../features/home/home-route-visibility";
+import { condenseMergedUsageModels } from "../features/usage/condenseUsageModels";
 import { NativeWorkspaceTabActivityContext } from "../native/v5-workspace-context";
 import { appAtomRegistry } from "./atom-registry";
 import { environmentPresentations } from "./presentation";
@@ -235,7 +236,7 @@ export function useUsage(
             },
           ],
     );
-    return mergeUsage(answered, USAGE_CONTRACT_VERSION);
+    return condenseMergedUsageModels(mergeUsage(answered, USAGE_CONTRACT_VERSION));
   }, [selectedEnvironments]);
 
   const answeredCount = selectedEnvironments.filter(

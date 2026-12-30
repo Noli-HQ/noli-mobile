@@ -210,6 +210,19 @@ export function pktapPacketsFrom(
       packets.push({ ...packet, party: "control" });
     } else if (name === "dig" && packet.queries[0]?.startsWith(MARKER_PREFIX)) {
       packets.push({ ...packet, party: "system" });
+    } else if (
+      name === "mDNSResponder" &&
+      packet.protocol === "udp" &&
+      packet.dstPort === 5353 &&
+      (packet.dst === "224.0.0.251" || packet.dst === "ff02::fb") &&
+      packet.answer === null &&
+      mac.has(packet.src) &&
+      packet.queries.some((query) => {
+        const normalized = query.toLowerCase().replace(/\.$/, "");
+        return normalized === "_noli-mesh._tcp.local" || normalized === "_noli-mesh._tcp";
+      })
+    ) {
+      packets.push({ ...packet, party: "system" });
     } else if (packet.answer !== null && mac.has(packet.dst)) {
       packets.push({ ...packet, party: "system", queries: [] });
     }

@@ -53,10 +53,11 @@ export interface MeshCoreLock {
 }
 
 /**
- * The mobile C ABI the module is built for, exactly: it calls the forwarded dial ABI 2 added.
- * The podspec and the JNI shim refuse any other header too.
+ * The mobile C ABI the module is built for, exactly: it calls the LAN-direct and Headscale
+ * exports ABI 3 added (on top of ABI 2's forwarded dial). The podspec and the JNI shim refuse
+ * any other header too.
  */
-export const MOBILE_C_ABI = 2;
+export const MOBILE_C_ABI = 3;
 
 /**
  * Reads the fields the download needs, and refuses a lock for another mobile C ABI. Everything

@@ -6,7 +6,7 @@ import {
 import {
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+  PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
 } from "@noli/contracts";
 import * as Schema from "effect/Schema";
@@ -18,6 +18,10 @@ import { m } from "../../i18n/messages";
 import { DraftComposerAttachmentSchema } from "../../lib/composer-image-schema";
 import { fitComposerImage, renderPhotoIfDecodable } from "../../lib/composerImageFit";
 import type { DraftComposerAttachment } from "../../lib/composerImages";
+import {
+  resolveFileAttachmentUploadLimit,
+  type UploadRouteConnection,
+} from "../../lib/fileAttachmentUploadLimit";
 import { estimateBase64ByteSize } from "../../lib/base64";
 
 /** Image types iOS and Android decode, so a failed render is the file's fault, not its type's. */
@@ -150,6 +154,7 @@ export interface IncomingShareFileReader {
 export function selectIncomingShareAttachments(input: {
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly maxFileAttachmentBytes: number | null;
+  readonly allowDirectLimit?: boolean;
 }): {
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly warnings: ReadonlyArray<string>;
@@ -170,7 +175,9 @@ export function selectIncomingShareAttachments(input: {
       );
       continue;
     }
-    const maxFileAttachmentBytes = clampFileAttachmentUploadBytes(input.maxFileAttachmentBytes);
+    const maxFileAttachmentBytes = input.allowDirectLimit
+      ? Math.min(input.maxFileAttachmentBytes, PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES)
+      : clampFileAttachmentUploadBytes(input.maxFileAttachmentBytes);
     if (attachment.sizeBytes > maxFileAttachmentBytes) {
       warnings.push(fileAttachmentTooLargeMessage(attachment.name, maxFileAttachmentBytes, m));
       continue;
@@ -186,10 +193,14 @@ export function selectIncomingShareAttachmentsForServer(input: {
   readonly serverConfig: {
     readonly environment: {
       readonly capabilities: {
-        readonly fileAttachments?: { readonly maxUploadBytes: number };
+        readonly fileAttachments?: {
+          readonly maxUploadBytes: number;
+          readonly tailscalePeer?: true;
+        };
       };
     };
   } | null;
+  readonly connection?: UploadRouteConnection | null;
 }):
   | { readonly status: "pending" }
   | {
@@ -201,13 +212,37 @@ export function selectIncomingShareAttachmentsForServer(input: {
   if (hasFiles && input.serverConfig === null) {
     return { status: "pending" };
   }
-  const capabilities = input.serverConfig?.environment.capabilities;
-  const maxFileAttachmentBytes = capabilities?.fileAttachments?.maxUploadBytes ?? null;
+  const limit = resolveFileAttachmentUploadLimit(
+    input.serverConfig?.environment.capabilities,
+    input.connection ?? null,
+  );
+  // Keep `pending` strictly for missing `serverConfig`: importing moves files into a draft while
+  // the upload queue and outbox enforce route eligibility once a connection settles.
+  if (limit.status === "unsupported") {
+    return {
+      status: "ready",
+      ...selectIncomingShareAttachments({
+        attachments: input.attachments,
+        maxFileAttachmentBytes: null,
+      }),
+    };
+  }
+  if (limit.status === "unknown-route") {
+    return {
+      status: "ready",
+      ...selectIncomingShareAttachments({
+        attachments: input.attachments,
+        maxFileAttachmentBytes: limit.advertisedMaxBytes,
+        allowDirectLimit: true,
+      }),
+    };
+  }
   return {
     status: "ready",
     ...selectIncomingShareAttachments({
       attachments: input.attachments,
-      maxFileAttachmentBytes,
+      maxFileAttachmentBytes: limit.maxBytes,
+      allowDirectLimit: limit.direct,
     }),
   };
 }
@@ -393,8 +428,10 @@ export async function buildIncomingShareDraft(input: {
           }
           continue;
         }
-        if (sizeBytes > PROVIDER_SEND_TURN_MAX_FILE_BYTES) {
-          warnings.push(fileAttachmentTooLargeMessage(name, PROVIDER_SEND_TURN_MAX_FILE_BYTES, m));
+        if (sizeBytes > PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES) {
+          warnings.push(
+            fileAttachmentTooLargeMessage(name, PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES, m),
+          );
           if (persistedFileUri) {
             await releaseOwnedFiles(input.fileReader, [persistedFileUri]);
           }
@@ -412,9 +449,9 @@ export async function buildIncomingShareDraft(input: {
             await releaseOwnedFiles(input.fileReader, [persistedFileUri]);
             continue;
           }
-          if (sizeBytes > PROVIDER_SEND_TURN_MAX_FILE_BYTES) {
+          if (sizeBytes > PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES) {
             warnings.push(
-              fileAttachmentTooLargeMessage(name, PROVIDER_SEND_TURN_MAX_FILE_BYTES, m),
+              fileAttachmentTooLargeMessage(name, PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES, m),
             );
             await releaseOwnedFiles(input.fileReader, [persistedFileUri]);
             continue;

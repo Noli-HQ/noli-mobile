@@ -23,7 +23,7 @@ public final class NoliMeshModule: Module {
         // `lifecycle`: the app went to the background (every listener refuses),
         // or came back (the node resumed and every listener was bound again).
         // A detached view stops getting them.
-        Events("networkChanged", "machineChanged", "lifecycle")
+        Events("networkChanged", "machineChanged", "lifecycle", "lanPermissionChanged")
 
         OnCreate {
             self.view = self.runtime.attach()
@@ -37,6 +37,12 @@ public final class NoliMeshModule: Module {
             }
             self.runtime.observeLifecycleEvents(view: self.view) { [weak self] event in
                 self?.sendEvent("lifecycle", Self.encode(event))
+            }
+            self.runtime.observeLanPermission(view: self.view) { [weak self] status, canAskAgain in
+                self?.sendEvent(
+                    "lanPermissionChanged",
+                    ["status": status, "canAskAgain": canAskAgain]
+                )
             }
             // From attach on, as Android does: what the app does before the node opens or a
             // listener exists is not missed.
@@ -83,6 +89,38 @@ public final class NoliMeshModule: Module {
             }
         }
 
+        AsyncFunction("setControlServer") { (controlUrl: String, promise: Promise) in
+            let runtime = self.runtime
+            Self.settle(promise) {
+                try await runtime.setControlServer(controlUrl: controlUrl)
+                return nil
+            }
+        }
+
+        AsyncFunction("tailscaleSignOut") { (promise: Promise) in
+            let runtime = self.runtime
+            Self.settle(promise) {
+                try await runtime.tailscaleSignOut()
+                return nil
+            }
+        }
+
+        AsyncFunction("enableWithAuthKey") { (authKey: String, promise: Promise) in
+            let runtime = self.runtime
+            Self.settle(promise) {
+                try await runtime.enableWithAuthKey(authKey: authKey)
+                return nil
+            }
+        }
+
+        AsyncFunction("setLanEnabled") { (enabled: Bool, promise: Promise) in
+            let runtime = self.runtime
+            Self.settle(promise) {
+                try await runtime.setLanEnabled(enabled: enabled)
+                return nil
+            }
+        }
+
         AsyncFunction("disconnect") { (promise: Promise) in
             let runtime = self.runtime
             Self.settle(promise) {
@@ -119,6 +157,14 @@ public final class NoliMeshModule: Module {
             let runtime = self.runtime
             Self.settle(promise) {
                 try await runtime.discover()
+                return nil
+            }
+        }
+
+        AsyncFunction("discoverLan") { (promise: Promise) in
+            let runtime = self.runtime
+            Self.settle(promise) {
+                try await runtime.discoverLan()
                 return nil
             }
         }
@@ -244,7 +290,11 @@ public final class NoliMeshModule: Module {
             "liveModules": value.liveModules,
             "listeners": value.listeners,
             "forwarding": value.forwarding,
-            "epoch": String(value.epoch)
+            "epoch": String(value.epoch),
+            "lanPermission": value.lanPermission,
+            "lanPermissionCanAskAgain": value.lanPermissionCanAskAgain,
+            "lanPermissionRequired": false,
+            "lanDiscoveryActive": value.lanDiscoveryActive
         ]
     }
 

@@ -215,6 +215,8 @@ async function composerImageAttachmentDataUrl(
 }
 
 const UPLOAD_STALL_CHECK_MS = 10_000;
+// Android's native expo-file-system uploader enforces a fixed 60 s OkHttp read timeout.
+const UPLOAD_EOF_STALL_CHECK_MS = 60_000;
 const RETRYABLE_UPLOAD_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 
 async function uploadFileBytes(
@@ -257,12 +259,15 @@ async function uploadFileBytes(
     }
     // Native uploads to an origin that stopped accepting connections can hang without rejecting.
     let stallTimer: ReturnType<typeof setTimeout> | undefined;
-    const armStallCheck = () => {
+    let allBytesSent = false;
+    const armStallCheck = (delayMs = UPLOAD_STALL_CHECK_MS) => {
       clearTimeout(stallTimer);
       stallTimer = setTimeout(() => {
         onTransportFailure?.();
-        armStallCheck();
-      }, UPLOAD_STALL_CHECK_MS);
+        if (!allBytesSent) {
+          armStallCheck();
+        }
+      }, delayMs);
     };
     armStallCheck();
     let result: Awaited<ReturnType<typeof file.upload>>;
@@ -274,9 +279,16 @@ async function uploadFileBytes(
         signal,
         // Native events carry Int64 counts, which expo-modules-jsi delivers as BigInt despite the `number` type.
         onProgress: ({ bytesSent, totalBytes }) => {
-          armStallCheck();
           const total = Number(totalBytes);
-          if (total > 0) onProgress?.(Number(bytesSent) / total);
+          const sent = Number(bytesSent);
+          if (total > 0 && sent >= total) {
+            allBytesSent = true;
+            // All request body bytes were sent; relax stall checks during server EOF finalization.
+            armStallCheck(UPLOAD_EOF_STALL_CHECK_MS);
+          } else {
+            armStallCheck();
+          }
+          if (total > 0) onProgress?.(sent / total);
         },
       });
     } catch (cause) {

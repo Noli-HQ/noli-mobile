@@ -559,16 +559,19 @@ jobs:
           while IFS= read -r -d '' file; do resolved+=("$file"); done < <(find apps/mobile/ios apps/mobile/build/ios/SourcePackages -name Package.resolved -print0 2>/dev/null)
           if [ "${#resolved[@]}" -eq 0 ]; then echo "No Swift packages resolved."; exit 0; fi
           node apps/mobile/scripts/check-native-dependencies.mts ios apps/mobile/ios/Podfile.lock "${resolved[@]}"
-      - name: The share extension, one Go runtime, and no Bonjour service
+      - name: The share extension, one Go runtime, and allowed Bonjour service
         run: |
           app=apps/mobile/build/ios/Build/Products/Release-iphonesimulator/Noli.app
           id="$(plutil -extract CFBundleIdentifier raw "$app/PlugIns/expo-sharing-extension.appex/Info.plist")"
           test "$id" = codes.noli.mobile.expo-sharing-extension || { echo "share extension: $id"; exit 1; }
-          if plutil -extract NSBonjourServices raw "$app/Info.plist" > /dev/null 2>&1; then
-            echo "the store app declares NSBonjourServices:"
-            plutil -extract NSBonjourServices json -o - "$app/Info.plist"
-            exit 1
-          fi
+          bonjour="$(plutil -extract NSBonjourServices json -o - "$app/Info.plist")"
+          node -e '
+            const services = JSON.parse(process.argv[1]);
+            if (!Array.isArray(services) || services.length !== 1 || services[0] !== "_noli-mesh._tcp") {
+              console.error("unexpected NSBonjourServices:", services);
+              process.exit(1);
+            }
+          ' "$bonjour"
           node apps/mobile/modules/noli-mesh/scripts/go-runtimes.mts "$app"
       # For the manual gates below: a simulator app to install, with its checksum.
       - name: Package

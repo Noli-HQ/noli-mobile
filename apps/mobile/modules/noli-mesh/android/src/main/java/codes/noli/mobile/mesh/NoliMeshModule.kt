@@ -35,7 +35,7 @@ class NoliMeshModule : Module() {
       // `lifecycle`: the app went to the background (every listener
       // refuses) or came back (the node resumed). A destroyed view
       // stops getting them.
-      Events(NETWORK_CHANGED, MACHINE_CHANGED, LIFECYCLE)
+      Events(NETWORK_CHANGED, MACHINE_CHANGED, LIFECYCLE, LAN_PERMISSION_CHANGED)
 
       OnCreate {
         val current = view()
@@ -46,6 +46,12 @@ class NoliMeshModule : Module() {
         current.onLifecycle { event ->
           sendEvent(LIFECYCLE, NoliMeshRuntime.lifecycleValue(event))
         }
+        current.onLanPermissionChanged { status, canAskAgain ->
+          sendEvent(
+            LAN_PERMISSION_CHANGED,
+            mapOf("status" to status, "canAskAgain" to canAskAgain),
+          )
+        }
       }
 
       OnDestroy { synchronized(this@NoliMeshModule) { view }?.destroy() }
@@ -55,6 +61,22 @@ class NoliMeshModule : Module() {
       AsyncFunction("enable") { promise: Promise -> view().enable(PromiseReply(promise)) }
 
       AsyncFunction("login") { promise: Promise -> view().login(PromiseReply(promise)) }
+
+      AsyncFunction("setControlServer") { controlUrl: String, promise: Promise ->
+        view().setControlServer(controlUrl, PromiseReply(promise))
+      }
+
+      AsyncFunction("tailscaleSignOut") { promise: Promise ->
+        view().tailscaleSignOut(PromiseReply(promise))
+      }
+
+      AsyncFunction("enableWithAuthKey") { authKey: String, promise: Promise ->
+        view().enableWithAuthKey(authKey, PromiseReply(promise))
+      }
+
+      AsyncFunction("setLanEnabled") { enabled: Boolean, promise: Promise ->
+        view().setLanEnabled(enabled, PromiseReply(promise))
+      }
 
       AsyncFunction("disconnect") { promise: Promise ->
         view().disconnect(PromiseReply(promise))
@@ -70,6 +92,10 @@ class NoliMeshModule : Module() {
 
       AsyncFunction("discover") { promise: Promise ->
         view().pairing.discover(PromiseReply(promise))
+      }
+
+      AsyncFunction("discoverLan") { promise: Promise ->
+        view().pairing.discoverLan(PromiseReply(promise))
       }
 
       AsyncFunction("pairStart") { peerId: String, promise: Promise ->
@@ -152,5 +178,6 @@ class NoliMeshModule : Module() {
     const val NETWORK_CHANGED = "networkChanged"
     const val MACHINE_CHANGED = "machineChanged"
     const val LIFECYCLE = "lifecycle"
+    const val LAN_PERMISSION_CHANGED = "lanPermissionChanged"
   }
 }

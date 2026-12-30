@@ -232,8 +232,8 @@ it("drops the dev launcher's Bonjour service from store builds only", async () =
   ).toEqual({ ...description, NSBonjourServices: ["_other._tcp"] });
   expect(withoutDevLauncherService(description)).toEqual(description);
   expect(withoutDevLauncherService({ NSBonjourServices: ["_Expo._tcp."] })).toEqual({});
-  // The Info.plist prebuild writes, after every plugin's mods, as Expo's CLI resolves it.
-  const resolvedServices = (variant: string) => {
+  // The Info.plist and entitlements prebuild writes, after every plugin's mods, as Expo's CLI resolves it.
+  const resolvedIos = (variant: string) => {
     const output = NodeChildProcess.execFileSync(
       process.execPath,
       [require.resolve("expo/bin/cli"), "config", "--type", "introspect", "--json"],
@@ -244,9 +244,25 @@ it("drops the dev launcher's Bonjour service from store builds only", async () =
         stdio: ["ignore", "pipe", "ignore"],
       },
     );
-    return (JSON.parse(output) as { ios: { infoPlist: Record<string, unknown> } }).ios.infoPlist
-      .NSBonjourServices;
+    return (
+      JSON.parse(output) as {
+        ios: {
+          infoPlist: Record<string, unknown>;
+          entitlements?: Record<string, unknown>;
+        };
+      }
+    ).ios;
   };
-  expect(resolvedServices("production")).toBeUndefined();
-  expect(resolvedServices("development")).toEqual(["_expo._tcp"]);
+  for (const variant of ["production", "preview"] as const) {
+    const ios = resolvedIos(variant);
+    expect(ios.infoPlist.NSBonjourServices).toEqual(["_noli-mesh._tcp"]);
+    expect(ios.entitlements?.["com.apple.developer.networking.multicast"]).toBeUndefined();
+    expect(Object.keys(ios.infoPlist).filter((key) => key.startsWith("NSLocation"))).toEqual([]);
+  }
+  const devIos = resolvedIos("development");
+  expect(devIos.infoPlist.NSBonjourServices).toHaveLength(2);
+  expect(devIos.infoPlist.NSBonjourServices).toContain("_noli-mesh._tcp");
+  expect(devIos.infoPlist.NSBonjourServices).toContain("_expo._tcp");
+  expect(devIos.entitlements?.["com.apple.developer.networking.multicast"]).toBeUndefined();
+  expect(Object.keys(devIos.infoPlist).filter((key) => key.startsWith("NSLocation"))).toEqual([]);
 });

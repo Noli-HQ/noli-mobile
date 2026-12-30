@@ -227,7 +227,7 @@ export function EndedPanel(props: {
             label={outcome.kind === "cancelled" ? gt`Pair again` : gt`Try again`}
             disabled={commands.busy !== null}
             loading={commands.busy === "pair"}
-            onPress={() => props.onAgain(outcome.pairing.peer_id)}
+            onPress={() => props.onAgain(outcome.pairing.instance_id || outcome.pairing.peer_id)}
           />
         )}
         <Button label={gt`Done`} onPress={() => props.onDismiss(outcome.pairing.request_id)} />

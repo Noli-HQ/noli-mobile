@@ -593,6 +593,171 @@ describe("incoming native shares", () => {
       }),
     ).toMatchObject({ status: "ready", attachments: [file] });
   });
+
+  it("handles 2 GiB cached configs offline without pending errors and preserves 1 MiB server limits", async () => {
+    const { BearerConnectionTarget } = await import("@noli/client-runtime/connection");
+    const { EnvironmentId } = await import("@noli/contracts");
+    const TWO_GIB = 2 * 1024 * 1024 * 1024;
+    const envId = EnvironmentId.make("environment-1");
+    const directConn = {
+      target: new BearerConnectionTarget({
+        environmentId: envId,
+        connectionId: "mesh-1",
+        label: "Studio",
+      }),
+      httpBaseUrl: "http://127.0.0.1:4321",
+    };
+    const nonDirectConn = {
+      target: new BearerConnectionTarget({
+        environmentId: envId,
+        connectionId: "remote-1",
+        label: "Remote",
+      }),
+      httpBaseUrl: "https://remote.example.com",
+    };
+    const magicDnsConn = {
+      target: new BearerConnectionTarget({
+        environmentId: envId,
+        connectionId: "ts-1",
+        label: "Studio",
+      }),
+      httpBaseUrl: "https://studio:3773",
+    };
+
+    // Ingestion accepts up to 2 GiB and rejects 2 GiB + 1.
+    const bigShare: SharePayload = {
+      shareType: "file",
+      value: "file:///tmp/archive.zip",
+      mimeType: "application/zip",
+      originalName: "archive.zip",
+    } as SharePayload;
+    const tooBigShare: SharePayload = {
+      shareType: "file",
+      value: "file:///tmp/huge.bin",
+      mimeType: "application/octet-stream",
+      originalName: "huge.bin",
+    } as SharePayload;
+    const draft = await buildIncomingShareDraft({
+      id: "share-2g",
+      createdAt: "2026-07-15T10:00:00.000Z",
+      payloads: [bigShare, tooBigShare],
+      resolvedPayloads: [
+        {
+          ...bigShare,
+          contentUri: bigShare.value,
+          contentType: "file",
+          contentMimeType: "application/zip",
+          contentSize: 200 * 1024 * 1024,
+          originalName: "archive.zip",
+        },
+        {
+          ...tooBigShare,
+          contentUri: tooBigShare.value,
+          contentType: "file",
+          contentMimeType: "application/octet-stream",
+          contentSize: TWO_GIB + 1,
+          originalName: "huge.bin",
+        },
+      ],
+      fileReader: {
+        readBase64: async () => "",
+        persistFile: async (uri) => uri,
+        readSize: async (uri) => (uri.includes("archive") ? 200 * 1024 * 1024 : TWO_GIB + 1),
+        removeOwnedFile: async () => undefined,
+      },
+    });
+    expect(draft.attachments.map((a) => a.name)).toEqual(["archive.zip"]);
+    expect(draft.warnings).toEqual(["'huge.bin' exceeds the 2048 MB attachment limit."]);
+
+    const smallFile = {
+      id: "small",
+      type: "file" as const,
+      name: "note.txt",
+      mimeType: "text/plain",
+      sizeBytes: 1024,
+      fileUri: "file:///documents/note.txt",
+    };
+    const twoMibFile = {
+      id: "two-mib",
+      type: "file" as const,
+      name: "two.bin",
+      mimeType: "application/octet-stream",
+      sizeBytes: 2 * 1024 * 1024,
+      fileUri: "file:///documents/two.bin",
+    };
+    const largeFile = {
+      id: "large",
+      type: "file" as const,
+      name: "archive.zip",
+      mimeType: "application/zip",
+      sizeBytes: 200 * 1024 * 1024,
+      fileUri: "file:///documents/archive.zip",
+    };
+    const twoGiBConfig = {
+      environment: { capabilities: { fileAttachments: { maxUploadBytes: TWO_GIB } } },
+    };
+    const magicDnsConfig = {
+      environment: {
+        capabilities: {
+          fileAttachments: { maxUploadBytes: TWO_GIB, tailscalePeer: true as const },
+        },
+      },
+    };
+    const oneMiBConfig = {
+      environment: { capabilities: { fileAttachments: { maxUploadBytes: 1024 * 1024 } } },
+    };
+
+    // Cached 2 GiB config with null connection imports BOTH small and 200 MiB files cleanly (no pending throw).
+    expect(
+      selectIncomingShareAttachmentsForServer({
+        attachments: [smallFile, largeFile],
+        serverConfig: twoGiBConfig,
+        connection: null,
+      }),
+    ).toEqual({ status: "ready", attachments: [smallFile, largeFile], warnings: [] });
+
+    // Direct loopback and tailscalePeer MagicDNS accept 200 MiB; known non-direct clamps to 50 MiB.
+    expect(
+      selectIncomingShareAttachmentsForServer({
+        attachments: [largeFile],
+        serverConfig: twoGiBConfig,
+        connection: directConn,
+      }),
+    ).toEqual({ status: "ready", attachments: [largeFile], warnings: [] });
+    expect(
+      selectIncomingShareAttachmentsForServer({
+        attachments: [largeFile],
+        serverConfig: magicDnsConfig,
+        connection: magicDnsConn,
+      }),
+    ).toEqual({ status: "ready", attachments: [largeFile], warnings: [] });
+    expect(
+      selectIncomingShareAttachmentsForServer({
+        attachments: [largeFile],
+        serverConfig: twoGiBConfig,
+        connection: nonDirectConn,
+      }),
+    ).toMatchObject({
+      status: "ready",
+      attachments: [],
+      warnings: ["'archive.zip' exceeds the 50 MB attachment limit."],
+    });
+
+    // 2 MiB file against a 1 MiB server is rejected on known and unknown routes alike.
+    for (const connection of [directConn, nonDirectConn, null]) {
+      expect(
+        selectIncomingShareAttachmentsForServer({
+          attachments: [twoMibFile],
+          serverConfig: oneMiBConfig,
+          connection,
+        }),
+      ).toMatchObject({
+        status: "ready",
+        attachments: [],
+        warnings: ["'two.bin' exceeds the 1 MB attachment limit."],
+      });
+    }
+  });
 });
 
 describe("share cleanup ownership", () => {

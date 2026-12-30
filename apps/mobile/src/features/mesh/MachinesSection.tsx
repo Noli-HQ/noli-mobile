@@ -357,10 +357,11 @@ export function MachinesSection(props: {
   const environments = useWorkspaceEnvironments();
   const [notice, setNotice] = useState<string | null>(null);
   const online = props.status?.state === "online";
-  // oxlint-disable-next-line noli/no-unreasoned-state-sync -- presence comes only from discovery: the tailnet is probed once each time the list opens with the node online
+  const tailscaleOnline = props.status?.tailscale.state === "online";
+  // oxlint-disable-next-line noli/no-unreasoned-state-sync -- tailnet presence comes from discovery; unpaired LAN probing is strictly manual (never auto-triggered)
   useEffect(() => {
-    if (online) void NoliMesh.discover().catch(() => {});
-  }, [online]);
+    if (tailscaleOnline) void NoliMesh.discover().catch(() => {});
+  }, [tailscaleOnline]);
   const forgetting = useAtomValue(forgettingBindingsAtom);
   const list = meshMachines({
     status: props.status,

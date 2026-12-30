@@ -49,4 +49,63 @@ describe("one allowlist for Android and iOS", () => {
       expect(ios[phase]).toEqual(android[phase]);
     }
   });
+
+  it("retains mDNSResponder _noli-mesh._tcp queries in iOS pktap displayFilter and notes DNS attribution limits", async () => {
+    const { displayFilter } = await import("./analyze.mts");
+    const { macNetwork, pktapPacketsFrom } = await import("./pktap.mts");
+    const { scenarioAllowlist } = await import("../../../../scripts/lib/outbound-allowlist.ts");
+    const { judge } = await import("../android-outbound/outbound.mts");
+
+    const filter = displayFilter([100], { tcp: [], udp: [] });
+    expect(filter).toContain('matches "(?i)_noli-mesh\\\\._tcp"');
+    expect(filter).toContain("mDNSResponder");
+
+    const network = macNetwork({
+      addresses: ["192.168.1.20"],
+      resolvers: ["192.168.1.1"],
+      gateway: "192.168.1.1",
+      router: ["192.168.1.1"],
+      ipv6: false,
+    });
+    const hs = scenarioAllowlist("headscale", "ios", {
+      headscale: { controlHost: "hs.example.com", controlPort: 8443, derpEndpoints: [] },
+    });
+    const marker = (name: string, time: number) => ({
+      time,
+      src: "192.168.1.20",
+      dst: "192.168.1.1",
+      dscp: 0,
+      protocol: "udp" as const,
+      srcPort: 40000,
+      dstPort: 53,
+      payload: 30,
+      syn: false,
+      ack: false,
+      close: false,
+      closeRecord: false,
+      queries: [`noli-gate-phase-${name}.invalid`],
+      answer: null,
+      sni: null,
+      host: null,
+      natPmp: null,
+      party: "system" as const,
+    });
+    const verdict = judge(
+      {
+        packets: [
+          marker("launch", 10),
+          marker("headscale_firstrun", 50),
+          marker("headscale_mesh", 75),
+          marker("suspend", 105),
+          marker("end", 135),
+        ],
+        unreadable: 0,
+      },
+      hs,
+      network,
+    );
+    expect(verdict.notes).toBeDefined();
+    expect(verdict.notes?.[0]).toContain("cannot be attributed per-app");
+    expect(pktapPacketsFrom("", [], network).packets).toEqual([]);
+  });
 });

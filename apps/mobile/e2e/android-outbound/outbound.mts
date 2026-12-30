@@ -3,7 +3,11 @@
  * the app's packets, the browser's and a control's with their own DSCP, by UID, and starts each
  * phase with a lookup of noli-gate-phase-<name>.invalid (RFC 6761), so the capture carries its phases.
  */
-import type { OutboundAllowlist, Transport } from "../../../../scripts/lib/outbound-allowlist.ts";
+import {
+  isRfc1918Ipv4,
+  type OutboundAllowlist,
+  type Transport,
+} from "../../../../scripts/lib/outbound-allowlist.ts";
 import { hostMatches } from "../../../../scripts/lib/outbound-hosts.ts";
 
 export const APP_DSCP = 46;
@@ -160,6 +164,8 @@ export interface Verdict {
   readonly phases: ReadonlyArray<PhaseReport>;
   /** Unlisted lookups nothing reached, outside the sign-in phase: no UID, so a person reviews them. */
   readonly review: ReadonlyArray<string>;
+  /** Diagnostic caveats (for example iOS system resolver DNS attribution limits). */
+  readonly notes?: ReadonlyArray<string>;
 }
 
 // tshark's -T fields columns, in this order (analyze.mts passes them).
@@ -438,10 +444,31 @@ export function judge(
     [];
   const lookups: Array<{ readonly time: number; readonly name: string }> = [];
   const appLookups: Array<{ readonly time: number; readonly name: string }> = [];
+  const localMdnsQueries: Array<{ readonly time: number; readonly name: string }> = [];
   const controls = { before: new Set<string>(), last: new Set<string>() };
   const portMappings: Array<{ readonly time: number; readonly opcode: number }> = [];
   const routerFailures = new Set<string>();
   const local = new Set<string>();
+  const MDNS_MULTICAST_IPS = new Set(["224.0.0.251", "ff02::fb"]);
+  const isNoliMdnsQuery = (name: string) => {
+    const normalized = name.toLowerCase().replace(/\.$/, "");
+    return normalized === "_noli-mesh._tcp.local" || normalized === "_noli-mesh._tcp";
+  };
+  const allowedLanPeer = (phase: string, flow: Flow): boolean => {
+    const spec = allowlist.phases.find((candidate) => candidate.phase === phase);
+    if (spec?.allowedPeers === undefined || flow.protocol !== "tcp" || flow.dstPort === null) {
+      return false;
+    }
+    if (
+      !isRfc1918Ipv4(flow.dst) ||
+      network.router.includes(flow.dst) ||
+      network.resolvers.includes(flow.dst) ||
+      isGuest(flow.dst)
+    ) {
+      return false;
+    }
+    return spec.allowedPeers.some((peer) => peer.ip === flow.dst && peer.port === flow.dstPort);
+  };
   // Where the app asked a resolver from: the ports its answers may come back to.
   const askedFrom = new Set<string>();
   const lastPhase = markers.at(-2)!;
@@ -498,6 +525,25 @@ export function judge(
       continue;
     }
     if (isMarker(packet)) continue;
+    // Dedicated _noli-mesh._tcp mDNS branch (multicast UDP/5353 queries only) before port-53 DNS
+    // and generic UDP flows. Always record any matching _noli-mesh._tcp query even in mixed
+    // OS-daemon packets, and only exempt the packet from further auditing when every query matches.
+    if (
+      packet.protocol === "udp" &&
+      packet.dstPort === 5353 &&
+      MDNS_MULTICAST_IPS.has(packet.dst) &&
+      packet.answer === null &&
+      packet.queries.some(isNoliMdnsQuery)
+    ) {
+      if (isGuest(packet.src)) {
+        for (const name of packet.queries) {
+          if (isNoliMdnsQuery(name)) localMdnsQueries.push({ time: packet.time, name });
+        }
+      }
+      if (packet.queries.every(isNoliMdnsQuery)) {
+        continue;
+      }
+    }
     // The app's lookups are DNS only on port 53: a DNS-shaped packet elsewhere is judged as traffic.
     // Every question is judged: one message can ask several. Only over UDP or TCP: ICMP quoting a
     // query (an error about one) is the app sending ICMP.
@@ -670,11 +716,17 @@ export function judge(
   // Names from lookups are only candidates: an address can serve several hosts. A connection that
   // carried data must be allowed under each; one that sent none revealed only the address.
   const permitted = (phase: string, flow: Flow) =>
-    flow.namedBy === "lookup" && flow.bytesOut > 0
+    allowedLanPeer(phase, flow) ||
+    (flow.namedBy === "lookup" && flow.bytesOut > 0
       ? flow.names.every((name) => listed(phase, [name]).length > 0)
-      : listed(phase, flow.names).length > 0;
+      : listed(phase, flow.names).length > 0);
   const carries = (phase: string, flow: Flow) =>
-    listed(phase, flow.names).some((host) => host.transport.includes(flow.protocol));
+    allowedLanPeer(phase, flow) ||
+    listed(phase, flow.names).some(
+      (host) =>
+        host.transport.includes(flow.protocol) &&
+        (host.ports === undefined || (flow.dstPort !== null && host.ports.includes(flow.dstPort))),
+    );
   // A later phase lets a connection carry data only if it would let it open there.
   const stillAllowed = (phase: string, flow: Flow) =>
     phase !== END_PHASE && permitted(phase, flow) && carries(phase, flow);
@@ -695,7 +747,7 @@ export function judge(
       failures.push(`the app reached ${describe(flow)} outside every phase`);
       continue;
     }
-    if (flow.namedBy === "none") {
+    if (flow.namedBy === "none" && !allowedLanPeer(phase, flow)) {
       failures.push(
         `${phase}: the app reached ${describe(flow)}, with no TLS server name, HTTP Host or lookup to name it`,
       );
@@ -833,20 +885,64 @@ export function judge(
       );
     };
     const exchange = phase.exchange;
+    const exchangePorts = phase.exchangePorts ?? [80, 443];
     if (
       exchange !== undefined &&
       !flows.some(
         (flow) =>
           flow.party === "app" &&
           flow.protocol === "tcp" &&
-          (flow.dstPort === 80 || flow.dstPort === 443) &&
+          flow.dstPort !== null &&
+          exchangePorts.includes(flow.dstPort) &&
           flow.names.some((name) => hostMatches(exchange, name)) &&
           answered(flow),
       )
     ) {
       failures.push(
-        `${phase.phase}: the app completed no exchange with ${exchange}: no connection to it over tcp/80 or tcp/443 got bytes back`,
+        `${phase.phase}: the app completed no exchange with ${exchange}: no connection to it over ${exchangePorts.map((port) => `tcp/${port}`).join(" or ")} got bytes back`,
       );
+    }
+    if (
+      phase.appTraffic &&
+      phase.allowedPeers !== undefined &&
+      phase.allowedPeers.length > 0 &&
+      !flows.some(
+        (flow) => flow.party === "app" && allowedLanPeer(phase.phase, flow) && answered(flow),
+      )
+    ) {
+      failures.push(
+        `${phase.phase}: the app completed no bidirectional exchange with any authorized LAN fixture peer`,
+      );
+    }
+    const mdnsInPhase = localMdnsQueries.filter((q) => phaseAt(q.time) === phase.phase);
+    if (phase.mdns === true) {
+      if (mdnsInPhase.length === 0) {
+        failures.push(
+          `${phase.phase}: expected a locally originated _noli-mesh._tcp mDNS query, saw none`,
+        );
+      }
+    } else if (phase.mdns !== "optional" && mdnsInPhase.length > 0) {
+      failures.push(
+        `${phase.phase}: saw ${mdnsInPhase.length} locally originated _noli-mesh._tcp mDNS query packet(s) where mDNS is forbidden`,
+      );
+    }
+    if (phase.forbiddenHosts !== undefined && phase.forbiddenHosts.length > 0) {
+      const forbidden = (name: string) =>
+        phase.forbiddenHosts!.some((pattern) => hostMatches(pattern, name));
+      for (const flow of flows.filter(
+        (candidate) => candidate.party === "app" && phaseAt(candidate.opened) === phase.phase,
+      )) {
+        const hit = flow.names.find(forbidden);
+        if (hit !== undefined) {
+          failures.push(`${phase.phase}: forbidden host ${hit} contacted via ${describe(flow)}`);
+        }
+      }
+      const dnsPool = network.reviewsLookups ? [...appLookups, ...lookups] : appLookups;
+      for (const lookup of dnsPool.filter((entry) => phaseAt(entry.time) === phase.phase)) {
+        if (forbidden(lookup.name)) {
+          failures.push(`${phase.phase}: forbidden host ${lookup.name} appeared in DNS lookup`);
+        }
+      }
     }
     for (const host of allowlist.browser.filter((entry) => entry.phase === phase.phase)) {
       const page = report.flows.browser
@@ -855,6 +951,12 @@ export function judge(
       const loaded = page >= PAGE_BYTES_IN;
       if (!loaded) failures.push(`${phase.phase}: the browser never loaded ${host.name}`);
     }
+  }
+  const mdnsOutsidePhases = localMdnsQueries.filter((q) => phaseAt(q.time) === null);
+  if (mdnsOutsidePhases.length > 0) {
+    failures.push(
+      `outside every phase: saw ${mdnsOutsidePhases.length} locally originated _noli-mesh._tcp mDNS query packet(s)`,
+    );
   }
   // Lookups nothing reached carry no UID, so unlisted ones go to a person, in every phase but the
   // sign-in's, where the browser's own lookups would bury them.
@@ -866,7 +968,16 @@ export function judge(
         .unreached.filter((name) => listed(phase.phase, [name]).length === 0)
         .map((name) => `${phase.phase}: ${name}`),
     );
-  return { failures, phases, review };
+  const notes: string[] = [];
+  if (
+    !network.reviewsLookups &&
+    allowlist.phases.some((phase) => (phase.forbiddenHosts?.length ?? 0) > 0)
+  ) {
+    notes.push(
+      "iOS system resolver DNS queries cannot be attributed per-app; forbiddenHosts was enforced on app TCP/UDP/SNI/Host flows and app-attributed lookups only.",
+    );
+  }
+  return notes.length > 0 ? { failures, phases, review, notes } : { failures, phases, review };
 }
 
 /** The report, as Markdown: each phase's hosts per party, then the verdict. */
@@ -917,6 +1028,9 @@ export function formatReport(verdict: Verdict): string {
       );
     }
     lines.push("");
+  }
+  if (verdict.notes !== undefined && verdict.notes.length > 0) {
+    lines.push("## Notes", "", ...verdict.notes.map((note) => `- ${note}`), "");
   }
   lines.push(
     verdict.failures.length === 0

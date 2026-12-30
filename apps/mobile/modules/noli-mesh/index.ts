@@ -21,22 +21,36 @@ export {
 } from "./src/machines";
 export { isInstanceId, type RuntimeClient } from "./src/runtime";
 export {
+  LAN_STATES,
   MESH_STATES,
   PAIRING_STATES,
+  PEER_TRANSPORTS,
   STATE_RESETS,
+  TAILSCALE_STATES,
   compareU64,
+  normalizeControlUrl,
+  validateAuthUrl,
+  type AuthUrlError,
+  type AuthUrlValidation,
+  type LanState,
+  type LanStatus,
   type MeshPeer,
   type MeshState,
   type NodeStatus,
   type PairedServer,
   type Pairing,
   type PairingState,
+  type PeerTransport,
   type StateReset,
   type StatusSnapshot,
+  type TailscaleState,
+  type TailscaleStatus,
 } from "./src/status";
 export type {
+  LanPermissionState,
   ListenerMode,
   NativeDiagnostics,
+  NativeLanPermissionEvent,
   NativeStartInfo,
   NetworkAvailability,
 } from "./src/types";
@@ -58,6 +72,14 @@ export const NoliMeshMachines = createMachines(NativeMesh);
 export const NoliMeshNetwork = {
   subscribe(listener: () => void): () => void {
     const subscription = NativeMesh.addListener("networkChanged", listener);
+    return () => subscription.remove();
+  },
+};
+
+/** Platform local-network permission updates (iOS PolicyDenied / Android API 37). */
+export const NoliMeshLanPermission = {
+  subscribe(listener: (event: import("./src/types").NativeLanPermissionEvent) => void): () => void {
+    const subscription = NativeMesh.addListener("lanPermissionChanged", listener);
     return () => subscription.remove();
   },
 };

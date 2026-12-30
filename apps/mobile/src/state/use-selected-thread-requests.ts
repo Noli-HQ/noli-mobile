@@ -26,7 +26,9 @@ import {
   composerAttachmentsStillUploading,
 } from "./composer-attachment-uploads";
 import { useAtomValue } from "@effect/atom-react";
+import * as Option from "effect/Option";
 import { useRef, useState } from "react";
+import { usePreparedConnection } from "./session";
 
 import {
   type EnvironmentId,
@@ -273,6 +275,9 @@ export function useSelectedThreadRequests() {
           ] ?? {},
         )
       : {};
+  const questionPreparedConnection = Option.getOrNull(
+    usePreparedConnection(selectedThreadShell?.environmentId ?? null),
+  );
   const activePendingUserInputDrafts =
     activePendingUserInput && selectedThreadShell
       ? Object.fromEntries(
@@ -288,6 +293,7 @@ export function useSelectedThreadRequests() {
               environmentId: selectedThreadShell.environmentId,
               attachments,
               serverConfig: questionServerConfig,
+              connection: questionPreparedConnection,
               states: uploadStates,
             };
             return [

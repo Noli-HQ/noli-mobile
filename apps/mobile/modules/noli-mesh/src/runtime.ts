@@ -1,5 +1,12 @@
 import { MeshError, meshError, meshCall, toMeshError } from "./errors";
-import { type NodeStatus, type StatusSnapshot, compareU64, parseStatus, parseU64 } from "./status";
+import {
+  type NodeStatus,
+  type StatusSnapshot,
+  compareU64,
+  normalizeControlUrl,
+  parseStatus,
+  parseU64,
+} from "./status";
 import type { NativeDiagnostics, NativeStartInfo, NoliMeshNativeModule } from "./types";
 
 export type StatusListener = (snapshot: StatusSnapshot) => void;
@@ -11,9 +18,19 @@ export interface RuntimeClient {
   start(): Promise<NativeStartInfo>;
   enable(): Promise<void>;
   login(): Promise<void>;
+  /** Switches the coordination server URL ("" for Tailscale or validated https:// Headscale origin). */
+  setControlServer(controlUrl: string): Promise<void>;
+  /** Signs out of Tailscale/Headscale while keeping identity, pairings, and active LAN sessions. */
+  tailscaleSignOut(): Promise<void>;
+  /** Enrolls Tailscale/Headscale using a one-shot pre-auth key (never persisted or logged). */
+  enableWithAuthKey(authKey: string): Promise<void>;
+  /** Enables or disables local LAN-direct transport independently of Tailscale/Headscale. */
+  setLanEnabled(enabled: boolean): Promise<void>;
   disconnect(): Promise<void>;
   /** Probes the tailnet for Noli machines once; results appear in status `peers`. */
   discover(): Promise<void>;
+  /** Explicitly probes pairing-open (p=1) LAN candidates discovered on the local network. */
+  discoverLan(): Promise<void>;
   /** Starts outgoing pairing with a discovered peer; resolves the pairing as in status `pairings`. */
   pairStart(peerId: string): Promise<string>;
   /** Confirms an `approved` pairing once the user compared the code on both devices. */
@@ -64,8 +81,13 @@ export type RuntimeNative = Pick<
   | "start"
   | "enable"
   | "login"
+  | "setControlServer"
+  | "tailscaleSignOut"
+  | "enableWithAuthKey"
+  | "setLanEnabled"
   | "disconnect"
   | "discover"
+  | "discoverLan"
   | "pairStart"
   | "pairConfirm"
   | "pairCancel"
@@ -174,8 +196,39 @@ export function createRuntimeClient(
     },
     enable: () => meshCall(() => native.enable()),
     login: () => meshCall(() => native.login()),
+    setControlServer: (controlUrl) => {
+      let normalized: string;
+      try {
+        normalized = normalizeControlUrl(controlUrl);
+      } catch (error) {
+        return Promise.reject(
+          meshError(
+            "invalid_argument",
+            error instanceof Error ? error.message : "Invalid control server URL.",
+          ),
+        );
+      }
+      return meshCall(() => native.setControlServer(normalized));
+    },
+    tailscaleSignOut: () => meshCall(() => native.tailscaleSignOut()),
+    enableWithAuthKey: (authKey) => {
+      if (authKey === "" || authKey.length > 512 || /[\x00-\x20\x7f]/.test(authKey)) {
+        return Promise.reject(meshError("invalid_argument", "Invalid pre-auth key."));
+      }
+      if (authKey.startsWith("tskey-client-")) {
+        return Promise.reject(
+          meshError(
+            "invalid_argument",
+            "OAuth client secrets (tskey-client-) are not supported; use a pre-auth key.",
+          ),
+        );
+      }
+      return meshCall(() => native.enableWithAuthKey(authKey));
+    },
+    setLanEnabled: (enabled) => meshCall(() => native.setLanEnabled(enabled)),
     disconnect: () => meshCall(() => native.disconnect()),
     discover: () => meshCall(() => native.discover()),
+    discoverLan: () => meshCall(() => native.discoverLan()),
     pairStart: (peerId) => meshCall(() => native.pairStart(peerId)),
     pairConfirm: (requestId) => meshCall(() => native.pairConfirm(requestId)),
     pairCancel: (requestId) => meshCall(() => native.pairCancel(requestId)),

@@ -303,10 +303,78 @@ describe("shared thread identity and connectivity", () => {
     expect(
       isReadReceipt({
         type: "suggest",
-        shareId,
         address,
+        shareId,
         suggestion: { id: "id", text: "hello", files: [] },
       }),
     ).toBe(false);
+  });
+
+  it("handles custom public FQDNs and mixed *.ts.net + custom-domain connections uniformly", () => {
+    const customAddress = "friends.example.com" as unknown as FriendsState["entrance"]["address"] &
+      string;
+    const teamAddress = "chat.team.example.org" as unknown as FriendsState["entrance"]["address"] &
+      string;
+    const customShareId = GuestShareId.make("custom-share");
+    const customConnection: Connection = {
+      name: "Dana",
+      address: customAddress,
+      status: "online",
+      opened: [],
+      threads: [{ shareId: customShareId, title: "Custom Domain Thread", updatedAt: time }],
+    };
+    const teamConnection: Connection = {
+      name: "Lee",
+      address: teamAddress,
+      status: "online",
+      opened: [],
+      threads: [{ shareId: other, title: "Team Thread", updatedAt: time }],
+    };
+    const mixedState: FriendsState = {
+      ...state,
+      entrance: { state: "on", address: customAddress },
+      connections: [connection, customConnection, teamConnection],
+    };
+
+    expect(canInvite(mixedState)).toBe(true);
+    expect(canShare(mixedState, thread)).toBe(true);
+    expect(
+      canAct(
+        mixedState,
+        {
+          type: "suggest",
+          address: customAddress,
+          shareId: customShareId,
+          suggestion: { id: "s1", text: "Looks good", files: [] },
+        },
+        true,
+        false,
+      ),
+    ).toBe(true);
+    expect(
+      canAct(
+        mixedState,
+        {
+          type: "suggest",
+          address,
+          shareId,
+          suggestion: { id: "s2", text: "Still works on ts.net", files: [] },
+        },
+        true,
+        false,
+      ),
+    ).toBe(true);
+    expect(sharedListing(customConnection, customShareId)?.title).toBe("Custom Domain Thread");
+    expect(readerAccess(customConnection, customShareId, false)).toEqual({
+      owner: customConnection,
+      listing: customConnection.threads[0],
+    });
+    const failedCustom: FriendDelivery = {
+      ...delivery,
+      shareId: customShareId,
+      id: "custom-failed",
+      status: "failed",
+    };
+    expect(outstandingDeliveries(customShareId, [failedCustom], [])).toEqual([failedCustom]);
   });
 });

@@ -1,4 +1,5 @@
-import type { EnvironmentId, ProjectId, ScopedThreadRef, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
 import { useIsFocused, useNavigation, useNavigationState } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { Keyboard } from "react-native";

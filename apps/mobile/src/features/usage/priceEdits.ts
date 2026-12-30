@@ -1,15 +1,15 @@
+import { accountDriverKind, AccountSignInKind, type AccountRecord } from "@noli/contracts/accounts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import {
-  accountDriverKind,
-  AccountSignInKind,
   isManagedDriverAllowed,
   isManagedSettingPath,
-  type AccountRecord,
-  type EnvironmentId,
   type ManagedPolicySummary,
-  type ServerSettings,
-  type ServerSettingsPatch,
-  type UsageModelPriceOverride,
-} from "@noli/contracts";
+} from "@noli/contracts/managedPolicy";
+import type {
+  ServerSettings,
+  ServerSettingsPatch,
+  UsageModelPriceOverride,
+} from "@noli/contracts/settings";
 
 type PricingSettings = Pick<
   ServerSettings,

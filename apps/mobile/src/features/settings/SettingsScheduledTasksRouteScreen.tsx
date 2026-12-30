@@ -3,27 +3,26 @@ import { managedCapabilityDenial } from "@noli/client-runtime/contract-labels";
 import { weekdayShortLabel } from "@noli/client-runtime/weekday-label";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
+import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
+import { clampManagedRuntimeMode } from "@noli/contracts/managedPolicy";
 import {
-  AuthOrchestrationOperateScope,
-  clampManagedRuntimeMode,
   resolveProjectProviderInstanceEnabled,
   resolveReportedProviderEnabled,
-} from "@noli/contracts";
+} from "@noli/contracts/settings";
 import { readEnvironmentScope } from "../../state/session";
+import type { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
 import type {
-  EnvironmentId,
-  ProjectId,
   ScheduledTask,
   ScheduledTaskThreadMode,
   ScheduledTaskUpsertInput,
-} from "@noli/contracts";
+} from "@noli/contracts/scheduledTask";
+import { trimAsciiWhitespace } from "@noli/contracts/baseSchemas";
 import {
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
   MAX_WEBHOOK_FILTERS,
-  resolveEnvironmentMachineKind,
   scheduledTaskThreadMode,
-  trimAsciiWhitespace,
-} from "@noli/contracts";
+} from "@noli/contracts/scheduledTask";
+import { resolveEnvironmentMachineKind } from "@noli/contracts/server";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import type { MenuAction } from "@react-native-menu/menu";
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";

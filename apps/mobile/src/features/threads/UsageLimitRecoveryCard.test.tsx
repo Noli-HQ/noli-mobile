@@ -1,5 +1,5 @@
 import type { EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";

@@ -95,12 +95,11 @@ import type { ThreadPrPresentation } from "../../state/thread-pr-presentation";
 import { ThreadPrDemandProvider } from "../../state/thread-pr-demand";
 import { showMoreOlderSettled } from "../../state/olderSettledShelf";
 import {
-  isThreadListRowItem,
   threadListRowsAreEqual,
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
-  type ThreadListRowItem,
-} from "./threadList";
+} from "@noli/client-runtime/state/thread-list";
+import { isThreadListRowItem, type ThreadListRowItem } from "./threadList";
 import {
   insertThreadListShelfSpacer,
   ThreadListShelfSpacer,
@@ -361,8 +360,11 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     titleRegenerationEnvironmentIds,
   } = listEnvironments;
   const rowPermissionsByEnvironmentId = useAtomValue(threadRowPermissionsAtom);
-  const { locale: snoozeMenuLocale, presetsByEnvironment: resolvedSnoozePresets } =
-    useThreadListSnoozePresets(snoozePresetsByEnvironmentId, now);
+  const {
+    locale: snoozeMenuLocale,
+    minute: snoozePresetMinute,
+    presetsByEnvironment: resolvedSnoozePresets,
+  } = useThreadListSnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
   const {
@@ -383,7 +385,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       ? {}
       : { environmentLabelById: searchEnvironmentLabelById }),
     settlementEnvironmentIds,
-    snoozeEnvironmentIds,
     pinReorderEnvironmentIds,
     activeReorderEnvironmentIds,
     queuedThreadKeys,
@@ -505,8 +506,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     onScroll: onFabScroll,
     onScrollBeginDrag: handleScrollBeginDrag,
   });
-  // Recycle equality needs project/search data for titles and favicons; keep reorder support and the minute clock on items to limit updates.
+  // Recycle equality needs project/search data for titles and favicons; keep reorder support on items to limit updates. The minute refreshes the rows' snooze times.
   const listExtraData = {
+    snoozePresetMinute,
     snoozeMenuLocale,
     activeNewTask,
     selectedThreadKey: selectedThreadKey ?? "",
@@ -587,6 +589,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       }
       case "list-thread": {
         const thread = item.item.thread;
+        const offersSnooze = !item.item.snoozed && snoozeEnvironmentIds.has(thread.environmentId);
         const threadKey = scopedThreadKey(thread.environmentId, thread.id);
         const scopeKey = scopedProjectKey(thread.environmentId, thread.projectId);
         const rowPermissions =
@@ -611,11 +614,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             snoozed={item.item.snoozed}
             pinned={item.item.pinned}
             wokeAt={item.item.wokeAt}
-            snoozePresetMinute={item.snoozePresetMinute}
+            snoozePresetMinute={offersSnooze ? snoozePresetMinute : undefined}
             resolvedSnoozePresets={
-              item.snoozePresetMinute === undefined
-                ? undefined
-                : resolvedSnoozePresets.get(thread.environmentId)
+              offersSnooze ? resolvedSnoozePresets.get(thread.environmentId) : undefined
             }
             snoozeWakeLabelText={item.snoozeWakeLabelText}
             timeLabel={item.timeLabel}

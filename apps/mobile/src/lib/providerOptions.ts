@@ -1,11 +1,11 @@
 import type {
   ModelCapabilities,
-  ModelSelection,
-  ProviderInstanceId,
   ProviderOptionDescriptor,
   ProviderOptionSelection,
-  ServerProviderModel,
-} from "@noli/contracts";
+} from "@noli/contracts/model";
+import type { ModelSelection } from "@noli/contracts/modelSelection";
+import type { ProviderInstanceId } from "@noli/contracts/providerInstance";
+import type { ServerProviderModel } from "@noli/contracts/server";
 import {
   buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionDescriptors,

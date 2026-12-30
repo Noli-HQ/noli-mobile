@@ -9,7 +9,7 @@ import {
   noIssuePicks,
 } from "@noli/client-runtime/issue-selection";
 import { isSelected, toggleSelection } from "@noli/client-runtime/pull-request-selection";
-import type { IssueLabelCandidate } from "@noli/contracts";
+import type { IssueLabelCandidate } from "@noli/contracts/issue";
 import { msg, useGT } from "gt-react-native";
 import { useEffect, useState } from "react";
 

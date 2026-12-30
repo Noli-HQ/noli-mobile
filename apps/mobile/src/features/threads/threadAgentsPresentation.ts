@@ -11,7 +11,8 @@ import {
   type SubagentWorkflowGroup,
 } from "@noli/client-runtime/state/subagentRuntime";
 import { REASONING_EFFORT_OPTION_IDS } from "@noli/client-runtime/state/thread-execution";
-import type { OrchestrationV2Subagent, ServerProvider } from "@noli/contracts";
+import type { OrchestrationV2Subagent } from "@noli/contracts/orchestrationV2";
+import type { ServerProvider } from "@noli/contracts/server";
 import { resolveSelectableModel } from "@noli/shared/model";
 import { msg } from "gt-react-native";
 

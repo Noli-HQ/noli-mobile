@@ -1,6 +1,6 @@
 import { settlePromise, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
 import { errorDisplayMessage } from "@noli/client-runtime/errors";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Option from "effect/Option";
 import * as Dialog from "../../components/ui/Dialog";
 import { TextInputWrapper } from "expo-paste-input";
@@ -10,7 +10,8 @@ import {
   convertPastedImagesToAttachments,
   type ComposerMediaSource,
 } from "../../lib/composerImages";
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS, type UserInputQuestion } from "@noli/contracts";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@noli/contracts/chatAttachment";
+import type { UserInputQuestion } from "@noli/contracts/providerRuntime";
 import { useAtomValue } from "@effect/atom-react";
 import { View, type TextInputInstance } from "react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";

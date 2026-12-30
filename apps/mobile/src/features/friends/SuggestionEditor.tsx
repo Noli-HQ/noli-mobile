@@ -1,10 +1,10 @@
 import type { FriendTarget } from "@noli/client-runtime/state/friends";
+import type { FriendSuggestion } from "@noli/contracts/friends";
 import {
   GUEST_MESSAGE_MAX_ATTACHMENTS,
   GUEST_MESSAGE_MAX_ATTACHMENT_BYTES,
   GUEST_MESSAGE_MAX_LENGTH,
-  type FriendSuggestion,
-} from "@noli/contracts";
+} from "@noli/contracts/guestShare";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";

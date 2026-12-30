@@ -15,7 +15,8 @@ import {
 } from "@noli/client-runtime/thread-pull-request-compatibility";
 import { sourceControlClients } from "@noli/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
-import { AuthOrchestrationOperateScope, type ThreadPullRequestLink } from "@noli/contracts";
+import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
+import type { ThreadPullRequestLink } from "@noli/contracts/threadPullRequest";
 import * as Clipboard from "expo-clipboard";
 import { useGT, select } from "gt-react-native";
 

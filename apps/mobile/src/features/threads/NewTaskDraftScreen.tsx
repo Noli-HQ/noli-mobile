@@ -14,13 +14,13 @@ import { scopedProjectKey } from "../../lib/scopedEntities";
 import { connectionTone } from "../connection/connectionTone";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
 import { AppBar } from "../../components/ui/AppBar";
-import { ThreadId } from "@noli/contracts";
+import { ThreadId } from "@noli/contracts/baseSchemas";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { pickableProjectGroups } from "@noli/client-runtime/state/project-grouping";
 import { settlePromise, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
 import {
@@ -36,12 +36,10 @@ import { Platform, Pressable, View } from "react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { KeyboardController, KeyboardStickyView } from "react-native-keyboard-controller";
 
-import {
-  AuthOrchestrationOperateScope,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  resolveEnvironmentMachineKind,
-} from "@noli/contracts";
+import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@noli/contracts/chatAttachment";
+import { DEFAULT_PROVIDER_INTERACTION_MODE } from "@noli/contracts/providerPolicy";
+import { resolveEnvironmentMachineKind } from "@noli/contracts/server";
 
 import { ComposerEditor, type ComposerEditorHandle } from "../../components/ComposerEditor";
 import { composerContextImportsAtom } from "../../state/use-composer-drafts";
@@ -627,7 +625,7 @@ export function NewTaskDraftScreen(props: {
     locked: isComposerInteractionLocked,
   });
 
-  async function handleStart(): Promise<import("@noli/contracts").MessageId | null> {
+  async function handleStart(): Promise<import("@noli/contracts/baseSchemas").MessageId | null> {
     const selectedProject = flow.selectedProject;
     const draftKey = flow.draftKey;
     if (

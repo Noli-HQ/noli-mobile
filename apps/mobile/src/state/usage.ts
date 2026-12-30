@@ -1,14 +1,13 @@
+import { AuthProvidersManageScope, AuthDiagnosticsReadScope } from "@noli/contracts/auth";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import {
-  AuthProvidersManageScope,
-  AuthDiagnosticsReadScope,
   USAGE_CONTRACT_VERSION,
-  type EnvironmentId,
   type UsageAccessRequest,
   type UsageModelFilter,
   type UsageProviderKind,
   type UsageSummary,
   type UsageSummaryInput,
-} from "@noli/contracts";
+} from "@noli/contracts/usage";
 import { environmentConnectionAtom } from "@noli/client-runtime/state/runtime";
 import {
   refreshUsage,
@@ -21,7 +20,8 @@ import {
 } from "@noli/client-runtime/state/usage-access";
 import { mergeUsage, type EnvironmentUsage, type MergedUsage } from "@noli/shared/usageMerge";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { mSource, msg, useMessages } from "gt-react-native";
 import { use, useCallback, useMemo } from "react";
 

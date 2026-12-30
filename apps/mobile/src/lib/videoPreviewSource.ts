@@ -1,9 +1,6 @@
-import {
-  SOURCE_CONTROL_MEDIA_ASSET,
-  type AssetResource,
-  type ChatFileAttachment,
-  type EnvironmentId,
-} from "@noli/contracts";
+import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@noli/contracts/assets";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { ChatFileAttachment } from "@noli/contracts/chatAttachment";
 import { videoMimeType } from "@noli/shared/video";
 
 import type { DraftComposerFileAttachment } from "./composerImages";

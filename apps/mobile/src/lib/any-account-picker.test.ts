@@ -1,4 +1,5 @@
-import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@noli/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@noli/contracts/providerInstance";
+import type { ServerProvider } from "@noli/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import { accountChoiceFor, pickerProviders, selectionOnInstance } from "./any-account-picker";

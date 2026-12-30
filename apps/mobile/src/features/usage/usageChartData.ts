@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@noli/contracts";
+import type { UsageProviderKind } from "@noli/contracts/usage";
 import type { DailyTotals } from "@noli/shared/usageMerge";
 
 import { PROVIDER_ORDER } from "./usageProviders";

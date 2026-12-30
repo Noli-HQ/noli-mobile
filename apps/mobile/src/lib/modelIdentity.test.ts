@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProviderModel,
-  type ServerConfig,
-} from "@noli/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@noli/contracts/providerInstance";
+import type { ServerProviderModel, ServerConfig } from "@noli/contracts/server";
 import { buildEnrichedModelReferences } from "./enrichedLinkPresentation";
 import { labeledModels, modelOnProvider, selectionLabel } from "./modelIdentity";
 import { buildModelOptions } from "./modelOptions";

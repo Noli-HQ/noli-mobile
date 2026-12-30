@@ -1,4 +1,5 @@
-import type { ComposerContextRecord, EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@noli/contracts/composerContext";
 import { imageMimeType } from "@noli/shared/image";
 import type { FilePreviewItem } from "../components/ui/FilePreviewModal.types";
 import { composerImageGallery } from "./composerImageGallery";

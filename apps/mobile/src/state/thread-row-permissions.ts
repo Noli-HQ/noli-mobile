@@ -3,11 +3,12 @@ import { sessionDeniesScope } from "@noli/client-runtime/state/session";
 import {
   AuthOrchestrationOperateScope,
   type AuthSessionState,
-  type EnvironmentId,
-  type ServerConfig,
   sessionGrantsScope,
-} from "@noli/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+} from "@noli/contracts/auth";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { ServerConfig } from "@noli/contracts/server";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 export interface ThreadRowPermissions {
   readonly canOperateThread: boolean;

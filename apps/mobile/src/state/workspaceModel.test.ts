@@ -1,6 +1,6 @@
 import { type EnvironmentShellSummary } from "@noli/client-runtime/state/shell";
 import { BearerConnectionProfile, BearerConnectionTarget } from "@noli/client-runtime/connection";
-import { EnvironmentId } from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
 

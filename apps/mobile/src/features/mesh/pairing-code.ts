@@ -1,4 +1,4 @@
-import { decodeMeshPairingHint, type MeshPairingHintProblem } from "@noli/contracts";
+import { decodeMeshPairingHint, type MeshPairingHintProblem } from "@noli/contracts/mesh";
 import { msg } from "gt-react-native";
 
 import type { NodeStatus } from "../../../modules/noli-mesh";

@@ -7,9 +7,9 @@ import {
   RunAttemptId,
   RunId,
   ThreadId,
-  type OrchestrationV2ProviderTurnTokenUsage,
-  type ThreadStats,
-} from "@noli/contracts";
+} from "@noli/contracts/baseSchemas";
+import type { OrchestrationV2ProviderTurnTokenUsage } from "@noli/contracts/orchestrationV2";
+import type { ThreadStats } from "@noli/contracts/threadStats";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 import {

@@ -3,7 +3,7 @@ import {
   isAtomCommandOutcomeUnknown,
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
-import type { RoutingPolicy } from "@noli/contracts";
+import type { RoutingPolicy } from "@noli/contracts/accountRouting";
 
 const canonical = (value: unknown): unknown =>
   Array.isArray(value)

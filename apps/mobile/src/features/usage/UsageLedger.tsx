@@ -11,7 +11,7 @@ import type {
   FleetUsagePlanValue,
   FleetUsagePlanValues,
   FleetUsageSummary,
-} from "@noli/contracts";
+} from "@noli/contracts/fleetUsage";
 import { formatCount, formatLocale, formatTokens, formatUsd } from "@noli/shared/usageFormat";
 import { useGT, useLocale } from "gt-react-native";
 import { use, useMemo, useState, type ReactNode } from "react";

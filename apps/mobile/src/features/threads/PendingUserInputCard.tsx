@@ -1,6 +1,6 @@
 import { Button } from "../../components/ui/Button";
 import { QuestionAttachments } from "./QuestionAttachments";
-import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@noli/contracts/baseSchemas";
 import type { ThreadUserInputQuestion } from "@noli/client-runtime/state/thread-requests";
 import {
   markdownProseDirection,

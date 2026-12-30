@@ -4,13 +4,9 @@ import {
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@noli/client-runtime/state/shell";
-import {
-  AuthFilesystemReadScope,
-  AuthOrchestrationOperateScope,
-  PROJECT_TRACKED_FOLDERS_MAX,
-  type ProjectTrackedFolder,
-  type WorkspaceFolderState,
-} from "@noli/contracts";
+import { AuthFilesystemReadScope, AuthOrchestrationOperateScope } from "@noli/contracts/auth";
+import { PROJECT_TRACKED_FOLDERS_MAX, type ProjectTrackedFolder } from "@noli/contracts/project";
+import type { WorkspaceFolderState } from "@noli/contracts/workspaceFolders";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
 import { useState } from "react";
 import { Pressable } from "react-native";

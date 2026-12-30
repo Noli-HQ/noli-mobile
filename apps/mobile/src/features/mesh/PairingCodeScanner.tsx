@@ -1,4 +1,4 @@
-import type { MeshPairingHintProblem } from "@noli/contracts";
+import type { MeshPairingHintProblem } from "@noli/contracts/mesh";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { AppState, Linking, View } from "react-native";

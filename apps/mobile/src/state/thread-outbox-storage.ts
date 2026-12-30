@@ -1,4 +1,4 @@
-import { EnvironmentId, MessageId, ThreadId } from "@noli/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@noli/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 
 import { protectedDocuments } from "../persistence/protected-documents";

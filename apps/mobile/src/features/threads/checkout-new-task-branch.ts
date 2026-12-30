@@ -6,10 +6,10 @@ import type {
   VcsListRefsResult,
   VcsSwitchRefInput,
   VcsSwitchRefResult,
-} from "@noli/contracts";
+} from "@noli/contracts/git";
 import { deriveLocalBranchNameFromRemoteRef } from "@noli/shared/git";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-react-native";
 
 import { m } from "../../i18n/messages";

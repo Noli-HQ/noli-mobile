@@ -1,4 +1,10 @@
-import { CommandId, EnvironmentId, MessageId, ProjectId, ThreadId } from "@noli/contracts";
+import {
+  CommandId,
+  EnvironmentId,
+  MessageId,
+  ProjectId,
+  ThreadId,
+} from "@noli/contracts/baseSchemas";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const harness = vi.hoisted(() => ({

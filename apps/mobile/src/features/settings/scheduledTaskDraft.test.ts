@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type ServerConfig,
-  ProviderInstanceId,
-  ProjectId,
-  ScheduledTaskId,
-  ThreadId,
-  type ScheduledTask,
-} from "@noli/contracts";
+import { ProjectId, ScheduledTaskId, ThreadId } from "@noli/contracts/baseSchemas";
+import { ProviderInstanceId } from "@noli/contracts/providerInstance";
+import type { ScheduledTask } from "@noli/contracts/scheduledTask";
+import type { ServerConfig } from "@noli/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@noli/contracts/settings";
 import {
   changeDraftProject,
   editDraft,

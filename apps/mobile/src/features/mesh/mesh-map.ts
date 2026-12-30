@@ -4,12 +4,9 @@ import {
   type ConnectionVersionSkew,
   type EnvironmentConnectionPresentation,
 } from "@noli/client-runtime/connection";
-import {
-  resolveEnvironmentMachineKind,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type ServerConfig,
-} from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@noli/contracts/environment";
+import { resolveEnvironmentMachineKind, type ServerConfig } from "@noli/contracts/server";
 import { msg } from "gt-react-native";
 
 import type { NodeStatus, PeerTransport } from "../../../modules/noli-mesh";

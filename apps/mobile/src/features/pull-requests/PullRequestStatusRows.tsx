@@ -2,7 +2,7 @@ import { parsePullRequestAnchor } from "@noli/shared/pullRequestAnchor";
 import { usePullRequestConnected } from "./usePullRequestConnected";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
-import type { PullRequestAction, PullRequestDetail } from "@noli/contracts";
+import type { PullRequestAction, PullRequestDetail } from "@noli/contracts/pullRequest";
 import { sourceControlClients } from "@noli/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import Animated from "react-native-reanimated";

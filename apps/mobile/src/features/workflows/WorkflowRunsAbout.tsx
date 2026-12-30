@@ -4,7 +4,8 @@ import {
   readWorkflowQuestion,
   workflowRunState,
 } from "@noli/client-runtime/workflows";
-import type { EnvironmentId, WorkflowRunsAboutInput } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { WorkflowRunsAboutInput } from "@noli/contracts/workflow";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { Pressable, View } from "react-native";

@@ -1,3 +1,4 @@
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { NativeImagePaste } from "../../state/use-composer-attachment-actions";
 import { FORK_UNAVAILABLE } from "@noli/client-runtime/state/composer-dispatch";
 import { watchShownPage } from "./threadForkNavigation";
@@ -20,7 +21,8 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { mobilePreferencesAtom } from "../../state/preferences";
@@ -63,16 +65,16 @@ import {
 } from "../../lib/reserved-regions";
 import type {
   EnvironmentId,
-  ThreadGuestShare,
   MessageId,
   RuntimeRequestId,
-  ScopedThreadRef,
-  ServerConfig as NoliServerConfig,
-  UsageLimitsReport,
   RunId,
-} from "@noli/contracts";
+} from "@noli/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
+import type { ThreadGuestShare } from "@noli/contracts/guestShare";
+import type { UsageLimitsReport } from "@noli/contracts/providerUsageLimits";
+import type { ServerConfig as NoliServerConfig } from "@noli/contracts/server";
 import {
-  appendCodexArtifactTemplateUsePrompt,
+  codexArtifactTemplatePromptToAppend,
   type CodexArtifactTemplate,
 } from "@noli/shared/codexArtifactTemplates";
 import {
@@ -99,7 +101,8 @@ import {
 } from "@noli/client-runtime/state/thread-execution";
 import { formatModelSlugName } from "@noli/shared/model";
 import { modelOnProvider } from "../../lib/modelIdentity";
-import { AuthOrchestrationOperateScope, isProviderNativeSubagentThread } from "@noli/contracts";
+import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
+import { isProviderNativeSubagentThread } from "@noli/contracts/orchestrationV2";
 import type { QueuedRunEdit } from "../../state/queued-run-edit";
 import type { FollowUpBehavior } from "../../lib/followUpBehavior";
 import type { ActiveTurnComposerAction } from "@noli/client-runtime/state/composer-dispatch";
@@ -163,7 +166,7 @@ import { assistantCitationDraftWithinLimit } from "../../lib/composerContext";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
 import type { ComposerMediaSource } from "../../lib/composerImages";
 import { serializeAssistantCitation } from "@noli/shared/assistantCitations";
-import type { AssistantCitation } from "@noli/contracts";
+import type { AssistantCitation } from "@noli/contracts/assistantCitations";
 import { RenderErrorBoundary, RenderFailureView } from "../../components/RenderErrorBoundary";
 import {
   ANDROID_READING_MAX_WIDTH,
@@ -251,7 +254,7 @@ import type { ThreadContentPresentation } from "./threadContentPresentation";
 import { resolveThreadFeedSubmissionAnchor } from "./thread-feed-scroll-position";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { useGlobalVoiceInput } from "../voice-input/VoiceInputProvider";
-import type { OrchestrationV2ProviderSession } from "@noli/contracts";
+import type { OrchestrationV2ProviderSession } from "@noli/contracts/orchestrationV2";
 import { voiceInputBlocksSubmission } from "@noli/client-runtime/voice-input";
 import { McpServerIconsProvider } from "./McpServerIconsContext";
 
@@ -479,6 +482,7 @@ function ThreadDetailBody(
 ) {
   const gt = useGT();
   const messages = useMessages();
+  const formattingLocale = useFormattingLocale();
   const usesNativeWorkspaceColumns = useNativeWorkspaceColumnsSupported();
   const deviceType = useDeviceType();
   const workspace = useWorkspaceTabs();
@@ -920,7 +924,12 @@ function ThreadDetailBody(
   const statusLines = [backgroundLine, lifecycleLine].filter((line) => line !== null);
   const goalPresentation =
     props.selectedThread.goal !== null && contentPresentationKind === "ready"
-      ? presentProviderGoal(props.selectedThread.goal, props.activeThreadBusy, messages)
+      ? presentProviderGoal(
+          props.selectedThread.goal,
+          props.activeThreadBusy,
+          messages,
+          formattingLocale,
+        )
       : null;
   const goalControls =
     props.selectedThread.goal !== null
@@ -1608,7 +1617,11 @@ function ThreadDetailBody(
   const handleUseArtifactTemplate = (template: CodexArtifactTemplate) => {
     const draftMessage =
       props.composerDraftKey === null ? "" : getComposerDraftSnapshot(props.composerDraftKey).text;
-    const nextDraft = appendCodexArtifactTemplateUsePrompt(draftMessage, template);
+    const prompt = codexArtifactTemplatePromptToAppend(draftMessage, template);
+    const nextDraft =
+      prompt === null
+        ? draftMessage
+        : `${draftMessage}${draftMessage === "" || /\s$/.test(draftMessage) ? "" : " "}${prompt}`;
     if (nextDraft !== draftMessage) props.onChangeDraftMessage(nextDraft);
     requestAnimationFrame(() => {
       composerEditorRef.current?.focus();

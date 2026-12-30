@@ -6,7 +6,7 @@ import {
   type EnvironmentThreadShell,
 } from "@noli/client-runtime/state/shell";
 import { threadSearchSubject } from "@noli/client-runtime/state/thread-search";
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import {
   foldSearchQuery,
   projectSearchPathTerm,

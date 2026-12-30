@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { buildProjectGroups } from "@noli/client-runtime/state/project-grouping";
 import { useLocale, useMessages } from "gt-react-native";
 import {

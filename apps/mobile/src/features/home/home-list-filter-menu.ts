@@ -1,5 +1,6 @@
 import { orderPinnedEnvironmentsFirst } from "@noli/client-runtime/state/presentation";
-import type { EnvironmentId, EnvironmentMachineKind } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@noli/contracts/environment";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 

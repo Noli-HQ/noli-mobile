@@ -24,7 +24,7 @@ describe("timestamp order", () => {
 
 describe("relative time", () => {
   it.each([
-    [59_999, "<1m", "1m"],
+    [59_999, "now", "1m"],
     [3_599_999, "59m", "1h"],
     [86_399_999, "23h", "1d"],
   ] as const)("updates at the next boundary after %i ms", (elapsed, before, after) => {

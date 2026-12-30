@@ -1,5 +1,6 @@
 import { providerClients } from "@noli/client-runtime/provider-clients";
-import type { EnvironmentId, UsageLimitsReport } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { UsageLimitsReport } from "@noli/contracts/providerUsageLimits";
 import { T, useGT } from "gt-react-native";
 import { Pressable, ScrollView, View } from "react-native";
 

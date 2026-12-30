@@ -1,13 +1,10 @@
 import { isRetiredAutoModel } from "../lib/retiredAutoModel";
 import { runAtomCommand, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
 import { errorDisplayMessage } from "@noli/client-runtime/errors";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ModelSelection,
-  type OrchestrationV2Run,
-  type ThreadId,
-} from "@noli/contracts";
+import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { ModelSelection } from "@noli/contracts/modelSelection";
+import type { OrchestrationV2Run } from "@noli/contracts/orchestrationV2";
 import { openPrewalkRun } from "@noli/shared/orchestrationV2ThreadError";
 
 import { scopedThreadKey } from "../lib/scopedEntities";

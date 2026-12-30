@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@noli/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT, useMessages } from "gt-react-native";
 
 import { useConnectionController } from "../features/connection/useConnectionController";

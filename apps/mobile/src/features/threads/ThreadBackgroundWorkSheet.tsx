@@ -14,7 +14,7 @@ import {
   subagentThreadTarget,
   type SubagentThreadTarget,
 } from "@noli/client-runtime/state/thread-subagents";
-import type { EnvironmentId, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
 import * as Haptics from "expo-haptics";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { Pressable, ScrollView, View } from "react-native";

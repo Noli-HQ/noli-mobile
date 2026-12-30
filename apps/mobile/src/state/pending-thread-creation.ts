@@ -3,7 +3,7 @@ import type { LocalThreadMessage } from "@noli/client-runtime/work-log/thread-fe
 import { threadKey } from "@noli/client-runtime/state/entities";
 import { asLaunchingThread } from "@noli/client-runtime/state/thread-inbox";
 import { pendingThreadCreationShell as sharedPendingThreadCreationShell } from "@noli/client-runtime/state/thread-outbox";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { m, type MessageResolver } from "../i18n/messages";
 import { deriveUnsentThreadTitle } from "../lib/projectThreadStartTurn";

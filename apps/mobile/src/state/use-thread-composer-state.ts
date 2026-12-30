@@ -4,7 +4,7 @@ import { errorDisplayMessage } from "@noli/client-runtime/errors";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Dialog from "../components/ui/Dialog";
-import { AuthOrchestrationOperateScope } from "@noli/contracts";
+import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
 import { environmentSession, readEnvironmentScope, usePreparedConnection } from "./session";
 import { useAtomValue } from "@effect/atom-react";
 import { compactBeforeSendTokens } from "@noli/client-runtime/state/context-window";
@@ -36,15 +36,17 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   CommandId,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
   MessageId,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type EnvironmentId,
-  type ModelSelection,
-  type RuntimeMode,
-  type ScopedThreadRef,
   type ThreadId,
-} from "@noli/contracts";
+} from "@noli/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@noli/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
+import type { ModelSelection } from "@noli/contracts/modelSelection";
+import {
+  DEFAULT_PROVIDER_INTERACTION_MODE,
+  type RuntimeMode,
+} from "@noli/contracts/providerPolicy";
 
 import { resolveThreadWorkingStartedAt } from "@noli/client-runtime/state/models";
 import { deriveThreadTitleSeed } from "@noli/client-runtime/operations";
@@ -126,8 +128,8 @@ import {
   resolveComposerDispatchMode,
   type ActiveTurnComposerAction,
 } from "@noli/client-runtime/state/composer-dispatch";
-import { Atom } from "effect/reactivity";
-import { AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { settlePromise, squashAtomCommandFailure } from "@noli/client-runtime/state/runtime";
 import { prepareTurnAttachments } from "../lib/attachmentUpload";
 import { DEFAULT_FOLLOW_UP_BEHAVIOR } from "../lib/followUpBehavior";

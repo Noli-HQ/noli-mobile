@@ -4,7 +4,7 @@ import {
   withWorkflowRun,
   workflowResultLines,
 } from "@noli/client-runtime/workflows";
-import { EnvironmentId } from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { ScrollView, View } from "react-native";

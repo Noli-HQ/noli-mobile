@@ -12,15 +12,10 @@ import { resolveFilesystemReadAccess } from "@noli/client-runtime/state/filesyst
 import { environmentSession } from "./session";
 import { useEnvironmentConnection } from "./presentation";
 import { mergeBranchRefPages, type VcsRefTarget } from "@noli/client-runtime/state/vcs";
-import type {
-  EnvironmentId,
-  OrchestrationV2ProjectedTurnItem,
-  ProjectId,
-  ThreadPullRequestLink,
-  VcsListRefsInput,
-  VcsListRefsResult,
-  VcsRef,
-} from "@noli/contracts";
+import type { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
+import type { VcsListRefsInput, VcsListRefsResult, VcsRef } from "@noli/contracts/git";
+import type { OrchestrationV2ProjectedTurnItem } from "@noli/contracts/orchestrationV2";
+import type { ThreadPullRequestLink } from "@noli/contracts/threadPullRequest";
 import {
   createThreadSearchResultsAtomFamily,
   makeThreadSearchKey,
@@ -31,14 +26,15 @@ import {
   type ThreadSearchResultsState,
   type ThreadSearchScope,
 } from "@noli/client-runtime/state/thread-search";
-import { trimAsciiWhitespace } from "@noli/contracts";
+import { trimAsciiWhitespace } from "@noli/contracts/baseSchemas";
 import { messageSearchTokens } from "@noli/shared/paletteSearch";
 import { normalizeThreadSearchQuery } from "@noli/shared/String";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
 import { turnItemDetailRevision } from "@noli/client-runtime/work-log/item-detail";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useMemo, useState } from "react";
 
 import { appAtomRegistry } from "./atom-registry";

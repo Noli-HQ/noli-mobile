@@ -1,10 +1,11 @@
 import type { EnvironmentPresentation, PreparedConnection } from "@noli/client-runtime/connection";
 import { PrimaryConnectionTarget } from "@noli/client-runtime/connection";
-import type { ServerConfig } from "@noli/contracts";
-import { EnvironmentId } from "@noli/contracts";
+import type { ServerConfig } from "@noli/contracts/server";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import {
   createRemoteEnvironmentProjectionAtoms,

@@ -12,7 +12,8 @@ import {
   type WorkflowRunNode,
   withWorkflowRun,
 } from "@noli/client-runtime/workflows";
-import { EnvironmentId, type WorkflowQuestion } from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { WorkflowQuestion } from "@noli/contracts/workflow";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { T, Var, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";

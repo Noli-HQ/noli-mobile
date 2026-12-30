@@ -1,5 +1,6 @@
 import { daylightAt } from "@noli/shared/daylight";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { resolveMobileThemeAppearance, type MobileThemeMode } from "../../../lib/mobileTheme";

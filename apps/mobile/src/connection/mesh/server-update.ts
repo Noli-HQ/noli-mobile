@@ -1,4 +1,4 @@
-import { MeshUpdateStatus, meshUpdateRunning } from "@noli/contracts";
+import { MeshUpdateStatus, meshUpdateRunning } from "@noli/contracts/mesh";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

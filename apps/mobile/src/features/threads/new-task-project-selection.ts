@@ -5,7 +5,9 @@ import {
   isRepositoryRootProject,
 } from "@noli/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@noli/client-runtime/state/shell";
-import { repositoryGroupingKeyOf, type EnvironmentId, type ServerConfig } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import { repositoryGroupingKeyOf } from "@noli/contracts/environment";
+import type { ServerConfig } from "@noli/contracts/server";
 import { fileBasename, foldLatinDiacritics } from "@noli/shared/path";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";

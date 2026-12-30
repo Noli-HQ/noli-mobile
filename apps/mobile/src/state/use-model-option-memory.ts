@@ -1,4 +1,4 @@
-import type { ProviderOptionSelection } from "@noli/contracts";
+import type { ProviderOptionSelection } from "@noli/contracts/model";
 import { appAtomRegistry } from "./atom-registry";
 import {
   modelOptionMemoryAtom,

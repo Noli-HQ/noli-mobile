@@ -1,18 +1,14 @@
-import {
-  GuestMessageId,
-  GuestShareId,
-  ThreadId,
-  type FriendDelivery,
-  type FriendsState,
-  type ThreadGuestMessage,
-  type ThreadGuestShare,
-} from "@noli/contracts";
+import { GuestMessageId, GuestShareId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { FriendDelivery, FriendsState } from "@noli/contracts/friends";
+import type { ThreadGuestMessage, ThreadGuestShare } from "@noli/contracts/guestShare";
 import {
   applyThreadStreamItem,
   initialThreadStreamState,
 } from "@noli/client-runtime/state/thread-stream";
 import * as Cause from "effect/Cause";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { v2Projection } from "../../../../../packages/client-runtime/src/state/orchestrationV2TestFixtures";
 import { describe, expect, it } from "vite-plus/test";
 

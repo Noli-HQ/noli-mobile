@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { meshHasMachinesAtom } from "../../connection/mesh/machines";

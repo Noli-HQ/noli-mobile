@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
-import type { EnvironmentId, ServerProvider } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { ServerProvider } from "@noli/contracts/server";
 
 import { serverEnvironment } from "../../state/server";
 import { UsageLimitRecoveryCard } from "./UsageLimitRecoveryCard";

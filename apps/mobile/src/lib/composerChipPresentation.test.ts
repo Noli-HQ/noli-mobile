@@ -1,4 +1,4 @@
-import { COMPOSER_CONTEXT_KINDS } from "@noli/contracts";
+import { COMPOSER_CONTEXT_KINDS } from "@noli/contracts/composerContext";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

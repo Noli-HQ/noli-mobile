@@ -1,7 +1,7 @@
 import {
   AssetSourceControlMediaUrlValidationError,
   AssetWorkspaceAssetNotFoundError,
-} from "@noli/contracts";
+} from "@noli/contracts/assets";
 import * as Schema from "effect/Schema";
 import { msg, useGT } from "gt-react-native";
 import * as Dialog from "./Dialog";

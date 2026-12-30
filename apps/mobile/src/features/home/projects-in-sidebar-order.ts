@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { sortProjectsByGroupOrder } from "@noli/client-runtime/state/project-grouping";
-import type { ScopedProjectRef, SidebarProjectGroupingMode } from "@noli/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedProjectRef } from "@noli/contracts/environment";
+import type { SidebarProjectGroupingMode } from "@noli/contracts/settings";
+import * as Atom from "effect/reactivity/Atom";
 
 import { useMobileProjectGroupingSettings } from "../../state/project-grouping";
 import { environmentProjects } from "../../state/projects";

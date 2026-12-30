@@ -1,5 +1,6 @@
 import { startSpeechSynthesis } from "@noli/client-runtime/voice-input";
-import { DEFAULT_READ_ALOUD_SETTINGS, EnvironmentId } from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
+import { DEFAULT_READ_ALOUD_SETTINGS } from "@noli/contracts/readAloud";
 import { expect, it, vi } from "vite-plus/test";
 import * as Speech from "expo-speech";
 import { AppState, Platform } from "react-native";
@@ -51,7 +52,7 @@ vi.mock("@noli/client-runtime/voice-input", () => ({
   })),
 }));
 vi.mock("../voice-input/voiceDestination", async () => {
-  const { EMPTY_SPEECH_SYNTHESIS_CATALOG } = await import("@noli/contracts");
+  const { EMPTY_SPEECH_SYNTHESIS_CATALOG } = await import("@noli/contracts/readAloud");
   return {
     runSpeech: async (operation: { kind: string; provider?: string }) =>
       operation.kind === "catalog"

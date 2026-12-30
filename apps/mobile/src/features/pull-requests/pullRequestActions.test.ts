@@ -9,7 +9,7 @@ import {
 
 const GITHUB = sourceControlClients.get("github").changeRequest;
 
-import type { PullRequestAction } from "@noli/contracts";
+import type { PullRequestAction } from "@noli/contracts/pullRequest";
 
 const ALL_PR_ACTIONS: readonly PullRequestAction[] = [
   "merge",

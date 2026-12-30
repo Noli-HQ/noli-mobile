@@ -51,17 +51,17 @@ import {
 } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import {
-  ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type EnvironmentId,
   type RunId,
-  type ScopedThreadRef,
-  type ServerSettings,
   type ThreadId,
   MessageId,
-  type ToolActivityIcon,
-} from "@noli/contracts";
+} from "@noli/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
+import { ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE } from "@noli/contracts/orchestrationV2";
+import type { ToolActivityIcon } from "@noli/contracts/providerRuntime";
+import type { ServerSettings } from "@noli/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import * as DateTime from "effect/DateTime";
 import { scopeThreadRef } from "@noli/client-runtime/environment";
 import { workspacePreparationRetryRunIds } from "@noli/client-runtime/state/turn-item-presentation";
@@ -69,7 +69,7 @@ import { serverEnvironment } from "../../state/server";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
-import { toolActivityFaviconUrl } from "@noli/shared/favicon";
+import { inlineFavicon } from "../../lib/inlineFavicon";
 import { isAgentMcpServerOff } from "@noli/shared/agentTools";
 import { useMarkdownCodeHighlight } from "./markdownCodeHighlightState";
 import { highlightCommand, type HighlightedLines, withTokenStarts } from "../../lib/highlights";
@@ -1736,7 +1736,7 @@ export function ThreadWorkGroupToggle(
     readonly summaryKind: ToolGroupSummaryKind;
     readonly summaryToolIcon?: "browser" | "device" | "noli-code" | "pull-request" | "brain";
     readonly themeAppearance: "light" | "dark";
-    readonly toolSurface?: import("@noli/contracts").ToolActivitySurface;
+    readonly toolSurface?: import("@noli/contracts/providerRuntime").ToolActivitySurface;
     readonly toolIcon?: ToolActivityIcon;
     /** The group's tool source, for an icon Noli found that the provider didn't send. */
     readonly toolSourceKey?: string | undefined;
@@ -1907,7 +1907,10 @@ function ToolActivityIconView(props: {
     return <WorkLogIcon icon={props.fallback} color={props.fallbackColor} />;
   }
   if (props.icon._tag === "website") {
-    const source = toolActivityFaviconUrl(props.icon, props.themeAppearance);
+    const source = inlineFavicon(
+      { light: props.icon.faviconUrl, dark: props.icon.faviconUrlDark },
+      props.themeAppearance,
+    );
     return source ? (
       <ToolActivityImage
         key={source}
@@ -1922,8 +1925,8 @@ function ToolActivityIconView(props: {
   }
   if (props.icon._tag === "themed-logo") {
     // Like favicons, only inline logos load: a remote one would be a third-party request.
-    const source = toolActivityFaviconUrl(
-      { faviconUrl: props.icon.logoUrl, faviconUrlDark: props.icon.logoUrlDark },
+    const source = inlineFavicon(
+      { light: props.icon.logoUrl, dark: props.icon.logoUrlDark },
       props.themeAppearance,
     );
     return source ? (

@@ -1,4 +1,4 @@
-import type { OrchestrationV2UserMessageInputIntent } from "@noli/contracts";
+import type { OrchestrationV2UserMessageInputIntent } from "@noli/contracts/orchestrationV2";
 import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";

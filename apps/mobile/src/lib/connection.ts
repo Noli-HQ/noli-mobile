@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@noli/contracts";
+import { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { type EnvironmentConnectionPhase } from "@noli/client-runtime/connection";
 
 export interface SavedRemoteConnection {

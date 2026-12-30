@@ -1,7 +1,8 @@
 import { rankModelPickerSearch } from "@noli/client-runtime/model-search";
 import { isRetiredAutoModel } from "../../lib/retiredAutoModel";
 import { searchableModel, type ModelOption, type ProviderGroup } from "../../lib/modelOptions";
-import type { ModelSelection, ProviderInstanceId } from "@noli/contracts";
+import type { ModelSelection } from "@noli/contracts/modelSelection";
+import type { ProviderInstanceId } from "@noli/contracts/providerInstance";
 
 /** A retired Auto placeholder must not claim a server's empty favorites on migration. */
 export function migratableFavorites<T extends { readonly provider: ProviderInstanceId }>(

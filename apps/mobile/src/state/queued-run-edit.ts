@@ -1,11 +1,7 @@
-import type {
-  ChatAttachment,
-  MessageId,
-  ModelSelection,
-  OrchestrationMessageContext,
-  RunId,
-  UploadChatAttachment,
-} from "@noli/contracts";
+import type { MessageId, RunId } from "@noli/contracts/baseSchemas";
+import type { ChatAttachment, UploadChatAttachment } from "@noli/contracts/chatAttachment";
+import type { OrchestrationMessageContext } from "@noli/contracts/composerContext";
+import type { ModelSelection } from "@noli/contracts/modelSelection";
 import * as Equal from "effect/Equal";
 import { useAtomValue } from "@effect/atom-react";
 import { msg } from "gt-react-native";

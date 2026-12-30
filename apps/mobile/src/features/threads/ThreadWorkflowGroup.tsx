@@ -6,7 +6,8 @@ import {
   type SubagentWorkflowGroup,
 } from "@noli/client-runtime/state/subagentRuntime";
 import type { ThreadSubagentOverviewRow } from "@noli/client-runtime/state/thread-subagents";
-import { ThreadId, type EnvironmentId, type OrchestrationV2Subagent } from "@noli/contracts";
+import { ThreadId, type EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { OrchestrationV2Subagent } from "@noli/contracts/orchestrationV2";
 import { deriveSubagentElapsedMs } from "@noli/shared/orchestrationTiming";
 import { formatDuration } from "@noli/shared/orchestrationTimingCopy";
 import { T, useGT, useMessages, select } from "gt-react-native";

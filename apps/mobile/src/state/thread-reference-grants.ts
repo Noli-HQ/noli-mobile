@@ -3,7 +3,8 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
-import type { EnvironmentId, OrchestrationMessageContext, ThreadId } from "@noli/contracts";
+import type { EnvironmentId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { OrchestrationMessageContext } from "@noli/contracts/composerContext";
 import { msg } from "gt-react-native";
 
 import { m } from "../i18n/messages";

@@ -1,8 +1,9 @@
 import { resolveFilesystemReadAccess } from "@noli/client-runtime/state/filesystem";
 import { isScratchProject } from "@noli/client-runtime/state/projects";
 import type { EnvironmentProject } from "@noli/client-runtime/state/shell";
-import type { ProjectReadFileResult } from "@noli/contracts";
-import { DEFAULT_SERVER_SETTINGS, NOLI_PROJECT_FILE_NAME } from "@noli/contracts";
+import type { ProjectReadFileResult } from "@noli/contracts/project";
+import { NOLI_PROJECT_FILE_NAME } from "@noli/contracts/noliProjectFile";
+import { DEFAULT_SERVER_SETTINGS } from "@noli/contracts/settings";
 import { resolveNewThreadEnvMode, resolveProjectSettings } from "@noli/shared/projectSettings";
 import { parseNoliProjectFile } from "@noli/shared/noliProjectFile";
 

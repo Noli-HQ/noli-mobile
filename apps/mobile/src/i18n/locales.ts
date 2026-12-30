@@ -1,5 +1,5 @@
 import { SYSTEM_LANGUAGE } from "@noli/client-runtime/locales";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import gtConfig from "../../gt.config.json";
 

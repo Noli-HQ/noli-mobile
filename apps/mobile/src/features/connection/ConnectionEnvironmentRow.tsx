@@ -2,7 +2,8 @@ import { msg, useGT, useMessages } from "gt-react-native";
 import { ConnectionTraceId } from "./ConnectionTraceId";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { hasSavedBearerRoute, hostFreezeNotice } from "@noli/client-runtime/connection";
-import { type EnvironmentId, resolveEnvironmentMachineKind } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@noli/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { Pressable, View } from "react-native";
 

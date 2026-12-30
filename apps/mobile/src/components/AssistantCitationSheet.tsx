@@ -1,4 +1,7 @@
-import { ASSISTANT_CITATION_MAX_COMMENT_LENGTH, type AssistantCitation } from "@noli/contracts";
+import {
+  ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
+  type AssistantCitation,
+} from "@noli/contracts/assistantCitations";
 import { scopedThreadKey } from "@noli/client-runtime/environment";
 import { useState } from "react";
 import { T, useGT } from "gt-react-native";

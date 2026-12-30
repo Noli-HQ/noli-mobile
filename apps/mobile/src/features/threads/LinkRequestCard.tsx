@@ -1,3 +1,4 @@
+import { MACHINE_ICONS } from "@noli/contracts/machineIcons";
 import { useAtomValue } from "@effect/atom-react";
 import {
   type LinkableMachine,
@@ -15,11 +16,9 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@noli/client-runtime/state/runtime";
-import type {
-  AuthMcpClientAccess,
-  EnvironmentId,
-  OrchestrationV2ProjectedTurnItem,
-} from "@noli/contracts";
+import type { AuthMcpClientAccess } from "@noli/contracts/auth";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@noli/contracts/orchestrationV2";
 import { msg, T, useGT, useMessages, Var } from "gt-react-native";
 import { useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View, type ColorValue } from "react-native";
@@ -384,7 +383,8 @@ function MachineRow(props: {
       onPress={props.onPress}
     >
       <EnvironmentMachineSymbol
-        kind={machine.machine}
+        // The machine kind it falls back to, until the app draws every icon.
+        kind={MACHINE_ICONS[machine.machine].kind ?? "server"}
         size={18}
         tintColorClassName="accent-foreground-muted"
       />

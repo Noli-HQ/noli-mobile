@@ -1,6 +1,6 @@
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import type { ChangeRequestTerminology } from "@noli/client-runtime/source-control-clients";
-import type { PullRequestActor } from "@noli/contracts";
+import type { PullRequestActor } from "@noli/contracts/pullRequest";
 import IconAlertTriangle from "@tabler/icons-react-native/IconAlertTriangle";
 import { useGT, select } from "gt-react-native";
 import { View } from "react-native";

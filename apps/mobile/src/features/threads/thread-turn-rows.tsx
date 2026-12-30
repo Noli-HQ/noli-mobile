@@ -1,13 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@noli/client-runtime/environment";
-import type {
-  EnvironmentId,
-  OrchestrationV2ProjectedTurnItem,
-  RunId,
-  ServerProvider,
-  ThreadId,
-} from "@noli/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, RunId, ThreadId } from "@noli/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@noli/contracts/orchestrationV2";
+import type { ServerProvider } from "@noli/contracts/server";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT, useMessages } from "gt-react-native";
 import type { ColorValue } from "react-native";
 

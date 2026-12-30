@@ -1,11 +1,8 @@
 import type { TimelineSourceRun } from "@noli/client-runtime/handoff";
-import {
-  MessageId,
-  ProviderInstanceId,
-  RunId,
-  type OrchestrationV2Rollover,
-  type ServerProvider,
-} from "@noli/contracts";
+import { MessageId, RunId } from "@noli/contracts/baseSchemas";
+import type { OrchestrationV2Rollover } from "@noli/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@noli/contracts/providerInstance";
+import type { ServerProvider } from "@noli/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

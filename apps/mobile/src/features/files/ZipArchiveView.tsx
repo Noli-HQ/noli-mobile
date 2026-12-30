@@ -10,7 +10,7 @@ import {
 } from "@noli/client-runtime/zip/bounded-zip";
 import { isZipError } from "@noli/client-runtime/zip/error";
 import { zipErrorText } from "@noli/client-runtime/zip/error-messages";
-import type { EnvironmentId } from "@noli/contracts";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import { filePreviewDelimiter, parseDelimitedPreview } from "@noli/shared/delimitedPreview";
 import {
   decodeFilePreviewText,

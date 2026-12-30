@@ -10,7 +10,7 @@ import {
   type EnvironmentThreadSearchMatch,
   type ShownOrder,
 } from "@noli/client-runtime/state/thread-search";
-import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@noli/contracts";
+import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@noli/contracts/keybindings";
 import {
   foldSearchQuery,
   PALETTE_MESSAGE_LIMIT,

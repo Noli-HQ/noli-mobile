@@ -1,7 +1,7 @@
 import { orderDiffFilesForReview } from "@noli/client-runtime/diff-file-order";
 import type { ChangeRequestTerminology } from "@noli/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
-import type { PullRequestDiffResult } from "@noli/contracts";
+import type { PullRequestDiffResult } from "@noli/contracts/pullRequest";
 import { msg, select } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";

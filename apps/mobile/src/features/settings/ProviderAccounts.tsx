@@ -1,19 +1,19 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   accountDriverKind,
-  AuthSettingsWriteScope,
   isAccountApiKeyKind,
-  isManagedSettingPath,
-  isManagedDriverAllowed,
-  PROVIDER_DISPLAY_NAMES,
   signInKindForDriver,
   type AccountRecord,
   type AccountState,
-  type EnvironmentId,
-} from "@noli/contracts";
+} from "@noli/contracts/accounts";
+import { AuthSettingsWriteScope } from "@noli/contracts/auth";
+import type { EnvironmentId } from "@noli/contracts/baseSchemas";
+import { isManagedSettingPath, isManagedDriverAllowed } from "@noli/contracts/managedPolicy";
+import { PROVIDER_DISPLAY_NAMES } from "@noli/contracts/model";
 import type { MenuAction } from "@react-native-menu/menu";
 import * as Effect from "effect/Effect";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT } from "gt-react-native";
 import { useRef } from "react";
 import { View } from "react-native";

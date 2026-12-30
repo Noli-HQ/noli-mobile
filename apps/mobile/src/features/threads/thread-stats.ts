@@ -1,5 +1,6 @@
 import { createThreadStatsAtomFamily } from "@noli/client-runtime/state/thread-stats";
-import { AuthOrchestrationReadScope, type ScopedThreadRef } from "@noli/contracts";
+import { AuthOrchestrationReadScope } from "@noli/contracts/auth";
+import type { ScopedThreadRef } from "@noli/contracts/environment";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { useEnvironmentServerConfig } from "../../state/entities";

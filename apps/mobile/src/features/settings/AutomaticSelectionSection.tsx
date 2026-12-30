@@ -1,9 +1,7 @@
-import {
-  AuthSettingsWriteScope,
-  isManagedSettingPath,
-  AutoEffortCap,
-  type RoutingPolicy,
-} from "@noli/contracts";
+import type { RoutingPolicy } from "@noli/contracts/accountRouting";
+import { AuthSettingsWriteScope } from "@noli/contracts/auth";
+import { AutoEffortCap } from "@noli/contracts/autoSelection";
+import { isManagedSettingPath } from "@noli/contracts/managedPolicy";
 import { msg, useGT, useMessages } from "gt-react-native";
 
 import { ControlPill } from "../../components/ui/ControlPill";

@@ -1,11 +1,9 @@
 import { resolveProviderInstanceDisplayName } from "@noli/client-runtime/state/provider-instance-display";
-import {
-  accountIdOfInstance,
-  anyAccountDriverOf,
-  type ModelSelection,
-  type ProviderInstanceId,
-  type ServerProvider,
-} from "@noli/contracts";
+import { anyAccountDriverOf } from "@noli/contracts/accountRouting";
+import { accountIdOfInstance } from "@noli/contracts/accounts";
+import type { ModelSelection } from "@noli/contracts/modelSelection";
+import type { ProviderInstanceId } from "@noli/contracts/providerInstance";
+import type { ServerProvider } from "@noli/contracts/server";
 
 type PickerProvider = Pick<ServerProvider, "instanceId" | "driver" | "displayName">;
 

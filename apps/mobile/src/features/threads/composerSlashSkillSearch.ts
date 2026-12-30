@@ -1,4 +1,4 @@
-import type { ServerProviderSkill } from "@noli/contracts";
+import type { ServerProviderSkill } from "@noli/contracts/server";
 import { providerSkillSearchText } from "@noli/client-runtime/providerSkills";
 import { scoreQueryMatch } from "@noli/shared/searchRanking";
 

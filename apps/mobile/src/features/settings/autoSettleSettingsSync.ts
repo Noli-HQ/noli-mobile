@@ -1,4 +1,5 @@
-import type { EnvironmentId, ProjectId, ServerSettings } from "@noli/contracts";
+import type { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
+import type { ServerSettings } from "@noli/contracts/settings";
 
 export type AutoSettleSettings = Pick<
   ServerSettings,

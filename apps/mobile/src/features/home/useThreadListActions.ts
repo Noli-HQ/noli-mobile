@@ -4,7 +4,7 @@ import type { EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
 import * as ThreadUndo from "@noli/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
 import { canSnooze } from "@noli/client-runtime/state/thread-settled";
-import { AuthOrchestrationOperateScope } from "@noli/contracts";
+import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
 import * as Cause from "effect/Cause";
 import * as Haptics from "expo-haptics";
 import { type M, useMessages, msg, part, plural } from "gt-react-native";
@@ -39,7 +39,7 @@ import {
   createThreadMovePlanner,
   threadDropLifecycle,
 } from "../threads/threadOrder";
-import { getThreadListOrderedSection } from "../threads/threadList";
+import { getThreadListOrderedSection } from "@noli/client-runtime/state/thread-list";
 import { threadCanArchive } from "./threadArchive";
 import { resolveThreadTitleRename } from "../threads/thread-title-rename";
 import { useStableCallback } from "../../lib/useStableCallback";

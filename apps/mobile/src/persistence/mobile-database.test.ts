@@ -8,8 +8,9 @@ import * as MobileDatabase from "./mobile-database";
 const openDatabaseAsync = vi.fn();
 
 describe("offline pull request cache", () => {
-  const environmentId = "cached-environment" as import("@noli/contracts").EnvironmentId;
-  const otherEnvironment = "other-environment" as import("@noli/contracts").EnvironmentId;
+  const environmentId = "cached-environment" as import("@noli/contracts/baseSchemas").EnvironmentId;
+  const otherEnvironment =
+    "other-environment" as import("@noli/contracts/baseSchemas").EnvironmentId;
 
   async function sqliteDatabase() {
     const { DatabaseSync } = await import("node:sqlite");

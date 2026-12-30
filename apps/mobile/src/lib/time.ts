@@ -1,4 +1,4 @@
-import { relativeTime as sharedRelativeTime } from "@noli/client-runtime/state/thread-list";
+import { formatCompactRelativeTime } from "@noli/client-runtime/relative-time";
 
 import { m, type MessageResolver } from "../i18n/messages";
 
@@ -19,7 +19,7 @@ export function relativeTime(
   nowMs: number = Date.now(),
   resolve: MessageResolver = m,
 ): string {
-  return sharedRelativeTime(input, nowMs, resolve);
+  return formatCompactRelativeTime(input, resolve, nowMs);
 }
 
 /** Milliseconds until the relative-time label next changes. */

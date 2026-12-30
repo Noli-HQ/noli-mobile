@@ -3,7 +3,8 @@ import { errorDisplayMessage } from "@noli/client-runtime/errors";
 import { runAtomCommand } from "@noli/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@noli/client-runtime/state/shell";
 import { threadGroupEditTargets, threadGroupName } from "@noli/client-runtime/state/thread-groups";
-import { AuthOrchestrationOperateScope, type ThreadGroup } from "@noli/contracts";
+import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
+import type { ThreadGroup } from "@noli/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import { getMessages, type M, msg, part, plural } from "gt-react-native";
 

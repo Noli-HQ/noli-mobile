@@ -4,7 +4,8 @@ import {
   MAX_LINKED_PR_SUBTITLE_LENGTH,
   truncateEnd,
 } from "@noli/client-runtime/thread-pull-requests";
-import type { ThreadPullRequestLink, VcsStatusResult } from "@noli/contracts";
+import type { VcsStatusResult } from "@noli/contracts/git";
+import type { ThreadPullRequestLink } from "@noli/contracts/threadPullRequest";
 import { splitsSurrogatePair } from "@noli/shared/assistantCitations";
 import { msg, part, plural } from "gt-react-native";
 

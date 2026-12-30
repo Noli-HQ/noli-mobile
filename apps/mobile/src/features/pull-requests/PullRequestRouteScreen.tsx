@@ -67,14 +67,13 @@ import {
   pullRequestReviewKey,
   reviewDraftReplacement,
 } from "@noli/client-runtime/pull-request-review-drafts";
+import { EnvironmentId, ProjectId } from "@noli/contracts/baseSchemas";
 import {
-  EnvironmentId,
-  ProjectId,
   pullRequestConversationThreads,
   type PullRequestDetail,
   type PullRequestListEntry,
   type PullRequestSummary,
-} from "@noli/contracts";
+} from "@noli/contracts/pullRequest";
 import { PullRequestOverviewLoading } from "./PullRequestOverviewLoading";
 import { copyPullRequestLink, sharePullRequestLink } from "./pullRequestLink";
 import { pullRequestStatus } from "./pullRequestStatus";

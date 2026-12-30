@@ -506,8 +506,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     onScroll: onFabScroll,
     onScrollBeginDrag: handleScrollBeginDrag,
   });
-  // Recycle equality needs project/search data for titles and favicons; keep reorder support and the minute clock on items to limit updates.
+  // Recycle equality needs project/search data for titles and favicons; keep reorder support on items to limit updates. The minute refreshes the rows' snooze times.
   const listExtraData = {
+    snoozePresetMinute,
     snoozeMenuLocale,
     activeNewTask,
     selectedThreadKey: selectedThreadKey ?? "",
@@ -588,6 +589,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       }
       case "list-thread": {
         const thread = item.item.thread;
+        const offersSnooze = !item.item.snoozed && snoozeEnvironmentIds.has(thread.environmentId);
         const threadKey = scopedThreadKey(thread.environmentId, thread.id);
         const scopeKey = scopedProjectKey(thread.environmentId, thread.projectId);
         const rowPermissions =
@@ -612,8 +614,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             snoozed={item.item.snoozed}
             pinned={item.item.pinned}
             wokeAt={item.item.wokeAt}
-            snoozePresetMinute={snoozePresetMinute}
-            resolvedSnoozePresets={resolvedSnoozePresets.get(thread.environmentId)}
+            snoozePresetMinute={offersSnooze ? snoozePresetMinute : undefined}
+            resolvedSnoozePresets={
+              offersSnooze ? resolvedSnoozePresets.get(thread.environmentId) : undefined
+            }
             snoozeWakeLabelText={item.snoozeWakeLabelText}
             timeLabel={item.timeLabel}
             project={projectByKey.get(scopeKey) ?? null}

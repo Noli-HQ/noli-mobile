@@ -770,6 +770,7 @@ export function HomeScreen(props: HomeScreenProps) {
       );
     }
     const thread = item.item.thread;
+    const offersSnooze = !item.item.snoozed && snoozeEnvironmentIds.has(thread.environmentId);
     const threadKey = scopedThreadKey(thread.environmentId, thread.id);
     const rowPermissions =
       rowPermissionsByEnvironmentId.get(thread.environmentId) ?? DEFAULT_THREAD_ROW_PERMISSIONS;
@@ -796,8 +797,10 @@ export function HomeScreen(props: HomeScreenProps) {
         snoozed={item.item.snoozed}
         pinned={item.item.pinned}
         wokeAt={item.item.wokeAt}
-        snoozePresetMinute={snoozePresetMinute}
-        resolvedSnoozePresets={resolvedSnoozePresets.get(thread.environmentId)}
+        snoozePresetMinute={offersSnooze ? snoozePresetMinute : undefined}
+        resolvedSnoozePresets={
+          offersSnooze ? resolvedSnoozePresets.get(thread.environmentId) : undefined
+        }
         snoozeWakeLabelText={item.snoozeWakeLabelText}
         timeLabel={item.timeLabel}
         showTrailingDivider={item.showTrailingDivider}
@@ -859,8 +862,9 @@ export function HomeScreen(props: HomeScreenProps) {
   };
   const keyExtractor = (item: HomeListItem) => item.key;
 
-  // extraData changes invalidate every visible row; put reorder support and the minute clock on items to limit updates.
+  // extraData changes invalidate every visible row; put reorder support on items to limit updates. The minute refreshes the rows' snooze times.
   const extraData = {
+    snoozePresetMinute,
     listedThreadGroups,
     snoozeMenuLocale,
     activeNewTask,

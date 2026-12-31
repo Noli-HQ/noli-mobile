@@ -14,7 +14,7 @@ repo=Noli-HQ/noli-mobile
 
 # Check immutable IDs as well as names. Read only the runner-provided event file.
 matches() {
-  /usr/bin/jq -e ".repository.id == 1476818674 and .sender.id == 1491053 and ($1)" \
+  /usr/bin/jq -e ".repository.id == 1519606790 and .sender.id == 1491053 and ($1)" \
     "$GITHUB_EVENT_PATH" >/dev/null || deny
 }
 

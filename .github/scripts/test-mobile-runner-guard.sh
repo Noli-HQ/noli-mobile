@@ -14,11 +14,11 @@ check() {
   export GITHUB_WORKFLOW_REF="$GITHUB_REPOSITORY/.github/workflows/$workflow.yml@$ref"
   jq "$filter" > "$GITHUB_EVENT_PATH" <<'PAYLOAD'
 {
-  "repository": {"id": 1476818674}, "sender": {"id": 1491053},
+  "repository": {"id": 1519606790}, "sender": {"id": 1491053},
   "ref": "refs/tags/v0.2.1", "deleted": false,
   "pull_request": {
     "user": {"id": 1491053}, "base": {"ref": "main"},
-    "head": {"repo": {"id": 1476818674}, "ref": "staging"}
+    "head": {"repo": {"id": 1519606790}, "ref": "staging"}
   }
 }
 PAYLOAD

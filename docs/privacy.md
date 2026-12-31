@@ -86,7 +86,7 @@ On Android the app also holds permissions that need no prompt: network access (`
 
 - Uninstalling the app deletes its data from the phone. iOS may keep some of the app's Keychain items after it is deleted: the keys that encrypted that data, and small records such as the list of paired machines and the dictation setting. They stay on the phone, are never sent anywhere, and go when the phone is erased.
 - In the app, Settings › Noli Mesh › **Reset this phone's identity** deletes the phone's keys, every pairing and the Tailscale sign-in.
-- To remove the phone's access from a machine, revoke it there: in the Noli desktop app under Settings › Environments › Noli Mesh, or on a server with `noli mesh revoke <device id>` (`noli mesh status` lists the devices). Then remove the phone's node in the Tailscale admin console.
+- To remove the phone's access from a machine, revoke it there: in the Noli desktop app under Settings › Noli Mesh, or on a server with `noli mesh revoke <device id>` (`noli mesh status` lists the devices). Then remove the phone's node in the Tailscale admin console.
 
 ## Children
 

@@ -9,9 +9,9 @@ Noli Mobile controls the Noli machines you pair with it: threads, agents, change
 
 ## Getting started
 
-1. Run [Noli](https://github.com/Noli-HQ/noli/releases) 0.2 on the machine: the desktop app, or the `noli` command on a server, kept running as a service (`noli service install`). Turn Noli Mesh on: in the desktop app under Settings › Environments › Noli Mesh, or with `noli mesh login` on a server once the service runs.
+1. Run [Noli](https://github.com/Noli-HQ/noli/releases) 0.2 on the machine: the desktop app, or the `noli` command on a server, kept running as a service (`noli service install`). Turn Noli Mesh on: in the desktop app under Settings › Noli Mesh, or with `noli mesh login` on a server once the service runs.
 2. Open Noli Mobile and choose **Get started**, then **Sign in to Tailscale**. Sign in in the browser with the account your machine uses, then come back to the app.
-3. Pick the machine: choose **Pair** next to it, or **Scan a pairing code** and scan the code the desktop app shows under Settings › Environments › Noli Mesh › Pair a phone › **Show code**.
+3. Pick the machine: choose **Pair** next to it, or **Scan a pairing code** and scan the code the desktop app shows under Settings › Noli Mesh › Pair a device › **Show code**.
 4. Approve the phone on the machine, but only if both devices show the same emoji in the same order:
    - in the desktop app, the request opens by itself ("… wants to use this machine"). Choose what the phone may do, **Full control** or **Chat only**, then **They match, approve**;
    - on a server, `noli mesh status` lists the request with its id and emoji. Run `noli mesh approve <request id>`, with `--chat-only` to keep the phone to chats.
@@ -37,6 +37,6 @@ On the machine, `noli mesh status` lists paired devices and pairing requests. `n
 
 ## Lost phone
 
-Revoke the phone on each machine: in the Noli desktop app under Settings › Environments › Noli Mesh (**Revoke**), or on a server with `noli mesh revoke <device id>` (`noli mesh status` lists the devices). Then remove the phone's node in the Tailscale admin console.
+Revoke the phone on each machine: in the Noli desktop app under Settings › Noli Mesh (**Revoke**), or on a server with `noli mesh revoke <device id>` (`noli mesh status` lists the devices). Then remove the phone's node in the Tailscale admin console.
 
 See also the [privacy policy](privacy.md).

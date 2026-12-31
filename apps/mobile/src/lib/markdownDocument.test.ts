@@ -7,10 +7,7 @@ const render = (markdown: string) =>
 
 describe("bare URLs", () => {
   it.each([
-    [
-      "参考链接：https://github.com/noli-hq/noli",
-      "参考链接：<https://github.com/noli-hq/noli>",
-    ],
+    ["参考链接：https://github.com/noli-hq/noli", "参考链接：<https://github.com/noli-hq/noli>"],
     [
       "详见 https://github.com/noli-hq/noli，这里有说明",
       "详见 <https://github.com/noli-hq/noli>，这里有说明",

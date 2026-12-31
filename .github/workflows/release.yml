@@ -128,7 +128,7 @@ jobs:
     needs: ci
     # The Mac accepts only owner runs. Unset MACOS_RUNNER to use the hosted image for all jobs.
     runs-on: >-
-      ${{ github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      ${{ github.actor == 'MelonSmasher' && github.triggering_actor == 'MelonSmasher' &&
           ((github.event_name == 'workflow_dispatch' &&
            (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')) ||
           (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))) &&

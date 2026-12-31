@@ -42,7 +42,7 @@ WHAT YOU NEED
 • A Tailscale account, the same one the machine uses.
 
 Noli Mobile is open source, under the AGPL-3.0 licence: github.com/Noli-HQ/noli-mobile
-Privacy policy: melonsmasher.github.io/noli-mobile/privacy/
+Privacy policy: noli.codes/mobile/privacy/
 ```
 
 ## Release notes for 0.2.0 (500 characters, 373)
@@ -54,7 +54,7 @@ Noli Mobile 0.2 is rebuilt for Noli 0.2. Pair a machine by picking it or scannin
 ## URLs
 
 - Website: https://github.com/Noli-HQ/noli-mobile
-- Privacy policy: https://melonsmasher.github.io/noli-mobile/privacy/
+- Privacy policy: https://noli.codes/mobile/privacy/
 - Contact email: contact@noli.codes
 
 ## Foreground service declaration
@@ -62,14 +62,14 @@ Noli Mobile 0.2 is rebuilt for Noli 0.2. Pair a machine by picking it or scannin
 Play Console, App content, Foreground service permissions. The app declares one type, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, for the radio and read aloud:
 
 - Task: Media playback.
-- Video: https://github.com/Noli-HQ/noli-mobile/releases/download/v0.2.0/noli-radio-background-android.mp4
+- Video: https://noli.codes/assets/video/noli-radio-background-android.mp4
 
-The video shows the 0.2.0 release build on an emulator: the radio turned on in Settings › Labs and played, then the Home Screen, then the media controls in the notification shade. It is attached to the v0.2.0 release, so keep it there while the declaration links to it.
+The video shows the 0.2.0 release build on an emulator: the radio turned on in Settings › Labs and played, then the Home Screen, then the media controls in the notification shade. It is on noli.codes, in the site's `assets/video` folder, so keep it there while the declaration links to it.
 
 ## Sign in details (reviewer instructions)
 
 Play Console, App content, Sign in details. They name a Noli build that pairs with this version, so update them with each release:
 
 ```text
-Noli Mobile controls the user's own computers running Noli (open source). It needs one, plus the user's own Tailscale account; nothing to buy. To try it: install Noli 0.2 from github.com/Noli-HQ/noli/releases/tag/qa-0.2.0-nightly.20261221.7, turn on Settings > Environments > Noli Mesh, then tap Get started in the app and pair. Radio needs no pairing: Settings > Labs. Demo (0.1, older look): https://github.com/Noli-HQ/noli-mobile/releases/download/v0.1.0/noli-mobile-reviewer-demo.mp4
+Noli Mobile controls the user's own computers running Noli (open source). It needs one, plus the user's own Tailscale account; nothing to buy. To try it: install Noli 0.2 from github.com/Noli-HQ/noli/releases/latest, turn on Settings > Noli Mesh, then tap Get started in the app and pair. Radio needs no pairing: Settings > Labs. Demo (0.1, older look): https://noli.codes/assets/video/noli-mobile-reviewer-demo.mp4
 ```

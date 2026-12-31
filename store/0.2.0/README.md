@@ -7,7 +7,7 @@ Screenshots and store text for the 0.2.0 listings on the App Store and Google Pl
 - [`feature-graphic.png`](feature-graphic.png): Google Play's feature graphic, 1024 × 500.
 - [`screenshots/`](screenshots/): six screens for each required size.
 
-This folder sits outside `docs/` on purpose: `docs/` is the published GitHub Pages site.
+This folder sits outside `docs/` on purpose: noli.codes publishes the privacy policy and support page written there.
 
 ## Screenshots
 

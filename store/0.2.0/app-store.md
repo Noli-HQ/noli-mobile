@@ -58,7 +58,7 @@ WHAT YOU NEED
 • A Tailscale account, the same one the machine uses.
 
 Noli Mobile is open source, under the AGPL-3.0 licence: github.com/Noli-HQ/noli-mobile
-Privacy policy: melonsmasher.github.io/noli-mobile/privacy/
+Privacy policy: noli.codes/mobile/privacy/
 ```
 
 ## What's new in 0.2.0 (4,000 characters, 751)
@@ -79,8 +79,8 @@ It needs Noli 0.2 or later on the machine. 0.2 starts fresh: sign in to Tailscal
 
 ## URLs
 
-- Support URL: https://melonsmasher.github.io/noli-mobile/support/
-- Privacy policy URL: https://melonsmasher.github.io/noli-mobile/privacy/
+- Support URL: https://noli.codes/mobile/support/
+- Privacy policy URL: https://noli.codes/mobile/privacy/
 - Marketing URL (optional): https://github.com/Noli-HQ/noli-mobile
 
 ## App Review notes (4,000 characters, 2968)
@@ -102,14 +102,14 @@ Read aloud, which speaks an agent's reply, can also continue in the background. 
 
 2. NO VPN FEATURES (answered December 5)
 The app does not use the Network Extension framework, has no Network Extension or Personal VPN entitlement and installs no VPN configuration. It never routes, inspects or filters traffic from the device or other apps. It includes Tailscale's open-source networking library, which contains WireGuard, only to open encrypted connections from the app itself to computers the user owns and has paired.
-I collect no user data: no accounts with me, no analytics, crash reporting, advertising or tracking, and no server of mine. Tailscale's coordination service receives the device's node name, public keys, OS version and network addresses so it can reach the user's computers. Nothing else is shared through that connection. Privacy policy: https://melonsmasher.github.io/noli-mobile/privacy/
+I collect no user data: no accounts with me, no analytics, crash reporting, advertising or tracking, and no server of mine. Tailscale's coordination service receives the device's node name, public keys, OS version and network addresses so it can reach the user's computers. Nothing else is shared through that connection. Privacy policy: https://noli.codes/mobile/privacy/
 
 WHAT THE APP DOES
 Noli Mobile controls the user's own computers running Noli (https://github.com/Noli-HQ/noli), an open-source app for coding agents. It shows the agents' threads, answers their approval requests and reviews their changes. There is nothing to purchase.
 
 TO TRY IT WITH A COMPUTER
-1. On an Apple silicon Mac, install Noli 0.2 (the .dmg): https://github.com/Noli-HQ/noli/releases/tag/qa-0.2.0-nightly.20261221.7
-2. In Noli, open Settings > Environments > Noli Mesh, turn it on and sign in to Tailscale. A free account works.
+1. On an Apple silicon Mac, install Noli 0.2 (the .dmg): https://github.com/Noli-HQ/noli/releases/latest
+2. In Noli, open Settings > Noli Mesh, turn it on and sign in to Tailscale. A free account works.
 3. In Noli Mobile, tap Get started, then Sign in to Tailscale with the same account.
 4. Tap Pair next to the Mac, check that both show the same emoji, approve the phone on the Mac, then tap Confirm on the phone.
 Noli 0.1 does not work with this version.

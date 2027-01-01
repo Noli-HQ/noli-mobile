@@ -263,6 +263,8 @@ describe("main", () => {
         ["--variant", "production", "--status", "draft", "x.aab"],
         ["--variant", "production", "--version-code", "1000004201", "x.aab"],
         ["--variant", "nightly", "x.aab"],
+        ["--variant", "nightly", "--version-code", "   ", "x.aab"],
+        ["--dry-run", "--variant", "nightly", "--version-code", "   ", "x.aab"],
         ["--variant", "canary", "--track", "production", "--version-code", "1000004201", "x.aab"],
       ]) {
         await expect(

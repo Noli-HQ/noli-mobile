@@ -62,8 +62,19 @@ if [ -n "$existing" ]; then
   exit 1
 fi
 
+# Refuse if an orphan git tag already exists: GitHub's Releases API otherwise ignores --target
+# and attaches the new release to the pre-existing tag's commit.
+existing_tag="$(
+  gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" |
+    jq -r --arg ref "refs/tags/$TAG" '.[] | select(.ref == $ref) | .ref'
+)"
+if [ -n "$existing_tag" ]; then
+  echo "Tag $existing_tag already exists in $GITHUB_REPOSITORY; refusing to reuse it." >&2
+  exit 1
+fi
+
 notes="$(cat <<EOF
-$track_title prerelease of [\`${GITHUB_SHA::12}\`](https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA) from \`$GITHUB_REF_NAME\`. [Build log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
+$track_title prerelease of [\`${GITHUB_SHA::12}\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA) from \`$GITHUB_REF_NAME\`. [Build log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
 
 - **Variant / Package ID:** \`$BUNDLE_ID\` (installs side-by-side with stable Noli)
 - **Marketing Version:** \`$APP_VERSION\`
@@ -92,24 +103,35 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   echo "[Noli Mobile $track_title $PRERELEASE_VERSION]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG)" >> "$GITHUB_STEP_SUMMARY"
 fi
 
-# Keep the newest 10 published prereleases for this track (this release + 9 older ones).
-# Sort by published_at (falling back to created_at), never by commit timestamp alone,
-# always exclude $TAG, ignore drafts, and match the exact generated tag grammar.
-gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
-  jq -r --arg track "$TRACK" --arg current "$TAG" '
-    add
-    | map(select(
-        .prerelease == true
-        and .draft == false
-        and (.tag_name != $current)
-        and (.tag_name | test("^" + $track + "-[0-9]+\\.[0-9]+\\.[0-9]+-" + $track + "\\.[0-9]{8}\\.[0-9]+$"))
-      ))
-    | sort_by(.published_at // .created_at)
-    | reverse
-    | .[9:]
-    | .[].tag_name
-  ' |
+# Best-effort pruning: the new release is already public, so a transient cleanup error must warn
+# rather than fail publish-* and skip downstream TestFlight / Play uploads.
+# Keep the newest 10 published prereleases for this track (this release + 9 older ones), sorted by
+# published_at (falling back to created_at), excluding $TAG and drafts, matching the exact grammar.
+prune_older() {
+  local old_tags old_tag
+  old_tags="$(
+    gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+      jq -r --arg track "$TRACK" --arg current "$TAG" '
+        add
+        | map(select(
+            .prerelease == true
+            and .draft == false
+            and (.tag_name != $current)
+            and (.tag_name | test("^" + $track + "-[0-9]+\\.[0-9]+\\.[0-9]+-" + $track + "\\.[0-9]{8}\\.[0-9]+$"))
+          ))
+        | sort_by(.published_at // .created_at)
+        | reverse
+        | .[9:]
+        | .[].tag_name
+      '
+  )"
   while IFS= read -r old_tag; do
     [ -n "$old_tag" ] || continue
-    gh release delete "$old_tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
-  done
+    gh release delete "$old_tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes ||
+      echo "::warning::Failed to prune older $TRACK prerelease $old_tag" >&2
+  done <<<"$old_tags"
+}
+
+if ! prune_older; then
+  echo "::warning::Failed to list older $TRACK prereleases for pruning; release $TAG remains published." >&2
+fi

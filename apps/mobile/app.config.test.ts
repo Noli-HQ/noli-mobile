@@ -376,3 +376,58 @@ it("drops the dev launcher's Bonjour service from store builds only", async () =
   expect(devIos.entitlements?.["com.apple.developer.networking.multicast"]).toBeUndefined();
   expect(Object.keys(devIos.infoPlist).filter((key) => key.startsWith("NSLocation"))).toEqual([]);
 });
+
+it("aligns the iOS share extension display name, marketing version, and build number with the app", () => {
+  const require = NodeModule.createRequire(new URL("./package.json", import.meta.url));
+  const withShareExtensionDisplayName = require("./plugins/withShareExtensionDisplayName.cjs") as (
+    config: Record<string, unknown>,
+  ) => {
+    mods?: {
+      ios?: {
+        xcodeproj?: (cfg: Record<string, unknown>) => Record<string, unknown>;
+      };
+    };
+  };
+  const cfg = withShareExtensionDisplayName({
+    name: "Noli Nightly",
+    version: "0.2.5",
+    ios: { buildNumber: "1000004201" },
+  });
+  const xcodeMod = cfg.mods?.ios?.xcodeproj;
+  expect(xcodeMod).toBeTypeOf("function");
+  const debugSettings: Record<string, string> = {
+    INFOPLIST_KEY_CFBundleDisplayName: '"Old"',
+    MARKETING_VERSION: "1.0",
+    CURRENT_PROJECT_VERSION: "1",
+  };
+  const releaseSettings: Record<string, string> = {
+    INFOPLIST_KEY_CFBundleDisplayName: '"Old"',
+    MARKETING_VERSION: "1.0",
+    CURRENT_PROJECT_VERSION: "1",
+  };
+  xcodeMod!({
+    modResults: {
+      hash: {
+        project: {
+          objects: {
+            PBXNativeTarget: {
+              EXT_ID: { name: "expo-sharing-extension", buildConfigurationList: "CFG_LIST" },
+            },
+            XCConfigurationList: {
+              CFG_LIST: { buildConfigurations: [{ value: "DBG" }, { value: "REL" }] },
+            },
+            XCBuildConfiguration: {
+              DBG: { buildSettings: debugSettings },
+              REL: { buildSettings: releaseSettings },
+            },
+          },
+        },
+      },
+    },
+  });
+  for (const settings of [debugSettings, releaseSettings]) {
+    expect(settings.INFOPLIST_KEY_CFBundleDisplayName).toBe('"Noli Nightly"');
+    expect(settings.MARKETING_VERSION).toBe('"0.2.5"');
+    expect(settings.CURRENT_PROJECT_VERSION).toBe('"1000004201"');
+  }
+});

@@ -19,17 +19,19 @@ PRODUCTION=137dcb3d4ce6e85cafffcb166f73b73125089d6e4b71d7e3e5422ddc9d33a72c
 NIGHTLY=6e1caada4cd85fd32eb1a8b754e0b970722c0d5ad943295f4a6b99be049076b9
 CANARY=77533236ee080ff4f9918f8aed0f2397122be14bbc2265ea2dd547b180652e5c
 
+has_channel=false
 channel=""
 if [ "${1:-}" = "--channel" ]; then
   if [ "$#" -lt 3 ]; then
     echo "usage: APKSIGNER=<apksigner> verify-release-signer.sh [--channel production|nightly|canary] <apk|aab>..." >&2
     exit 2
   fi
+  has_channel=true
   channel="$2"
   shift 2
 fi
 
-if [ -n "$channel" ]; then
+if [ "$has_channel" = true ]; then
   if [ -n "${EXPECTED_SIGNER_SHA256:-}" ]; then
     echo "verify-release-signer.sh: cannot combine --channel with EXPECTED_SIGNER_SHA256" >&2
     exit 2

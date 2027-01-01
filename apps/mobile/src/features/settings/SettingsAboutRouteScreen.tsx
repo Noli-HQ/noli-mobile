@@ -38,9 +38,10 @@ function AppSettingsSection() {
   const version = Constants.expoConfig?.version ?? "0.0.0";
   // Match app.config.ts's production fallback to avoid mislabeling builds as development.
   const variant = (Constants.expoConfig?.extra?.appVariant as string | undefined) ?? "production";
+  const rawPrereleaseVersion = Constants.expoConfig?.extra?.prereleaseVersion;
   const prereleaseVersion =
-    typeof Constants.expoConfig?.extra?.prereleaseVersion === "string"
-      ? Constants.expoConfig.extra.prereleaseVersion
+    typeof rawPrereleaseVersion === "string" && rawPrereleaseVersion.trim().length > 0
+      ? rawPrereleaseVersion.trim()
       : null;
   const displayVersion = prereleaseVersion ?? version;
   const variantLabel = prereleaseVersion || variant === "production" ? "" : capitalize(variant);

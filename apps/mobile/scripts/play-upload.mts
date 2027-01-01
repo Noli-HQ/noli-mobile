@@ -228,10 +228,10 @@ function parseArgs(argv: ReadonlyArray<string>): ParsedCliArgs | null {
       releaseStatus = value as PlayReleaseStatus;
     } else if (arg === "--version-code") {
       const value = argv[++index];
-      if (versionCodeArg !== undefined || value === undefined || value === "") {
+      if (versionCodeArg !== undefined || value === undefined || value.trim() === "") {
         return null;
       }
-      versionCodeArg = value;
+      versionCodeArg = value.trim();
     } else if (arg.startsWith("-")) {
       return null;
     } else {

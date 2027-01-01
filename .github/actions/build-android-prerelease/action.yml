@@ -191,7 +191,7 @@ runs:
         apks=(dist/*.apk)
         test "${#apks[@]}" -eq 1 || { echo "expected one APK, found ${#apks[@]}" >&2; exit 1; }
         badging="$("$AAPT2" dump badging "${apks[0]}")"
-        pkg_line="$(printf '%s\n' "$badging" | head -n 1)"
+        pkg_line="${badging%%$'\n'*}"
         echo "$pkg_line"
         grep -Fq "name='$BUNDLE_ID'" <<<"$pkg_line" || { echo "unexpected package name (wanted $BUNDLE_ID)" >&2; exit 1; }
         grep -Fq "versionCode='$BUILD_NUMBER'" <<<"$pkg_line" || { echo "unexpected versionCode (wanted $BUILD_NUMBER)" >&2; exit 1; }

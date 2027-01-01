@@ -1,4 +1,7 @@
+import * as NodeChildProcess from "node:child_process";
+import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import { expect, it } from "vite-plus/test";
@@ -325,16 +328,40 @@ it("enforces security, isolation, and store invariants across prerelease.yml and
     }
   }
 
-  // Every secrets.* expression in prerelease.yml is guarded inline by run_attempt == '1' and the
-  // matching pointer-branch condition (no bare secrets.* references).
+  // Every secrets.* expression in prerelease.yml is guarded inline by run_attempt == '1',
+  // deleted == false, dry_run == false, AND the owning job's exact pointer branch & track.
+  const jobsSection = prerelease.slice(prerelease.indexOf("\njobs:\n") + "\njobs:\n".length);
+  const jobBlocks = [
+    ...jobsSection.matchAll(/^ {2}([\w-]+):\n([\s\S]*?)(?=^ {2}[\w-]+:\n|(?![\s\S]))/gm),
+  ];
+  const jobs = new Map(jobBlocks.map((match) => [match[1]!, match[2]!]));
+
   const secretLines = prerelease
     .split("\n")
     .filter((line) => !line.trimStart().startsWith("#") && line.includes("secrets."));
   expect(secretLines.length).toBeGreaterThan(0);
-  for (const line of secretLines) {
-    expect(line).toContain("github.run_attempt == '1'");
-    expect(line).toContain("github.event.deleted == false");
-    expect(line).toContain("inputs.dry_run == false");
+  for (const [name, body] of jobs) {
+    const jobSecretLines = body
+      .split("\n")
+      .filter((line) => !line.trimStart().startsWith("#") && line.includes("secrets."));
+    if (jobSecretLines.length === 0) continue;
+    const track = name.endsWith("-nightly")
+      ? "nightly"
+      : name.endsWith("-canary")
+        ? "canary"
+        : null;
+    expect(track, `unexpected secret-bearing job ${name}`).not.toBeNull();
+    const otherTrack = track === "nightly" ? "canary" : "nightly";
+    for (const line of jobSecretLines) {
+      expect(line, name).toContain("github.run_attempt == '1'");
+      expect(line, name).toContain("github.event.deleted == false");
+      expect(line, name).toContain("inputs.dry_run == false");
+      expect(line, name).toContain(`github.ref == 'refs/heads/${track}'`);
+      expect(line, name).toContain(`inputs.track == '${track}'`);
+      expect(line, name).not.toContain(`refs/heads/${otherTrack}`);
+      expect(line, name).not.toContain(`inputs.track == '${otherTrack}'`);
+      expect(line, name).not.toContain(`NOLI_ANDROID_${otherTrack.toUpperCase()}_`);
+    }
   }
 
   // Static checks run with static_only: true ahead of build/distribution jobs.
@@ -343,11 +370,6 @@ it("enforces security, isolation, and store invariants across prerelease.yml and
 
   // Job-level permissions & conditions: no always()/!cancelled() on job-level if:, contents: write
   // only on publish-*, id-token: write only on play-*, and store uploads ordered after publish-*.
-  const jobsSection = prerelease.slice(prerelease.indexOf("\njobs:\n") + "\njobs:\n".length);
-  const jobBlocks = [
-    ...jobsSection.matchAll(/^ {2}([\w-]+):\n([\s\S]*?)(?=^ {2}[\w-]+:\n|(?![\s\S]))/gm),
-  ];
-  const jobs = new Map(jobBlocks.map((match) => [match[1]!, match[2]!]));
   expect([...jobs.keys()]).toEqual(
     expect.arrayContaining([
       "version",
@@ -426,4 +448,239 @@ it("enforces security, isolation, and store invariants across prerelease.yml and
   expect(publishScript).toContain(".tag_name != $current");
   expect(publishScript).toContain(".draft == false");
   expect(publishScript).toContain("--cleanup-tag --yes");
+});
+
+it("enforces verify-release-signer.sh channel CLI validation at runtime", () => {
+  const script = NodePath.resolve(APP, "../../.github/scripts/verify-release-signer.sh");
+  const run = (
+    args: ReadonlyArray<string>,
+    env: Readonly<Record<string, string | undefined>> = {},
+  ) =>
+    NodeChildProcess.spawnSync(script, args, {
+      encoding: "utf8",
+      env: { ...process.env, EXPECTED_SIGNER_SHA256: "", ...env },
+    });
+
+  // Empty --channel must exit 2 instead of silently falling through to PRODUCTION / EXPECTED_SIGNER_SHA256.
+  const empty = run(["--channel", "", "app.apk"]);
+  expect(empty.status).toBe(2);
+  expect(empty.stderr).toContain("unknown channel ''");
+
+  const emptyWithEnv = run(["--channel", "", "app.apk"], { EXPECTED_SIGNER_SHA256: "deadbeef" });
+  expect(emptyWithEnv.status).toBe(2);
+  expect(emptyWithEnv.stderr).toContain("cannot combine --channel with EXPECTED_SIGNER_SHA256");
+
+  const combined = run(["--channel", "nightly", "app.apk"], { EXPECTED_SIGNER_SHA256: "deadbeef" });
+  expect(combined.status).toBe(2);
+  expect(combined.stderr).toContain("cannot combine --channel with EXPECTED_SIGNER_SHA256");
+
+  const bogus = run(["--channel", "beta", "app.apk"]);
+  expect(bogus.status).toBe(2);
+  expect(bogus.stderr).toContain("unknown channel 'beta'");
+});
+
+it("publishes prereleases safely, prunes to 10 by published_at, cleans failed drafts, and survives prune failures", () => {
+  const script = NodePath.resolve(APP, "../../.github/scripts/publish-prerelease.sh");
+  const scratch = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "publish-prerelease-test-"));
+  try {
+    const binDir = NodePath.join(scratch, "bin");
+    NodeFS.mkdirSync(binDir);
+    const ghLog = NodePath.join(scratch, "gh.log");
+    const releasesFile = NodePath.join(scratch, "releases.json");
+    const refsFile = NodePath.join(scratch, "refs.json");
+    const stubGh = NodePath.join(binDir, "gh");
+    NodeFS.writeFileSync(
+      stubGh,
+      `#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\\n' "$*" >> "$GH_LOG"
+if [ "$1" = "api" ]; then
+  if [ "\${2:-}" = "-X" ] && [ "\${3:-}" = "DELETE" ]; then
+    exit 0
+  fi
+  for arg in "$@"; do
+    case "$arg" in
+      *releases*) cat "$RELEASES_JSON"; exit 0 ;;
+      *matching-refs*) cat "$REFS_JSON"; exit 0 ;;
+    esac
+  done
+  exit 1
+elif [ "$1" = "release" ] && [ "$2" = "create" ]; then
+  if [ "\${FAIL_CREATE:-0}" = "1" ]; then
+    # Simulate a partial upload leaving a draft behind.
+    printf '[[ {"id": 999, "draft": true, "prerelease": true, "tag_name": "%s"} ]]\\n' "$3" > "$RELEASES_JSON"
+    exit 1
+  fi
+  exit 0
+elif [ "$1" = "release" ] && [ "$2" = "delete" ]; then
+  if [ "\${FAIL_PRUNE:-0}" = "1" ]; then exit 1; fi
+  exit 0
+fi
+exit 1
+`,
+    );
+    NodeFS.chmodSync(stubGh, 0o755);
+
+    const makeDist = (name: string, extraFile?: string) => {
+      const dir = NodePath.join(scratch, name);
+      NodeFS.mkdirSync(dir, { recursive: true });
+      const apk = "noli-nightly-0.2.5-nightly.20270101.20.apk";
+      const content = Buffer.from("fake-apk-bytes");
+      NodeFS.writeFileSync(NodePath.join(dir, apk), content);
+      const digest = NodeCrypto.createHash("sha256").update(content).digest("hex");
+      NodeFS.writeFileSync(NodePath.join(dir, `${apk}.sha256`), `${digest}  ${apk}\n`);
+      if (extraFile) NodeFS.writeFileSync(NodePath.join(dir, extraFile), "x");
+      return dir;
+    };
+
+    const baseEnv = (
+      distDir: string,
+      extra: Readonly<Record<string, string | undefined>> = {},
+    ): NodeJS.ProcessEnv => ({
+      ...process.env,
+      PATH: `${binDir}:${process.env.PATH ?? ""}`,
+      GH_LOG: ghLog,
+      RELEASES_JSON: releasesFile,
+      REFS_JSON: refsFile,
+      GH_TOKEN: "test-token",
+      TRACK: "nightly",
+      TAG: "nightly-0.2.5-nightly.20270101.20",
+      PRERELEASE_VERSION: "0.2.5-nightly.20270101.20",
+      APP_VERSION: "0.2.5",
+      BUILD_NUMBER: "1000002001",
+      BUNDLE_ID: "codes.noli.mobile.nightly",
+      DIST_DIR: distDir,
+      GITHUB_REPOSITORY: "Noli-HQ/noli-mobile",
+      GITHUB_SHA: "1234567890abcdef1234567890abcdef12345678",
+      GITHUB_REF_NAME: "nightly",
+      GITHUB_SERVER_URL: "https://github.com",
+      GITHUB_RUN_ID: "555",
+      ...extra,
+    });
+
+    // 1. Happy path: 11 older nightly releases (one with old created_at but newest published_at),
+    // plus a canary prerelease, a draft nightly, and a stable v* release -> deletes ONLY the 2
+    // oldest published nightly releases, keeping 10 total (new + 9 older).
+    const olderNightlies = Array.from({ length: 11 }, (_, idx) => {
+      const n = idx + 1;
+      const day = String(10 + n).padStart(2, "0");
+      return {
+        tag_name: `nightly-0.2.5-nightly.202701${day}.${n}`,
+        prerelease: true,
+        draft: false,
+        // Give run #11 an ancient created_at (old commit) but newest published_at: must NOT be pruned.
+        created_at: n === 11 ? "2020-01-01T00:00:00Z" : `2027-01-${day}T00:00:00Z`,
+        published_at: `2027-01-${day}T00:00:00Z`,
+      };
+    });
+    const mixedPages = [
+      [
+        ...olderNightlies.slice(0, 6),
+        {
+          tag_name: "canary-0.2.5-canary.20270101.1",
+          prerelease: true,
+          draft: false,
+          created_at: "2026-01-01T00:00:00Z",
+          published_at: "2026-01-01T00:00:00Z",
+        },
+        {
+          tag_name: "nightly-0.2.5-nightly.20260101.1",
+          prerelease: true,
+          draft: true,
+          created_at: "2026-01-01T00:00:00Z",
+          published_at: null,
+        },
+        {
+          tag_name: "v0.2.5",
+          prerelease: false,
+          draft: false,
+          created_at: "2026-01-01T00:00:00Z",
+          published_at: "2026-01-01T00:00:00Z",
+        },
+      ],
+      olderNightlies.slice(6),
+    ];
+    NodeFS.writeFileSync(releasesFile, JSON.stringify(mixedPages));
+    NodeFS.writeFileSync(refsFile, "[]");
+    NodeFS.writeFileSync(ghLog, "");
+
+    const dist1 = makeDist("dist1");
+    const ok = NodeChildProcess.spawnSync(script, [], {
+      encoding: "utf8",
+      env: baseEnv(dist1),
+    });
+    expect(ok.status, ok.stderr).toBe(0);
+    const sums = NodeFS.readFileSync(NodePath.join(dist1, "SHA256SUMS.txt"), "utf8");
+    expect(sums).toMatch(/^[0-9a-f]{64}  noli-nightly-0\.2\.5-nightly\.20270101\.20\.apk\n$/);
+    const calls1 = NodeFS.readFileSync(ghLog, "utf8").trim().split("\n");
+    const deletes1 = calls1.filter((line) => line.startsWith("release delete "));
+    expect(deletes1).toEqual([
+      "release delete nightly-0.2.5-nightly.20270112.2 --repo Noli-HQ/noli-mobile --cleanup-tag --yes",
+      "release delete nightly-0.2.5-nightly.20270111.1 --repo Noli-HQ/noli-mobile --cleanup-tag --yes",
+    ]);
+
+    // 2. Refuses duplicate tag (including drafts) and orphan git tags.
+    NodeFS.writeFileSync(
+      releasesFile,
+      JSON.stringify([
+        [
+          {
+            tag_name: "nightly-0.2.5-nightly.20270101.20",
+            draft: true,
+            html_url: "https://example/r",
+          },
+        ],
+      ]),
+    );
+    const dup = NodeChildProcess.spawnSync(script, [], {
+      encoding: "utf8",
+      env: baseEnv(makeDist("dist2")),
+    });
+    expect(dup.status).toBe(1);
+    expect(dup.stderr).toContain("already has a release");
+
+    NodeFS.writeFileSync(releasesFile, "[[]]");
+    NodeFS.writeFileSync(
+      refsFile,
+      JSON.stringify([{ ref: "refs/tags/nightly-0.2.5-nightly.20270101.20" }]),
+    );
+    const orphan = NodeChildProcess.spawnSync(script, [], {
+      encoding: "utf8",
+      env: baseEnv(makeDist("dist3")),
+    });
+    expect(orphan.status).toBe(1);
+    expect(orphan.stderr).toContain("already exists");
+
+    // 3. Refuses throwaway-key artifacts before calling gh.
+    NodeFS.writeFileSync(refsFile, "[]");
+    const throwaway = NodeChildProcess.spawnSync(script, [], {
+      encoding: "utf8",
+      env: baseEnv(makeDist("dist4", "noli-nightly-throwaway-key.apk")),
+    });
+    expect(throwaway.status).toBe(1);
+    expect(throwaway.stderr).toContain("throwaway-key");
+
+    // 4. Cleans up draft left behind if gh release create fails.
+    NodeFS.writeFileSync(releasesFile, "[[]]");
+    NodeFS.writeFileSync(ghLog, "");
+    const failedCreate = NodeChildProcess.spawnSync(script, [], {
+      encoding: "utf8",
+      env: baseEnv(makeDist("dist5"), { FAIL_CREATE: "1" }),
+    });
+    expect(failedCreate.status).toBe(1);
+    expect(NodeFS.readFileSync(ghLog, "utf8")).toContain(
+      "api -X DELETE repos/Noli-HQ/noli-mobile/releases/999",
+    );
+
+    // 5. Survives a prune failure after release creation without failing publish-*.
+    NodeFS.writeFileSync(releasesFile, JSON.stringify(mixedPages));
+    const pruneFail = NodeChildProcess.spawnSync(script, [], {
+      encoding: "utf8",
+      env: baseEnv(makeDist("dist6"), { FAIL_PRUNE: "1" }),
+    });
+    expect(pruneFail.status).toBe(0);
+    expect(pruneFail.stderr).toContain("::warning::Failed to prune older nightly prerelease");
+  } finally {
+    NodeFS.rmSync(scratch, { recursive: true, force: true });
+  }
 });

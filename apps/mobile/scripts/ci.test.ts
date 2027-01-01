@@ -500,7 +500,17 @@ if [ "$1" = "api" ]; then
   fi
   for arg in "$@"; do
     case "$arg" in
-      *releases*) cat "$RELEASES_JSON"; exit 0 ;;
+      *releases*)
+        if [ -n "\${FAIL_LIST_AFTER:-}" ]; then
+          count=0
+          [ -f "$FAIL_LIST_AFTER" ] && count="$(cat "$FAIL_LIST_AFTER")"
+          count=$((count + 1))
+          printf '%s' "$count" > "$FAIL_LIST_AFTER"
+          if [ "$count" -ge 2 ]; then exit 1; fi
+        fi
+        cat "$RELEASES_JSON"
+        exit 0
+        ;;
       *matching-refs*) cat "$REFS_JSON"; exit 0 ;;
     esac
   done
@@ -555,6 +565,7 @@ exit 1
       GITHUB_REF_NAME: "nightly",
       GITHUB_SERVER_URL: "https://github.com",
       GITHUB_RUN_ID: "555",
+      GITHUB_STEP_SUMMARY: "",
       ...extra,
     });
 
@@ -672,7 +683,7 @@ exit 1
       "api -X DELETE repos/Noli-HQ/noli-mobile/releases/999",
     );
 
-    // 5. Survives a prune failure after release creation without failing publish-*.
+    // 5. Survives both a prune delete failure and a prune listing failure without failing publish-*.
     NodeFS.writeFileSync(releasesFile, JSON.stringify(mixedPages));
     const pruneFail = NodeChildProcess.spawnSync(script, [], {
       encoding: "utf8",
@@ -680,6 +691,14 @@ exit 1
     });
     expect(pruneFail.status).toBe(0);
     expect(pruneFail.stderr).toContain("::warning::Failed to prune older nightly prerelease");
+
+    const listCounter = NodePath.join(scratch, "list-count");
+    const listFail = NodeChildProcess.spawnSync(script, [], {
+      encoding: "utf8",
+      env: baseEnv(makeDist("dist7"), { FAIL_LIST_AFTER: listCounter }),
+    });
+    expect(listFail.status).toBe(0);
+    expect(listFail.stderr).toContain("::warning::Failed to list older nightly prereleases");
   } finally {
     NodeFS.rmSync(scratch, { recursive: true, force: true });
   }

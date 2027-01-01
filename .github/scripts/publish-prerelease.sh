@@ -124,7 +124,7 @@ prune_older() {
         | .[9:]
         | .[].tag_name
       '
-  )"
+  )" || return 1
   while IFS= read -r old_tag; do
     [ -n "$old_tag" ] || continue
     gh release delete "$old_tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes ||

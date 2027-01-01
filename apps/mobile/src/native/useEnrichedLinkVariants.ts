@@ -91,7 +91,7 @@ function presentation(
     };
   const model = enrichedModelReference(url, props.models);
   if (model) {
-    const icon = modelChipIcon(model);
+    const icon = modelChipIcon(model, props.textStyle.color);
     return {
       label: model.label,
       icon: icon.source,

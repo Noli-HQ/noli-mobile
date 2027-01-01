@@ -3,6 +3,7 @@ import type { EnvironmentId } from "@noli/contracts/baseSchemas";
 import type { ProviderDriverKind } from "@noli/contracts/providerInstance";
 import type { ServerProvider } from "@noli/contracts/server";
 import type { UsageJudgeSource, UsageSummary } from "@noli/contracts/usage";
+import { withoutContextSize } from "@noli/shared/model";
 
 import { ledgerProviderLabel } from "../../state/usage-ledger.logic";
 
@@ -49,7 +50,8 @@ export function judgeRows(
       const provider = providersByEnvironment
         .get(environmentId)
         ?.find((candidate) => candidate.instanceId === source.instanceId);
-      const key = JSON.stringify([source.instanceId ?? null, source.model ?? null]);
+      const model = source.model == null ? null : withoutContextSize(source.model);
+      const key = JSON.stringify([source.instanceId ?? null, model]);
       const held = rows.get(key);
       const calls = (held?.calls ?? 0) + source.calls;
       rows.set(key, {
@@ -60,7 +62,7 @@ export function judgeRows(
             ? null
             : (provider.displayName ?? ledgerProviderLabel(provider.driver))),
         driver: held?.driver ?? provider?.driver ?? null,
-        model: held?.model ?? source.model ?? null,
+        model,
         calls,
         callsWithTokens: (held?.callsWithTokens ?? 0) + source.callsWithTokens,
         answered: (held?.answered ?? 0) + source.outcomes.opinion,

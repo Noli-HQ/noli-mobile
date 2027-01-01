@@ -14,6 +14,7 @@ import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { labeledModels } from "../../lib/modelIdentity";
 import { instanceBadgeText, subagentModelId } from "../../lib/providerIdentity";
 import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
 import { cn } from "../../lib/cn";
@@ -137,6 +138,8 @@ export function useSubagentProvider(environmentId: EnvironmentId, subagent: Suba
     const agentId = instanceConfig?.source === "local" ? undefined : instanceConfig?.agentId;
     return {
       ...candidate,
+      // A server older than this build can send ids it has no names for.
+      models: labeledModels(candidate.models),
       driverKind: candidate.driver,
       accentColor: normalizeProviderAccentColor(candidate.accentColor),
       acpRegistryAgentId: typeof agentId === "string" ? agentId.trim() || undefined : undefined,

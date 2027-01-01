@@ -57,7 +57,7 @@
     {
       "bundles": ["mobile"],
       "license": "MIT",
-      "name": "LobeHub Icons (Claude Code, Codex and Google marks)",
+      "name": "LobeHub Icons (agent, company and model maker marks)",
       "sourceUrl": "https://github.com/lobehub/lobe-icons",
       "generatedNotices": [
         {

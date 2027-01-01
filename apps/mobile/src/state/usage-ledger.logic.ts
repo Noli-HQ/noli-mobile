@@ -12,7 +12,7 @@ import type {
 } from "@noli/contracts/fleetUsage";
 import { PROVIDER_DISPLAY_NAMES } from "@noli/contracts/model";
 import type { ProviderDriverKind } from "@noli/contracts/providerInstance";
-import { formatModelSlugName } from "@noli/shared/model";
+import { formatModelSlugName, withoutContextSize } from "@noli/shared/model";
 import * as Schema from "effect/Schema";
 
 export const LEDGER_USAGE_BUCKET: Record<FleetUsagePeriod, FleetUsageBucket> = {
@@ -83,7 +83,7 @@ export function ledgerGroupKey(groupBy: FleetUsageGroupBy, projects: ProjectName
     if (groupBy === "thread") {
       return isThreadId(key) ? threadKey({ environmentId, threadId: key }) : null;
     }
-    return key;
+    return groupBy === "model" ? withoutContextSize(key) : key;
   };
 }
 

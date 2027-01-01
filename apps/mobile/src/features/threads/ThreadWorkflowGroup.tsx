@@ -236,7 +236,13 @@ function WorkflowMemberRow(props: {
           {providerName !== null || labels.length > 0 ? (
             <>
               <MetaSeparator />
-              <SubagentProviderSegment provider={props.provider} labels={labels} />
+              <SubagentProviderSegment
+                provider={{
+                  ...props.provider,
+                  model: member.model?.trim() || props.provider.model,
+                }}
+                labels={labels}
+              />
             </>
           ) : null}
           {metadata.speed === null ? null : <MetaSeparator />}

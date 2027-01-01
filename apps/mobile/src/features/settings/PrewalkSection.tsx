@@ -6,7 +6,7 @@ import type { ModelSelection } from "@noli/contracts/modelSelection";
 import { PREWALK_PLANNER_DRIVERS } from "@noli/contracts/orchestrationV2";
 import type { ProviderInstanceId } from "@noli/contracts/providerInstance";
 import { DEFAULT_RUNTIME_MODE } from "@noli/contracts/providerPolicy";
-import { pickModelSelection } from "@noli/shared/model";
+import { formatModelSlugName, pickModelSelection } from "@noli/shared/model";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useMemo } from "react";
@@ -135,7 +135,7 @@ function PrewalkModelRow(props: {
           (option) =>
             option.selection.instanceId === selection.instanceId &&
             option.selection.model === selection.model,
-        )?.label ?? selection.model);
+        )?.label ?? formatModelSlugName(selection.model, { keepContextSize: true }));
   return (
     <ListRowLayout
       label={title}

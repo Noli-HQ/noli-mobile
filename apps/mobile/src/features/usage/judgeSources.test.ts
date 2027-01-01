@@ -50,3 +50,24 @@ it("weights judge wait by calls, sums tokens without reasoning twice, and preser
   });
   expect(rows[1]).toMatchObject({ model: "other", tokens: null });
 });
+
+it("adds up an open model's context sizes, but not another maker's", () => {
+  const models = [
+    "mistral-5-nano",
+    "mistral-5-nano-256k",
+    "claude-opus-5-6",
+    "claude-opus-5-6[1m]",
+  ];
+  const judge = models.map((model) => ({ ...sample, model }));
+  const rows = judgeRows(
+    [{ environmentId: EnvironmentId.make("a"), summary: { judge } }],
+    new Map(),
+  );
+  expect(new Map(rows.map((row) => [row.model, row.calls]))).toEqual(
+    new Map([
+      ["mistral-5-nano", 2],
+      ["claude-opus-5-6", 1],
+      ["claude-opus-5-6[1m]", 1],
+    ]),
+  );
+});

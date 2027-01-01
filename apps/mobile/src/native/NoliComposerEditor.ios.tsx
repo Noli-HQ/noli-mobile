@@ -29,7 +29,8 @@ import {
   contextRecordFileName,
 } from "../lib/composerChipPresentation";
 import { useFormattingLocale } from "../i18n/formattingLocale";
-import { contextChipIconUri, modelChipIcon, modelChipIconUri } from "../lib/contextChipIconSource";
+import { contextChipIconUri, modelChipIcon } from "../lib/contextChipIconSource";
+import { markdownIconAssetUri } from "../lib/markdownFileIcons";
 import { useUniwindTheme } from "../lib/useUniwindTheme";
 import { createNativeComposerTheme } from "../lib/nativeComposerTheme";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
@@ -201,13 +202,14 @@ export function ComposerEditor({
           presentation,
           token.type === "mention" ? token.value : contextRecordFileName(record),
         );
+        const modelIcon = model ? modelChipIcon(model, chipTextColor) : undefined;
         return {
           type: token.type === "citation" ? "context" : token.type,
           source: token.source,
           start: token.start,
           end: token.end,
           accent: contextChipAccent(
-            model ? modelChipIcon(model).accent : presentation.accent,
+            modelIcon ? modelIcon.accent : presentation.accent,
             theme,
             chipTextColor,
           ),
@@ -226,8 +228,10 @@ export function ComposerEditor({
                     ? token.value
                     : fileDisplayName(token.value),
           detail: token.type === "context" ? composerChipSizeSuffix(record, messages, locale) : "",
-          iconUri: model ? modelChipIconUri(model) : contextChipIconUri(icon),
-          tintsIcon: model ? modelChipIcon(model).tintsIcon : icon.kind === "chip",
+          iconUri: modelIcon
+            ? (markdownIconAssetUri(modelIcon.source) ?? null)
+            : contextChipIconUri(icon),
+          tintsIcon: modelIcon ? modelIcon.tintsIcon : icon.kind === "chip",
         };
       }),
     );

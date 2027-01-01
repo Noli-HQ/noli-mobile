@@ -1,7 +1,12 @@
 import { resolveModelShortName } from "@noli/client-runtime/provider-clients";
 import type { ProviderDriverKind } from "@noli/contracts/providerInstance";
 import type { ServerProvider, ServerProviderModel } from "@noli/contracts/server";
-import { formatModelSlugName, modelMaker, withModelLabels } from "@noli/shared/model";
+import {
+  formatModelSlugName,
+  modelMaker,
+  modelNameWithoutContextSize,
+  withModelLabels,
+} from "@noli/shared/model";
 
 type Model = Pick<ServerProviderModel, "slug" | "name" | "subProvider" | "isCustom">;
 
@@ -61,10 +66,13 @@ export function modelOnProvider(provider: Pick<ServerProvider, "models"> | undef
   return matches.length === 1 ? matches[0] : undefined;
 }
 
+/** Names a model that ran, so without its context size. A picker shows the size (`ModelOption`). */
 export function selectionLabel(
   provider: Pick<ServerProvider, "models" | "driver"> | undefined,
   id: string,
 ) {
-  const model = modelOnProvider(provider, id);
-  return model ? (shortModelLabel(model, provider?.driver) ?? model.name) : formatModelSlugName(id);
+  const listed = modelOnProvider(provider, id);
+  if (!listed) return formatModelSlugName(id);
+  const model = { ...listed, name: modelNameWithoutContextSize(listed) };
+  return shortModelLabel(model, provider?.driver) ?? model.name;
 }

@@ -244,6 +244,26 @@ describe("mobile ledger", () => {
     expect(ledgerThreadVisibility(input)).toBeNull();
   });
 
+  it("adds up an open model's context sizes, but not another maker's", () => {
+    const models = [
+      "mistral-5-nano-256k",
+      "mistral-5-nano",
+      "claude-opus-5-6[1m]",
+      "claude-opus-5-6",
+    ];
+    const ledger = mergeLedgers(
+      models.map((model) => answer(host, model)),
+      ledgerGroupKey("model", new Map()),
+    )!;
+    expect(new Map(ledger.groups.map((group) => [group.key, group.turns]))).toEqual(
+      new Map([
+        ["mistral-5-nano", 2],
+        ["claude-opus-5-6[1m]", 1],
+        ["claude-opus-5-6", 1],
+      ]),
+    );
+  });
+
   it("keeps distinct models identifiable when their friendly names collide", () => {
     const models = ["gpt-5.4", "openai/gpt-5.4", "claude-opus-5-6"];
     const ledger = mergeLedgers(

@@ -687,7 +687,7 @@ function computeModelOptions(
       options.set(key, {
         key,
         slug,
-        label: model?.name ?? formatModelSlugName(pickedRow.model),
+        label: model?.name ?? formatModelSlugName(pickedRow.model, { keepContextSize: true }),
         ...(shortName ? { shortName } : {}),
         ...(model?.aliases ? { aliases: model.aliases } : {}),
         subtitle: model?.subProvider ?? "",

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import { ProviderDriverKind, ProviderInstanceId } from "@noli/contracts/providerInstance";
-import { agentMarks, companyMarks, makerMarks } from "./providerMarks";
+import {
+  CLAUDE_ICON,
+  GENERIC_MODEL_ICON,
+  MODEL_MAKER_ICONS,
+} from "@noli/client-runtime/model-maker-icon";
+import { agentMarks, companyMarks } from "./providerMarks";
 import {
   instanceBadgeText,
   modelOnInstance,
@@ -24,22 +29,42 @@ describe("Noli marks", () => {
 
   it("uses a maker behind a router without mistaking similarly named models", () => {
     const mark = (model: string) => providerMark({ provider: "codex", model });
-    expect(mark("github/mistralai/devstral-2")).toBe(makerMarks.mistral);
-    expect(mark('["router","Qwen/Qwen3-Coder"]')).toBe(makerMarks.qwen);
-    expect(mark("us.deepseek.r1-v1:0")).toBe(makerMarks.deepseek);
+    expect(mark("github/mistralai/devstral-2")).toBe(MODEL_MAKER_ICONS.mistral);
+    expect(mark('["router","Qwen/Qwen3-Coder"]')).toBe(MODEL_MAKER_ICONS.qwen);
+    expect(mark("us.deepseek.r1-v1:0")).toBe(MODEL_MAKER_ICONS.deepseek);
+    expect(mark("Huihui-Qwen3.8-27B-abliterated")).toBe(MODEL_MAKER_ICONS.qwen);
     expect(mark("mistralproxy-1")).toBe(agentMarks.codex);
   });
 
   it("uses a maker when only a usage model ID is known", () => {
     const mark = (model: string) => providerMark({ provider: null, model });
-    expect(mark("gpt-6.3-astra")).toBe(companyMarks.openai);
-    expect(mark("anthropic/claude-opus-5-6")).toBe(companyMarks.anthropic);
-    expect(mark("claude-opus-5-6[1m]")).toBe(companyMarks.anthropic);
-    expect(mark('["router","claude-opus-5-6[1m]"]')).toBe(companyMarks.anthropic);
-    expect(mark('["router","Qwen/Qwen3-Coder[128k]"]')).toBe(makerMarks.qwen);
-    expect(mark("gemini-4-neon")).toBe(companyMarks.google);
-    expect(mark("gptproxy")).toBeUndefined();
-    expect(mark("team-model")).toBeUndefined();
+    expect(mark("gpt-6.3-astra")).toBe(MODEL_MAKER_ICONS.openai);
+    expect(mark("anthropic/claude-opus-5-6")).toBe(CLAUDE_ICON);
+    expect(mark("claude-opus-5-6[1m]")).toBe(CLAUDE_ICON);
+    expect(mark("us.anthropic.claude-opus-5-6-v1:0")).toBe(CLAUDE_ICON);
+    expect(mark('["router","claude-opus-5-6[1m]"]')).toBe(CLAUDE_ICON);
+    expect(mark('["router","Qwen/Qwen3-Coder[128k]"]')).toBe(MODEL_MAKER_ICONS.qwen);
+    expect(mark("gemini-4-neon")).toBe(MODEL_MAKER_ICONS.google);
+    // Only the path names this one's maker, so the whole id has to reach the lookup.
+    expect(mark("nvidia/LocateAnything-3B")).toBe(MODEL_MAKER_ICONS.nvidia);
+    expect(mark("openai/gpt-6-luna")).toBe(MODEL_MAKER_ICONS.openai);
+    expect(mark("gptproxy")).toBe(GENERIC_MODEL_ICON);
+    expect(mark("team-model")).toBe(GENERIC_MODEL_ICON);
+  });
+
+  it("shows a model's own icon, never an agent's, on a provider that runs any maker's models", () => {
+    const own = providerMark({ provider: "opencode" });
+    const mark = (model: string, provider = "opencode") => providerMark({ provider, model });
+    expect(mark("newmodel-3-27b-it")).toBe(GENERIC_MODEL_ICON);
+    expect(mark("dory-2-128k")).toBe(MODEL_MAKER_ICONS.nvidia);
+    expect(mark("claude-opus-5-6")).toBe(CLAUDE_ICON);
+    expect(mark("gpt-6-luna")).toBe(MODEL_MAKER_ICONS.openai);
+    expect(mark("claude-opus-5-6", "claudeAgent")).toBe(agentMarks.claudeAgent);
+    expect(mark("gpt-6-luna", "codex")).toBe(agentMarks.codex);
+    expect(mark("newmodel-3-27b-it", "codex")).toBe(agentMarks.codex);
+    expect(
+      providerMark({ provider: "opencode", standsFor: "account", model: "newmodel-3-27b-it" }),
+    ).toBe(own);
   });
 
   it("separates colliding account initials on the same machine", () => {

@@ -87,7 +87,9 @@ export function ComposerModelControl(props: {
   const badge = props.modelOption?.providerBadge;
   const label =
     props.modelOption?.label ??
-    (props.selection ? formatModelSlugName(props.selection.model) : gt`Choose model`);
+    (props.selection
+      ? formatModelSlugName(props.selection.model, { keepContextSize: true })
+      : gt`Choose model`);
   const providerNameLabel = badge
     ? providerInstanceNameLabel({
         provider: props.modelOption?.providerDriver,

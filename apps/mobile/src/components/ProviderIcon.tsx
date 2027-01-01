@@ -20,6 +20,8 @@ type ProviderIconProps = ProviderIdentity & {
   readonly displayName?: string | undefined;
   readonly iconUrl?: string | null | undefined;
   readonly size?: number;
+  /** On a lit row the whole mark takes the text color: its own colors could vanish there. */
+  readonly onLitRow?: boolean | undefined;
 };
 
 function AcpRegistryFallbackIcon(props: { readonly color: string; readonly size: number }) {
@@ -34,11 +36,12 @@ function AcpRegistryFallbackIcon(props: { readonly color: string; readonly size:
 }
 
 export function ProviderIcon(props: ProviderIconProps) {
-  const { themeAppearance } = useAppearancePreferences();
+  const { themeAppearance, themeVariables } = useAppearancePreferences();
   const isDarkMode = themeAppearance === "dark";
   const gradientId = useId();
   const size = props.size ?? 16;
-  const mono = isDarkMode ? "#e5e5e5" : "#171717";
+  const litInk = props.onLitRow ? themeVariables["--color-instrument-lit-foreground"] : undefined;
+  const mono = litInk ?? (isDarkMode ? "#e5e5e5" : "#171717");
 
   const packageIcon = providerMark(props);
   if (!packageIcon && props.provider === "antigravity") {
@@ -48,6 +51,7 @@ export function ProviderIcon(props: ProviderIconProps) {
         source={require("../../assets/antigravity.png")}
         style={{ width: size, height: size }}
         contentFit="contain"
+        tintColor={litInk}
       />
     );
   }
@@ -58,7 +62,7 @@ export function ProviderIcon(props: ProviderIconProps) {
 
   if (packageIcon) {
     const themeFill = (fill: { readonly light: string; readonly dark: string }) =>
-      isDarkMode ? fill.dark : fill.light;
+      litInk ?? (isDarkMode ? fill.dark : fill.light);
     return (
       <Svg width={size} height={size} viewBox={packageIcon.viewBox} fill="none">
         <Defs>
@@ -80,18 +84,20 @@ export function ProviderIcon(props: ProviderIconProps) {
             ) : null,
           )}
         </Defs>
-        {packageIcon.paths.map((path, index) => (
-          <Path
-            key={path.d}
-            d={path.d}
-            fillRule={path.fillRule}
-            fill={
-              path.gradient
-                ? `url(#${gradientId}-${index})`
-                : themeFill(path.fill ?? packageIcon.fill)
-            }
-          />
-        ))}
+        {packageIcon.paths.map((path, index) =>
+          litInk && path.hiddenInOneColor ? null : (
+            <Path
+              key={path.d}
+              d={path.d}
+              fillRule={path.fillRule}
+              fill={
+                path.gradient && !litInk
+                  ? `url(#${gradientId}-${index})`
+                  : themeFill(path.fill ?? packageIcon.fill)
+              }
+            />
+          ),
+        )}
       </Svg>
     );
   }
@@ -107,7 +113,7 @@ export function ProviderIcon(props: ProviderIconProps) {
       style={{ width: size, height: size }}
     >
       <Text
-        className="font-noli-semibold"
+        className={cn("font-noli-semibold", props.onLitRow && "text-instrument-lit-foreground")}
         allowFontScaling={false}
         adjustsFontSizeToFit
         numberOfLines={1}

@@ -38,6 +38,24 @@ describe("model names and saved selections", () => {
     expect(selectionLabel(provider, "default")).toBe("Mistral 5 Nano");
     expect(selectionLabel(provider, "mistral-5-nano")).toBe("Mistral 5 Nano");
     expect(selectionLabel(provider, "claude-opus-5-6")).toBe("Claude Opus 5.6");
+    expect(selectionLabel(provider, "newmodel-3-27b-it")).toBe("Newmodel 3 27B IT");
+    expect(selectionLabel(provider, "auto")).toBe("auto");
+  });
+
+  it("shows a context size where a model is picked, not where it ran", () => {
+    const sized = { ...provider, models: [model("nvidia/dory-2-128k", { name: "dory-2-128k" })] };
+    const config = { providers: [sized] } as unknown as ServerConfig;
+    const picked = (id: string) =>
+      buildModelOptions(
+        config,
+        { instanceId: provider.instanceId, model: id },
+        undefined,
+        null,
+      ).map((option) => option.label);
+    expect(picked("nvidia/dory-2-128k")).toEqual(["Dory 2 128K"]);
+    expect(picked("mistral-5-nano-256k")).toContain("Mistral 5 Nano 256K");
+    expect(selectionLabel(sized, "nvidia/dory-2-128k")).toBe("Dory 2");
+    expect(selectionLabel(sized, "mistral-5-nano-256k")).toBe("Mistral 5 Nano");
   });
 
   it("keeps custom names and avoids formatting collisions", () => {

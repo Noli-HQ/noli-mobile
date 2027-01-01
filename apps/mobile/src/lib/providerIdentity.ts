@@ -1,3 +1,4 @@
+import { modelIcon } from "@noli/client-runtime/model-maker-icon";
 import {
   elevenLabsIcon,
   getProviderClient,
@@ -9,8 +10,7 @@ import {
   resolveProviderInstanceInitials,
 } from "@noli/client-runtime/state/provider-instance-display";
 import type { ServerProvider } from "@noli/contracts/server";
-import { modelMaker } from "@noli/shared/model";
-import { agentMarks, companyMarks, makerMarks } from "./providerMarks";
+import { agentMarks, companyMarks } from "./providerMarks";
 
 export interface ProviderIdentity {
   readonly provider: string | null | undefined;
@@ -18,30 +18,20 @@ export interface ProviderIdentity {
   readonly model?: string | null | undefined;
 }
 
-/** An account belongs to the company. A model uses its maker's mark, then its agent's. */
+/**
+ * An account belongs to the company. A model uses its own icon (`modelIcon`: its maker's or brand's
+ * mark, or the generic one, where its agent runs any maker's models), then its agent's.
+ */
 export function providerMark({
   provider,
   standsFor,
   model,
 }: ProviderIdentity): typeof openRouterIcon | undefined {
   const account = standsFor === "account";
-  // A context size can follow the slug, including inside an ACP provider/model pair.
-  const slug = model?.replace(/\[\d+[km]\](?="?\]?$)/i, "");
-  const maker = account ? null : modelMaker(slug);
-  if (maker) return makerMarks[maker];
-  // A ledger group or a custom rate can name just the model. Its family identifies
-  // the maker, but cannot tell us which agent or account ran it.
-  if (!provider && !account && slug) {
-    const family =
-      slug
-        .split(/[/",[\]\s]+/)
-        .filter(Boolean)
-        .at(-1) ?? "";
-    if (/^(?:gpt|o[134]|codex)(?:[-.:]|$)/i.test(family)) return companyMarks.openai;
-    if (/^claude(?:[-.:]|$)/i.test(family)) return companyMarks.anthropic;
-    if (/^gemini(?:[-.:]|$)/i.test(family)) return companyMarks.google;
-    if (/^grok(?:[-.:]|$)/i.test(family)) return xaiIcon;
-  }
+  // A ledger group or a custom rate can name just the model, without the agent or account that ran
+  // it. It reads like a model on a router, which has a mark for any model.
+  const mark = account ? undefined : modelIcon(model, provider ?? "openrouter");
+  if (mark) return mark;
   switch (provider) {
     case "codex":
       return account ? companyMarks.openai : agentMarks.codex;

@@ -99,7 +99,7 @@ import {
   formatModelSelectionEffort,
   type ProviderSubagentStatus,
 } from "@noli/client-runtime/state/thread-execution";
-import { formatModelSlugName } from "@noli/shared/model";
+import { formatModelSlugName, modelNameWithoutContextSize } from "@noli/shared/model";
 import { modelOnProvider } from "../../lib/modelIdentity";
 import { AuthOrchestrationOperateScope } from "@noli/contracts/auth";
 import { isProviderNativeSubagentThread } from "@noli/contracts/orchestrationV2";
@@ -2190,8 +2190,9 @@ function ThreadDetailBody(
                           props.selectedThread.modelSelection.model
                         }
                         modelLabel={
-                          providerSubagentCatalogModel?.name ??
-                          formatModelSlugName(props.selectedThread.modelSelection.model)
+                          providerSubagentCatalogModel
+                            ? modelNameWithoutContextSize(providerSubagentCatalogModel)
+                            : formatModelSlugName(props.selectedThread.modelSelection.model)
                         }
                         effortLabel={formatModelSelectionEffort(
                           props.selectedThread.modelSelection,

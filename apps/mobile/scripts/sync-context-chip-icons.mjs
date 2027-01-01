@@ -1,8 +1,9 @@
+import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
-import { agentMarks, makerMarks } from "../src/lib/providerMarks.ts";
+import { CHIP_ICON_FINGERPRINT, CHIP_ICON_TABLES } from "./chip-icon-tables.mjs";
 
 const scriptDirectory = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));
 const appDirectory = NodePath.resolve(scriptDirectory, "..");
@@ -90,21 +91,10 @@ for (const name of lucideIcons) {
 }
 await renderIcon("skill", skillSvg);
 
-// Provider logos, so a model chip can show what the model menu shows. Native chips take images,
-// not SVG. Logos that swap between black and white per theme take the text color, like the chip;
-// colored logos keep their colors and lend the chip their main color as its accent.
-const packageClients = await Promise.all(
-  ["cursor", "fx", "kiro", "muse", "opencode", "pi"].map(async (name) => {
-    const module = await import(
-      NodeURL.pathToFileURL(
-        NodePath.join(repositoryRoot, `packages/provider-${name}/src/client.ts`),
-      ).href
-    );
-    const client = Object.values(module).find((value) => value?.icon && value?.driverKind);
-    if (!client) throw new Error(`packages/provider-${name} exports no client with an icon`);
-    return client;
-  }),
-);
+// Provider and maker logos, so a model chip can show what the model menu shows. Native chips take
+// images, not SVG. Logos that swap between black and white per theme take the text color, like the
+// chip; colored logos keep their colors and lend the chip their main color as its accent, with a
+// second image for light surfaces where their colors differ there.
 const providerSvg = (viewBox, paths) =>
   `<svg viewBox="${viewBox}" fill="none">${paths
     .map(
@@ -114,54 +104,111 @@ const providerSvg = (viewBox, paths) =>
         }/>`,
     )
     .join("")}</svg>`;
-const providerLogos = [
-  ...Object.entries(agentMarks).map(([driverKind, icon]) => ({ driverKind, icon })),
-  ...Object.entries(makerMarks).map(([driverKind, icon]) => ({ driverKind, icon })),
-  ...packageClients,
-].map(({ driverKind, icon }) => {
-  // Qwen's mark has two purples. Native chips use its lighter purple on both surfaces.
-  const tintsIcon = icon.fill.light !== icon.fill.dark && driverKind !== "qwen";
-  return {
-    driverKind,
-    tintsIcon,
-    ...(tintsIcon ? {} : { accent: icon.fill.dark }),
-    svg: providerSvg(
-      icon.viewBox,
-      icon.paths.map((path) => ({
-        d: path.d,
-        fillRule: path.fillRule,
-        fill: tintsIcon ? "#ffffff" : (path.fill ?? icon.fill).dark,
-        // A tint flattens color, so a logo's secondary shapes keep their contrast through alpha.
-        ...(tintsIcon && path.fill ? { opacity: 0.4 } : {}),
-      })),
-    ),
-  };
-});
-for (const { driverKind, svg } of providerLogos) {
-  await renderIcon(`provider-${driverKind}`, svg);
+// Black, white and the near-grays some logos use for them.
+const isNeutral = (hex) => {
+  const channels = [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
+  return Math.max(...channels) - Math.min(...channels) <= 8;
+};
+
+async function renderLogo(token, icon) {
+  const fills = icon.paths.map((path) => path.fill ?? icon.fill);
+  const swaps = (fill) => fill.light.toLowerCase() !== fill.dark.toLowerCase();
+  const render = (name, pathStyle) =>
+    renderIcon(
+      name,
+      providerSvg(
+        icon.viewBox,
+        icon.paths.map((path, index) => ({
+          d: path.d,
+          fillRule: path.fillRule,
+          ...pathStyle(path, fills[index]),
+        })),
+      ),
+    );
+  if (swaps(icon.fill) && fills.every((fill) => isNeutral(fill.light) && isNeutral(fill.dark))) {
+    // A tint flattens color, so a logo's secondary shapes keep their contrast through alpha.
+    await render(token, (path) => ({ fill: "#ffffff", opacity: path.fill ? 0.4 : 1 }));
+    return { token, tintsIcon: true };
+  }
+  const accentOn = (theme) => (isNeutral(icon.fill[theme]) ? undefined : icon.fill[theme]);
+  await render(token, (_path, fill) => ({ fill: fill.dark }));
+  const logo = { token, tintsIcon: false, accent: accentOn("dark") };
+  if (!fills.some(swaps)) return logo;
+  await render(`${token}-light`, (_path, fill) => ({ fill: fill.light }));
+  return { ...logo, light: { token: `${token}-light`, accent: accentOn("light") } };
 }
 
+// An icon two tables share gets one image.
+const renderedLogos = new Map();
+async function renderLogos(prefix, icons) {
+  const logos = [];
+  for (const [key, icon] of Object.entries(icons).toSorted(([left], [right]) =>
+    left.localeCompare(right),
+  )) {
+    const logo = renderedLogos.get(icon) ?? (await renderLogo(`${prefix}-${key}`, icon));
+    renderedLogos.set(icon, logo);
+    logos.push([key, logo]);
+  }
+  return logos;
+}
+
+const providerLogos = await renderLogos("provider", CHIP_ICON_TABLES.provider);
+const makerLogos = await renderLogos("maker", CHIP_ICON_TABLES.maker);
+const brandLogos = await renderLogos("brand", CHIP_ICON_TABLES.brand);
+// Gray stands for no maker, so unlike a logo's color it does not tint the chip's text.
+const genericLogo = await renderLogo("model-generic", CHIP_ICON_TABLES.generic);
+const genericModelLogo = {
+  token: genericLogo.token,
+  tintsIcon: genericLogo.tintsIcon,
+  ...(genericLogo.light ? { light: { token: genericLogo.light.token } } : {}),
+};
+
 const tokens = [...lucideIcons, "skill"].sort();
-const generatedSource = `import type { ImageSourcePropType } from "react-native";\n\nexport const CONTEXT_CHIP_ICON_SOURCES = {\n${tokens
+const generatedSource = `import type { ImageSourcePropType } from "react-native";\n\n// Icons: ${CHIP_ICON_FINGERPRINT}\nexport const CONTEXT_CHIP_ICON_SOURCES = {\n${tokens
   .map(
     (token) =>
       `  ${/^\w+$/.test(token) ? token : `"${token}"`}: require("../../assets/context-chip-icons/${token}.png"),`,
   )
   .join("\n")}\n} as const satisfies Readonly<Record<string, ImageSourcePropType>>;\n`;
-const providerSource = `\nexport const PROVIDER_CHIP_ICONS: Readonly<\n  Record<
-    string,
-    {
-      readonly source: ImageSourcePropType;
-      readonly tintsIcon: boolean;
-      readonly accent?: string;
-    }
-  >\n> = {\n${providerLogos
-    .toSorted((left, right) => left.driverKind.localeCompare(right.driverKind))
-    .map(
-      ({ driverKind, tintsIcon, accent }) =>
-        `  ${driverKind}: {\n    source: require("../../assets/context-chip-icons/provider-${driverKind}.png"),\n    tintsIcon: ${tintsIcon},\n${accent ? `    accent: "${accent}",\n` : ""}  },`,
-    )
-    .join(
-      "\n",
-    )}\n  antigravity: {\n    source: require("../../assets/antigravity.png"),\n    tintsIcon: false,\n    accent: "#5b87bf",\n  },\n};\n`;
-NodeFS.writeFileSync(generatedModulePath, generatedSource + providerSource);
+const logoSource = ({ token, accent }) =>
+  `source: require("../../assets/context-chip-icons/${token}.png"),${accent ? ` accent: "${accent}",` : ""}`;
+const logoObject = (logo) =>
+  `{\n    ${logoSource(logo)}\n    tintsIcon: ${logo.tintsIcon},\n${
+    logo.light ? `    light: { ${logoSource(logo.light)} },\n` : ""
+  }  }`;
+const logoEntries = (logos) =>
+  logos.map(([key, logo]) => `  ${JSON.stringify(key)}: ${logoObject(logo)},`).join("\n");
+const logosSource = `
+export interface LogoChipIcon {
+  readonly source: ImageSourcePropType;
+  readonly tintsIcon: boolean;
+  readonly accent?: string;
+  /** Replaces the image and accent on a light surface. */
+  readonly light?: { readonly source: ImageSourcePropType; readonly accent?: string };
+}
+
+export const PROVIDER_CHIP_ICONS: Readonly<Record<string, LogoChipIcon>> = {
+${logoEntries(providerLogos)}
+  antigravity: {
+    source: require("../../assets/antigravity.png"),
+    accent: "#5b87bf",
+    tintsIcon: false,
+  },
+};
+
+/** Keyed by \`ModelMaker\`. */
+export const MODEL_MAKER_CHIP_ICONS: Readonly<Record<string, LogoChipIcon>> = {
+${logoEntries(makerLogos)}
+};
+
+/** Keyed by \`ClosedBrand\`, for its models where the provider runs any maker's models. */
+export const CLOSED_BRAND_CHIP_ICONS: Readonly<Record<string, LogoChipIcon>> = {
+${logoEntries(brandLogos)}
+};
+
+/** For a model whose maker has no mark, where its provider runs any maker's models. */
+export const GENERIC_MODEL_CHIP_ICON: LogoChipIcon = ${logoObject(genericModelLogo)};
+`;
+NodeFS.writeFileSync(generatedModulePath, generatedSource + logosSource);
+// The entries are written on one line each; the formatter breaks the long ones.
+NodeChildProcess.execFileSync("vp", ["fmt", generatedModulePath], { stdio: "inherit" });

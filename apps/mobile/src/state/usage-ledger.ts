@@ -316,11 +316,13 @@ export function useUsageLedger({
       : [];
   const threads = useAtomValueWhileVisible(threadsAtom(JSON.stringify(refs)), active);
   const duplicates = ambiguousLedgerModels(
-    groupBy === "model" ? groups.map((group) => group.sourceKey) : [],
+    groupBy === "model" ? groups.map((group) => group.key) : [],
   );
   const accountOf = (id: string) => accounts.get(id) ?? { label: gt`Removed account` };
   const nameOf = (group: FleetLedgerGroup): LedgerName => {
-    const { sourceKey, environmentIds: ids } = group;
+    const { environmentIds: ids } = group;
+    // A model's group adds up its context sizes, and its source is only the first of them.
+    const sourceKey = groupBy === "model" ? group.key : group.sourceKey;
     const [environmentId] = ids;
     const unknown = { label: gt`Unattributed` };
     if (environmentId === undefined) return unknown;

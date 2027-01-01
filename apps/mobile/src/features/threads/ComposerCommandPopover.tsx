@@ -213,6 +213,7 @@ const CommandRow = memo(function CommandRow(props: {
           showBadge={props.item.option.providerBadge?.showBadge}
           accentColor={props.item.option.providerBadge?.accentColor}
           model={props.item.option.slug}
+          onLitRow={focus.focused}
           size={16}
         />
       ) : props.item.type === "environment" ? (

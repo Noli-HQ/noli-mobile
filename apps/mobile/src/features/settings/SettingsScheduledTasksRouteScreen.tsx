@@ -71,6 +71,7 @@ import {
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { usePreparedConnection } from "../../state/session";
 import { buildModelOptions } from "../../lib/modelOptions";
+import { formatModelSlugName } from "@noli/shared/model";
 import { withImplicitFastModeSelection } from "../../lib/providerOptions";
 import { useProjects, useEnvironmentServerConfig } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
@@ -1032,7 +1033,8 @@ function TaskForm({
                   option.selection.instanceId === shownSelection?.instanceId &&
                   option.selection.model === shownSelection?.model,
               )?.label ??
-              shownSelection?.model ??
+              (shownSelection &&
+                formatModelSlugName(shownSelection.model, { keepContextSize: true })) ??
               (modelOptions.length ? gt`Choose model` : gt`No models available`)
             }
             onPress={() => navigation.navigate("SettingsScheduledTaskModel")}

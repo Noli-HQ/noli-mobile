@@ -19,7 +19,7 @@ export function IdentityCatalog() {
       ))}
       <View className="flex-row flex-wrap items-center gap-3">
         <AppText className="w-20 text-sm text-foreground-muted">Models</AppText>
-        {["mistral-5-nano", "qwen3:32b", "deepseek-v4"].map((model) => (
+        {["mistral-5-nano", "qwen3:32b", "deepseek-v4", "dory-2-128k"].map((model) => (
           <ProviderIcon key={model} provider="opencode" model={model} size={21} />
         ))}
         <ProviderInstanceIcon provider="codex" displayName="Work" size={16} showBadge />

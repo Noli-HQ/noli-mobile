@@ -1,8 +1,13 @@
-import { modelMaker } from "@noli/shared/model";
 import type { ContextChipIconRef } from "./composerChipPresentation";
-import { CONTEXT_CHIP_ICON_SOURCES, PROVIDER_CHIP_ICONS } from "./contextChipIcons.generated";
+import {
+  CLOSED_BRAND_CHIP_ICONS,
+  CONTEXT_CHIP_ICON_SOURCES,
+  GENERIC_MODEL_CHIP_ICON,
+  MODEL_MAKER_CHIP_ICONS,
+  PROVIDER_CHIP_ICONS,
+} from "./contextChipIcons.generated";
 import { markdownFileIconSource, markdownIconAssetUri } from "./markdownFileIcons";
-import { isThirdPartyMediaUrl } from "./thirdPartyMedia";
+import { selectModelChipLogo, type ChipModel } from "./modelChipLogo";
 
 export function contextChipIconSource(icon: ContextChipIconRef) {
   return icon.kind === "chip"
@@ -14,27 +19,12 @@ export function contextChipIconUri(icon: ContextChipIconRef): string | null {
   return markdownIconAssetUri(contextChipIconSource(icon)) ?? null;
 }
 
-// ACP registry icons are SVG, which native chips cannot decode. A third-party host's image would
-// be a request from the phone (section 10.1 of .noli-port/PORT-PLAN.md), so only inline ones load.
-const isRasterIconUrl = (url: string | undefined): url is string =>
-  url !== undefined && url !== "" && !/\.svg(?:$|[?#])/iu.test(url) && !isThirdPartyMediaUrl(url);
-
-/** A provider's own raster image, else its bundled logo, else a generic glyph; colored logos carry an accent. */
-export function modelChipIcon(model: {
-  readonly driver: string;
-  readonly source: string;
-  readonly slug?: string | undefined;
-  readonly iconUrl?: string | undefined;
-}): (typeof PROVIDER_CHIP_ICONS)[string] {
-  // The native editor and transcript both carry model:<instance>/<slug>.
-  const maker = modelMaker(model.slug ?? model.source);
-  if (maker && PROVIDER_CHIP_ICONS[maker]) return PROVIDER_CHIP_ICONS[maker];
-  if (isRasterIconUrl(model.iconUrl)) return { source: { uri: model.iconUrl }, tintsIcon: false };
-  return (
-    PROVIDER_CHIP_ICONS[model.driver] ?? { source: CONTEXT_CHIP_ICON_SOURCES.bot, tintsIcon: true }
-  );
-}
-
-export function modelChipIconUri(model: Parameters<typeof modelChipIcon>[0]): string | null {
-  return markdownIconAssetUri(modelChipIcon(model).source) ?? null;
+export function modelChipIcon(model: ChipModel, textColor: string) {
+  return selectModelChipLogo(model, textColor, {
+    maker: MODEL_MAKER_CHIP_ICONS,
+    brand: CLOSED_BRAND_CHIP_ICONS,
+    generic: GENERIC_MODEL_CHIP_ICON,
+    provider: PROVIDER_CHIP_ICONS,
+    fallback: { source: CONTEXT_CHIP_ICON_SOURCES.bot, tintsIcon: true },
+  });
 }

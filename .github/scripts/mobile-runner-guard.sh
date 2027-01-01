@@ -4,7 +4,7 @@
 set -euo pipefail
 
 deny() {
-  echo "This Mac accepts only Noli Mobile promotions, release tags and trusted manual builds." >&2
+  echo "This Mac accepts only Noli Mobile promotions, release tags, prerelease pointers and trusted manual builds." >&2
   exit 1
 }
 
@@ -21,6 +21,7 @@ matches() {
 case "$GITHUB_WORKFLOW_REF" in
   "$repo/.github/workflows/ci.yml@$GITHUB_REF") workflow=ci ;;
   "$repo/.github/workflows/release.yml@$GITHUB_REF") workflow=release ;;
+  "$repo/.github/workflows/prerelease.yml@$GITHUB_REF") workflow=prerelease ;;
   *) deny ;;
 esac
 
@@ -33,6 +34,14 @@ case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
     ;;
   workflow_dispatch:refs/heads/main|workflow_dispatch:refs/heads/staging)
     matches 'true'
+    ;;
+  workflow_dispatch:refs/heads/nightly|workflow_dispatch:refs/heads/canary)
+    [[ "$workflow" == prerelease ]] || deny
+    matches 'true'
+    ;;
+  push:refs/heads/nightly|push:refs/heads/canary)
+    [[ "$workflow" == prerelease ]] || deny
+    matches '.ref == env.GITHUB_REF and .deleted == false'
     ;;
   push:refs/tags/v*)
     [[ "$workflow" == release ]] || deny

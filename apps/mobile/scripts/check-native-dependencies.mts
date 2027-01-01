@@ -36,7 +36,7 @@ export const ALLOWED_PERMISSIONS = new Set([
 
 /** AndroidX's own signature permission, named after each variant's package. */
 const RECEIVER_PERMISSION =
-  /^codes\.noli\.mobile(\.dev|\.preview)?\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION$/;
+  /^codes\.noli\.mobile(\.dev|\.preview|\.nightly|\.canary)?\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION$/;
 
 const VPN_NAMES = new Set(["android.net.VpnService", "android.permission.BIND_VPN_SERVICE"]);
 

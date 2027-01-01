@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Fails unless every APK or Android App Bundle given is signed by exactly one
-# signer: the project release key. A wrong keystore secret therefore fails the
-# build instead of publishing an APK that cannot update an installed one, or
-# uploading a bundle Play rejects for its upload key.
+# signer: the pinned release key for the chosen channel (`production` by default,
+# or `nightly` / `canary`). A wrong keystore secret therefore fails the build
+# instead of publishing an APK that cannot update an installed one, or uploading
+# a bundle Play rejects for its upload key.
 #
-#   APKSIGNER=<apksigner> .github/scripts/verify-release-signer.sh <apk|aab>...
+#   APKSIGNER=<apksigner> .github/scripts/verify-release-signer.sh [--channel production|nightly|canary] <apk|aab>...
 #
 # APKs are checked with apksigner (APKSIGNER, needed only for APKs). App
 # bundles carry a JAR (v1) signature, which apksigner does not read:
@@ -12,13 +13,53 @@
 # every entry's digest, then keytool lists the signers' certificates.
 set -euo pipefail
 
-# SHA-256 of the project release key's certificate, as apksigner prints it. A dry run checks its
-# throwaway key's instead, by setting EXPECTED_SIGNER_SHA256.
-PROJECT=137dcb3d4ce6e85cafffcb166f73b73125089d6e4b71d7e3e5422ddc9d33a72c
-EXPECTED="${EXPECTED_SIGNER_SHA256:-$PROJECT}"
-if [ "$EXPECTED" = "$PROJECT" ]; then KEY="the project release key"; else KEY="the expected key"; fi
+# Pinned SHA-256 digests of each channel's signing certificate, as apksigner prints them.
+# A dry run checks its throwaway key's instead, by setting EXPECTED_SIGNER_SHA256 without --channel.
+PRODUCTION=137dcb3d4ce6e85cafffcb166f73b73125089d6e4b71d7e3e5422ddc9d33a72c
+NIGHTLY=6e1caada4cd85fd32eb1a8b754e0b970722c0d5ad943295f4a6b99be049076b9
+CANARY=77533236ee080ff4f9918f8aed0f2397122be14bbc2265ea2dd547b180652e5c
 
-[ "$#" -gt 0 ] || { echo "usage: APKSIGNER=<apksigner> verify-release-signer.sh <apk|aab>..." >&2; exit 2; }
+has_channel=false
+channel=""
+if [ "${1:-}" = "--channel" ]; then
+  if [ "$#" -lt 3 ]; then
+    echo "usage: APKSIGNER=<apksigner> verify-release-signer.sh [--channel production|nightly|canary] <apk|aab>..." >&2
+    exit 2
+  fi
+  has_channel=true
+  channel="$2"
+  shift 2
+fi
+
+if [ "$has_channel" = true ]; then
+  if [ -n "${EXPECTED_SIGNER_SHA256:-}" ]; then
+    echo "verify-release-signer.sh: cannot combine --channel with EXPECTED_SIGNER_SHA256" >&2
+    exit 2
+  fi
+  case "$channel" in
+    production)
+      EXPECTED="$PRODUCTION"
+      KEY="the project release key"
+      ;;
+    nightly)
+      EXPECTED="$NIGHTLY"
+      KEY="the nightly signing key"
+      ;;
+    canary)
+      EXPECTED="$CANARY"
+      KEY="the canary signing key"
+      ;;
+    *)
+      echo "verify-release-signer.sh: unknown channel '$channel' (expected production, nightly, or canary)" >&2
+      exit 2
+      ;;
+  esac
+else
+  EXPECTED="${EXPECTED_SIGNER_SHA256:-$PRODUCTION}"
+  if [ "$EXPECTED" = "$PRODUCTION" ]; then KEY="the project release key"; else KEY="the expected key"; fi
+fi
+
+[ "$#" -gt 0 ] || { echo "usage: APKSIGNER=<apksigner> verify-release-signer.sh [--channel production|nightly|canary] <apk|aab>..." >&2; exit 2; }
 
 apk_digests() {
   local certs

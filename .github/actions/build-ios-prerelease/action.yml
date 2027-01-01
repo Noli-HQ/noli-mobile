@@ -1,0 +1,215 @@
+name: Build iOS prerelease
+description: Prebuilds, archives, verifies, and optionally uploads a nightly or canary iOS build to TestFlight.
+inputs:
+  track:
+    description: Prerelease track (nightly or canary)
+    required: true
+  app_version:
+    description: Marketing version (X.Y.Z)
+    required: true
+  build_number:
+    description: Strictly increasing integer store build number (CFBundleVersion)
+    required: true
+  ios_scheme:
+    description: Xcode workspace/scheme name (NoliNightly or NoliCanary)
+    required: true
+  app_name:
+    description: Expected CFBundleDisplayName (Noli Nightly or Noli Canary)
+    required: true
+  bundle_id:
+    description: Expected app CFBundleIdentifier (codes.noli.mobile.<track>)
+    required: true
+  share_extension_id:
+    description: Expected share extension CFBundleIdentifier
+    required: true
+  upload:
+    description: "'true' to sign with App Store Connect API key and upload to TestFlight; 'false' for unsigned archive dry run"
+    required: true
+  apple_team_id:
+    description: Paid Apple Developer team ID (upload only)
+    required: false
+    default: ""
+  asc_key_id:
+    description: App Store Connect API Key ID (upload only)
+    required: false
+    default: ""
+  asc_issuer_id:
+    description: App Store Connect API Issuer ID (upload only)
+    required: false
+    default: ""
+  asc_api_key:
+    description: App Store Connect API Key .p8 contents (upload only)
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: App Store Connect secrets are set
+      if: inputs.upload == 'true'
+      shell: bash
+      env:
+        APPLE_TEAM_ID: ${{ inputs.apple_team_id }}
+        APP_STORE_CONNECT_KEY_ID: ${{ inputs.asc_key_id }}
+        APP_STORE_CONNECT_ISSUER_ID: ${{ inputs.asc_issuer_id }}
+        APP_STORE_CONNECT_API_KEY: ${{ inputs.asc_api_key }}
+      run: |
+        for name in APPLE_TEAM_ID APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_API_KEY; do
+          test -n "${!name}" || { echo "$name is not set." >&2; exit 1; }
+        done
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        dest: ${{ runner.temp }}/setup-pnpm
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      with:
+        node-version-file: package.json
+        package-manager-cache: false
+    - name: Xcode, simulator runtime and CocoaPods
+      shell: bash
+      run: .github/scripts/macos-setup.sh
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
+    - name: Restore Mesh Core cache
+      uses: actions/cache/restore@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+      with:
+        path: ${{ runner.temp }}/mesh-core-cache
+        key: mesh-core-${{ runner.os }}-ios-${{ hashFiles('apps/mobile/modules/noli-mesh/mesh-core.lock.json') }}
+    - name: Fetch Mesh Core
+      shell: bash
+      run: node apps/mobile/modules/noli-mesh/scripts/mesh-core.mts fetch ios --cache "$RUNNER_TEMP/mesh-core-cache"
+    - name: Prebuild
+      shell: bash
+      working-directory: apps/mobile
+      env:
+        NOLI_IOS_TEAM_ID: ${{ inputs.upload == 'true' && inputs.apple_team_id || '' }}
+      run: ./node_modules/.bin/expo prebuild --clean --platform ios
+    - name: Denied pods
+      shell: bash
+      run: node apps/mobile/scripts/check-native-dependencies.mts ios apps/mobile/ios/Podfile.lock apps/mobile/ios/*.xcodeproj/project.pbxproj apps/mobile/ios/Pods/Pods.xcodeproj/project.pbxproj
+    - name: Archive
+      shell: bash
+      working-directory: apps/mobile
+      env:
+        UPLOAD: ${{ inputs.upload }}
+        IOS_SCHEME: ${{ inputs.ios_scheme }}
+        APPLE_TEAM_ID: ${{ inputs.upload == 'true' && inputs.apple_team_id || '' }}
+        APP_STORE_CONNECT_KEY_ID: ${{ inputs.upload == 'true' && inputs.asc_key_id || '' }}
+        APP_STORE_CONNECT_ISSUER_ID: ${{ inputs.upload == 'true' && inputs.asc_issuer_id || '' }}
+        APP_STORE_CONNECT_API_KEY: ${{ inputs.upload == 'true' && inputs.asc_api_key || '' }}
+      run: |
+        umask 077
+        mkdir -p logs
+        if [ "$UPLOAD" = true ]; then
+          key="$RUNNER_TEMP/app-store-connect/AuthKey.p8"
+          mkdir -p "$(dirname "$key")"
+          printf '%s\n' "$APP_STORE_CONNECT_API_KEY" > "$key"
+          signing=(-allowProvisioningUpdates -authenticationKeyPath "$key"
+            -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID")
+        else
+          signing=(CODE_SIGNING_ALLOWED=NO)
+        fi
+        xcodebuild archive \
+          -workspace "ios/${IOS_SCHEME}.xcworkspace" -scheme "$IOS_SCHEME" -configuration Release \
+          -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+          -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/${IOS_SCHEME}.xcarchive" \
+          "${signing[@]}" \
+          > logs/archive.log 2>&1 \
+          || { tail -n 200 logs/archive.log; exit 1; }
+        tail -n 5 logs/archive.log
+    - name: Resolved Swift packages
+      shell: bash
+      run: |
+        # find, not globstar: macOS's /bin/bash is 3.2.
+        resolved=()
+        while IFS= read -r -d '' file; do resolved+=("$file"); done < <(find apps/mobile/ios "$RUNNER_TEMP/DerivedData/SourcePackages" -name Package.resolved -print0 2>/dev/null)
+        if [ "${#resolved[@]}" -eq 0 ]; then echo "No Swift packages resolved."; exit 0; fi
+        node apps/mobile/scripts/check-native-dependencies.mts ios apps/mobile/ios/Podfile.lock "${resolved[@]}"
+    - name: Verify app bundle, share extension, Bonjour, and Go runtime
+      shell: bash
+      env:
+        IOS_SCHEME: ${{ inputs.ios_scheme }}
+        APP_NAME: ${{ inputs.app_name }}
+        APP_VERSION: ${{ inputs.app_version }}
+        BUILD_NUMBER: ${{ inputs.build_number }}
+        BUNDLE_ID: ${{ inputs.bundle_id }}
+        SHARE_EXTENSION_ID: ${{ inputs.share_extension_id }}
+      run: |
+        shopt -s nullglob
+        apps=("$RUNNER_TEMP/${IOS_SCHEME}.xcarchive/Products/Applications"/*.app)
+        test "${#apps[@]}" -eq 1 || { echo "expected one .app bundle in archive, found ${#apps[@]}" >&2; exit 1; }
+        app="${apps[0]}"
+        echo "Archived app: $app"
+
+        check_plist() {
+          local plist=$1 key=$2 expected=$3 actual
+          actual="$(plutil -extract "$key" raw "$plist")"
+          test "$actual" = "$expected" || { echo "$plist $key is '$actual', expected '$expected'" >&2; exit 1; }
+        }
+
+        check_plist "$app/Info.plist" CFBundleIdentifier "$BUNDLE_ID"
+        check_plist "$app/Info.plist" CFBundleVersion "$BUILD_NUMBER"
+        check_plist "$app/Info.plist" CFBundleShortVersionString "$APP_VERSION"
+        check_plist "$app/Info.plist" CFBundleDisplayName "$APP_NAME"
+
+        bonjour="$(plutil -extract NSBonjourServices json -o - "$app/Info.plist")"
+        node -e '
+          const services = JSON.parse(process.argv[1]);
+          if (!Array.isArray(services) || services.length !== 1 || services[0] !== "_noli-mesh._tcp") {
+            console.error("unexpected NSBonjourServices:", services);
+            process.exit(1);
+          }
+        ' "$bonjour"
+
+        found=false
+        for extension in "$app"/PlugIns/*.appex; do
+          id="$(plutil -extract CFBundleIdentifier raw "$extension/Info.plist")"
+          echo "$(basename "$extension"): $id"
+          if [ "$id" = "$SHARE_EXTENSION_ID" ]; then
+            found=true
+            check_plist "$extension/Info.plist" CFBundleVersion "$BUILD_NUMBER"
+            check_plist "$extension/Info.plist" CFBundleShortVersionString "$APP_VERSION"
+            check_plist "$extension/Info.plist" CFBundleDisplayName "$APP_NAME"
+          fi
+        done
+        $found || { echo "the archive has no $SHARE_EXTENSION_ID" >&2; exit 1; }
+        node apps/mobile/modules/noli-mesh/scripts/go-runtimes.mts "$app"
+    - name: Export options
+      shell: bash
+      env:
+        APPLE_TEAM_ID: ${{ inputs.upload == 'true' && inputs.apple_team_id || '' }}
+      run: |
+        mkdir -p "$RUNNER_TEMP/app-store-connect"
+        cat > "$RUNNER_TEMP/app-store-connect/ExportOptions.plist" <<EOF
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>destination</key><string>upload</string>
+          <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+          <key>signingStyle</key><string>automatic</string>
+          <key>uploadSymbols</key><true/>
+          <key>manageAppVersionAndBuildNumber</key><false/>
+        </dict>
+        </plist>
+        EOF
+        plutil -lint "$RUNNER_TEMP/app-store-connect/ExportOptions.plist"
+    - name: Export and upload to App Store Connect
+      if: inputs.upload == 'true'
+      shell: bash
+      working-directory: apps/mobile
+      env:
+        IOS_SCHEME: ${{ inputs.ios_scheme }}
+        APP_STORE_CONNECT_KEY_ID: ${{ inputs.asc_key_id }}
+        APP_STORE_CONNECT_ISSUER_ID: ${{ inputs.asc_issuer_id }}
+      run: |
+        key="$RUNNER_TEMP/app-store-connect/AuthKey.p8"
+        xcodebuild -exportArchive \
+          -archivePath "$RUNNER_TEMP/${IOS_SCHEME}.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/app-store-connect/ExportOptions.plist" \
+          -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates -authenticationKeyPath "$key" \
+          -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID" \
+          > logs/export.log 2>&1 \
+          || { tail -n 200 logs/export.log; exit 1; }
+        tail -n 20 logs/export.log

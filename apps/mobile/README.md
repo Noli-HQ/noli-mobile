@@ -36,8 +36,38 @@ signed with the project key.
 All variants declare `_noli-mesh._tcp` in `NSBonjourServices` on iOS for opt-in local-network
 discovery; only the development variant (`APP_VARIANT=development`, as `pnpm ios:dev` and
 `pnpm android:dev` set it) also declares the dev launcher's `_expo._tcp` Bonjour service. A Debug
-build of the preview or production variant can't find Metro on the network by itself: enter Metro's
-URL in its launcher.
+build of the preview, nightly, canary, or production variant can't find Metro on the network by
+itself: enter Metro's URL in its launcher.
+
+## Side-by-side prerelease tracks (`nightly` and `canary`)
+
+`APP_VARIANT=nightly` (`codes.noli.mobile.nightly`, scheme `noli-nightly`, display name `Noli Nightly`)
+and `APP_VARIANT=canary` (`codes.noli.mobile.canary`, scheme `noli-canary`, display name `Noli Canary`)
+install side-by-side with stable `Noli` (`codes.noli.mobile`), with isolated iOS App Groups,
+Keychain access groups, and share extensions.
+
+Prereleases are triggered manually via [`.github/workflows/prerelease.yml`](../../.github/workflows/prerelease.yml):
+
+- Force-push pointer branch `nightly` (typically `git push -f origin origin/staging:nightly`) or
+  `canary` (e.g. `git push -f origin HEAD:canary`), or run **Prerelease** via `workflow_dispatch`
+  (which defaults to `dry_run: true`, using a throwaway Android keystore and unsigned iOS archive;
+  manual dispatch requires `prerelease.yml` on `main`).
+- Android builds sign inside isolated per-channel GitHub Environments (`nightly-signing` /
+  `canary-signing`, never `NOLI_ANDROID_RELEASE_KEYSTORE`) and publish the signed APK plus
+  `SHA256SUMS.txt` as a GitHub prerelease (`<track>-<ver>-<track>.YYYYMMDD.<N>`, keeping the newest
+  10 per track and never touching `/releases/latest`).
+- Store build numbers (`versionCode` / `CFBundleVersion`) come from `NOLI_STORE_BUILD_NUMBER`
+  (`1_000_000_000 + runNumber * 100 + runAttempt`, strictly monotonic and disjoint from stable
+  `storeBuildNumber(APP_VERSION)`). Local `nightly`/`canary` builds without `NOLI_STORE_BUILD_NUMBER`
+  fall back to `storeBuildNumber(APP_VERSION)`.
+- TestFlight and Google Play (`internal` / `alpha`) uploads are opt-in via repository variables:
+  `NIGHTLY_TESTFLIGHT_ENABLED`, `CANARY_TESTFLIGHT_ENABLED`, `NIGHTLY_PLAY_ENABLED`,
+  `CANARY_PLAY_ENABLED` (set to `true`), plus optional `NIGHTLY_PLAY_TRACK` / `CANARY_PLAY_TRACK`
+  (`internal` or `alpha`, default `internal`) and `NIGHTLY_PLAY_STATUS` / `CANARY_PLAY_STATUS`
+  (`completed` or `draft`, default `completed`).
+- Sideloaded GitHub Release APKs are signed with the channel's upload key; if the same package is
+  enrolled in Play App Signing with a separate Google-managed app signing key, switching between a
+  GitHub APK and a Play install requires uninstalling first.
 
 ## Checks
 

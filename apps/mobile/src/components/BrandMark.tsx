@@ -5,6 +5,7 @@ import { View } from "react-native";
 
 import { AppText as Text } from "./ui/AppText";
 import { NOLI_CODE_BRAND_MARK_SOURCE } from "./brandAssets";
+import { resolveMobileStageLabel } from "../lib/mobileBranding";
 
 const appVariant = Constants.expoConfig?.extra?.appVariant;
 const DEFAULT_STAGE_LABEL =
@@ -13,12 +14,15 @@ const DEFAULT_STAGE_LABEL =
     : appVariant === "preview"
       ? msg({ context: "app release stage badge" })`Preview`
       : null;
+const PRERELEASE_STAGE_LABEL =
+  appVariant === "nightly" || appVariant === "canary" ? resolveMobileStageLabel(appVariant) : null;
 
 export function BrandMark(props: { readonly compact?: boolean; readonly stageLabel?: string }) {
   const m = useMessages();
   const compact = props.compact ?? false;
   const iconSize = compact ? 32 : 44;
-  const stageLabel = props.stageLabel ?? (DEFAULT_STAGE_LABEL ? m(DEFAULT_STAGE_LABEL) : null);
+  const stageLabel =
+    props.stageLabel ?? (DEFAULT_STAGE_LABEL ? m(DEFAULT_STAGE_LABEL) : PRERELEASE_STAGE_LABEL);
 
   return (
     <View className="flex-row items-center gap-3">

@@ -1,0 +1,231 @@
+name: Build Android prerelease
+description: Builds, signs, verifies, and uploads a nightly or canary Android APK and AAB.
+inputs:
+  track:
+    description: Prerelease track (nightly or canary)
+    required: true
+  app_version:
+    description: Marketing version (X.Y.Z)
+    required: true
+  prerelease_version:
+    description: Prerelease display version (X.Y.Z-<track>.YYYYMMDD.<N>)
+    required: true
+  build_number:
+    description: Strictly increasing integer store build number
+    required: true
+  bundle_id:
+    description: Expected Android applicationId (codes.noli.mobile.<track>)
+    required: true
+  signing_mode:
+    description: "'channel' for the isolated channel keystore or 'throwaway' for dry runs"
+    required: true
+  artifact_name:
+    description: Workflow artifact name to upload
+    required: true
+  keystore:
+    description: Base64-encoded PKCS12 channel keystore (channel signing only)
+    required: false
+    default: ""
+  keystore_password:
+    description: Channel keystore password (channel signing only)
+    required: false
+    default: ""
+  key_password:
+    description: Channel key password (channel signing only)
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    # Gradle's caches, the NDK and React Native's native builds outgrow the runner's free disk.
+    - name: Free runner disk space
+      shell: bash
+      run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost ${AGENT_TOOLSDIRECTORY:+"$AGENT_TOOLSDIRECTORY/CodeQL"}
+    - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+      with:
+        distribution: temurin
+        java-version: |
+          17
+          21
+    - name: Gradle's settings
+      shell: bash
+      run: |
+        mkdir -p ~/.gradle
+        {
+          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_17_X64"
+          echo "org.gradle.java.installations.auto-download=false"
+          echo "systemProp.org.gradle.internal.repository.max.tentatives=6"
+          echo "systemProp.org.gradle.internal.repository.initial.backoff=2000"
+        } >> ~/.gradle/gradle.properties
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      with:
+        node-version-file: package.json
+        package-manager-cache: false
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
+    - name: Android SDK, pinned NDK and build-tools
+      shell: bash
+      run: |
+        .github/scripts/android-sdk.sh
+        export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+        versions="$(node -p "require('node:path').dirname(require.resolve('react-native/package.json', { paths: ['apps/mobile'] }))")/gradle/libs.versions.toml"
+        ndk="$(sed -n 's/^ndkVersion = "\(.*\)"$/\1/p' "$versions")"
+        tools="$(sed -n 's/^buildTools = "\(.*\)"$/\1/p' "$versions")"
+        test -n "$ndk" && test -n "$tools"
+        .github/scripts/sdk-install.sh "ndk;$ndk" "build-tools;$tools"
+        echo "APKSIGNER=$ANDROID_HOME/build-tools/$tools/apksigner" >> "$GITHUB_ENV"
+        echo "AAPT2=$ANDROID_HOME/build-tools/$tools/aapt2" >> "$GITHUB_ENV"
+    - name: Restore Mesh Core cache
+      uses: actions/cache/restore@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+      with:
+        path: ${{ runner.temp }}/mesh-core-cache
+        key: mesh-core-${{ runner.os }}-android-${{ hashFiles('apps/mobile/modules/noli-mesh/mesh-core.lock.json') }}
+    - name: Fetch Mesh Core
+      shell: bash
+      run: node apps/mobile/modules/noli-mesh/scripts/mesh-core.mts fetch android --cache "$RUNNER_TEMP/mesh-core-cache"
+    - name: Prebuild
+      shell: bash
+      working-directory: apps/mobile
+      run: ./node_modules/.bin/expo prebuild --clean --no-install --platform android
+    # Restore-only from main's production Gradle download cache so prerelease branches never evict
+    # main's entries from the repository's 10 GB cache quota.
+    - name: Restore Gradle's downloads
+      uses: actions/cache/restore@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper/dists
+        key: gradle-v1-${{ runner.os }}-production-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/package.json', 'apps/mobile/android/**/*.gradle*', 'apps/mobile/android/gradle.properties', 'apps/mobile/android/gradle/wrapper/gradle-wrapper.properties', 'apps/mobile/modules/*/android/**/*.gradle*', 'apps/mobile/modules/*/tests/android/**/*.gradle*', 'apps/mobile/modules/*/nitrogen/generated/android/*.gradle*') }}
+        restore-keys: gradle-v1-${{ runner.os }}-production-
+    - name: Block Gradle's plugin portal
+      shell: bash
+      run: |
+        echo "0.0.0.0 plugins.gradle.org plugins-artifacts.gradle.org" | sudo tee -a /etc/hosts
+        echo ":: plugins.gradle.org plugins-artifacts.gradle.org" | sudo tee -a /etc/hosts
+        if curl -sS --max-time 10 -o /dev/null https://plugins.gradle.org/m2/; then
+          echo "Gradle's plugin portal is still reachable"
+          exit 1
+        fi
+    - name: Resolve Gradle's plugins
+      shell: bash
+      working-directory: apps/mobile/android
+      run: |
+        log="$RUNNER_TEMP/gradle-plugins.log"
+        for attempt in 1 2 3; do
+          if ./gradlew --no-daemon --debug help > "$log" 2>&1; then exit 0; fi
+          grep -E "What went wrong|before next retry|disabled for this build|Caused by: |Resource missing" "$log" |
+            cut -c1-300 | head -40 || true
+          echo "Gradle could not resolve the build's plugins (attempt $attempt of 3)."
+          sleep $((attempt * 30))
+        done
+        exit 1
+    # Only this step receives the isolated channel keystore inputs.
+    - name: Release build
+      shell: bash
+      env:
+        TRACK: ${{ inputs.track }}
+        PRERELEASE_VERSION: ${{ inputs.prerelease_version }}
+        SIGNING_MODE: ${{ inputs.signing_mode }}
+        CHANNEL_KEYSTORE: ${{ inputs.keystore }}
+        CHANNEL_KEYSTORE_PASSWORD: ${{ inputs.keystore_password }}
+        CHANNEL_KEY_PASSWORD: ${{ inputs.key_password }}
+      run: |
+        mkdir -p dist
+        umask 077
+        if [ "$SIGNING_MODE" = channel ]; then
+          for name in CHANNEL_KEYSTORE CHANNEL_KEYSTORE_PASSWORD CHANNEL_KEY_PASSWORD; do
+            test -n "${!name}" || { echo "$name is not set for $TRACK channel signing." >&2; exit 1; }
+          done
+          export NOLI_ANDROID_KEYSTORE="$RUNNER_TEMP/prerelease-$TRACK.keystore"
+          export NOLI_ANDROID_KEYSTORE_PASSWORD="$CHANNEL_KEYSTORE_PASSWORD"
+          export NOLI_ANDROID_KEY_PASSWORD="$CHANNEL_KEY_PASSWORD"
+          export NOLI_ANDROID_KEY_ALIAS=noli
+          trap 'rm -f "$NOLI_ANDROID_KEYSTORE"' EXIT
+          printf '%s' "$CHANNEL_KEYSTORE" | base64 -d > "$NOLI_ANDROID_KEYSTORE"
+          base="noli-$TRACK-$PRERELEASE_VERSION"
+        elif [ "$SIGNING_MODE" = throwaway ]; then
+          echo "NOTICE: dry-run build for $TRACK uses a throwaway key, not the channel key."
+          exports="$(.github/scripts/throwaway-keystore.sh)"
+          eval "$exports"
+          trap 'rm -f "$NOLI_ANDROID_KEYSTORE"' EXIT
+          certificate="$(keytool -exportcert -keystore "$NOLI_ANDROID_KEYSTORE" -storepass "$NOLI_ANDROID_KEYSTORE_PASSWORD" -alias "$NOLI_ANDROID_KEY_ALIAS" | sha256sum)"
+          echo "EXPECTED_SIGNER_SHA256=${certificate%% *}" >> "$GITHUB_ENV"
+          base="noli-$TRACK-$PRERELEASE_VERSION-throwaway-key"
+        else
+          echo "Unsupported signing_mode: $SIGNING_MODE" >&2
+          exit 2
+        fi
+        (cd apps/mobile/android && ./gradlew --no-daemon --stacktrace --max-workers=4 assembleRelease bundleRelease)
+        cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "dist/$base.apk"
+        cp apps/mobile/android/app/build/outputs/bundle/release/app-release.aab "dist/$base.aab"
+    - name: APK and bundle signatures
+      shell: bash
+      env:
+        TRACK: ${{ inputs.track }}
+        PRERELEASE_VERSION: ${{ inputs.prerelease_version }}
+        SIGNING_MODE: ${{ inputs.signing_mode }}
+      run: |
+        shopt -s nullglob
+        for apk in dist/*.apk; do "$APKSIGNER" verify --print-certs "$apk"; done
+        if [ "$SIGNING_MODE" = channel ]; then
+          unset EXPECTED_SIGNER_SHA256
+          .github/scripts/verify-release-signer.sh --channel "$TRACK" dist/*.apk dist/*.aab
+        else
+          if [ -e "dist/noli-$TRACK-$PRERELEASE_VERSION.apk" ] || [ -e "dist/noli-$TRACK-$PRERELEASE_VERSION.aab" ]; then
+            echo "a throwaway-key build produced a channel-key file name" >&2
+            exit 1
+          fi
+          .github/scripts/verify-release-signer.sh dist/*.apk dist/*.aab
+        fi
+    - name: Verify APK identity and version metadata
+      shell: bash
+      env:
+        BUNDLE_ID: ${{ inputs.bundle_id }}
+        APP_VERSION: ${{ inputs.app_version }}
+        BUILD_NUMBER: ${{ inputs.build_number }}
+      run: |
+        shopt -s nullglob
+        apks=(dist/*.apk)
+        test "${#apks[@]}" -eq 1 || { echo "expected one APK, found ${#apks[@]}" >&2; exit 1; }
+        badging="$("$AAPT2" dump badging "${apks[0]}")"
+        pkg_line="${badging%%$'\n'*}"
+        echo "$pkg_line"
+        grep -Fq "name='$BUNDLE_ID'" <<<"$pkg_line" || { echo "unexpected package name (wanted $BUNDLE_ID)" >&2; exit 1; }
+        grep -Fq "versionCode='$BUILD_NUMBER'" <<<"$pkg_line" || { echo "unexpected versionCode (wanted $BUILD_NUMBER)" >&2; exit 1; }
+        grep -Fq "versionName='$APP_VERSION'" <<<"$pkg_line" || { echo "unexpected versionName (wanted $APP_VERSION)" >&2; exit 1; }
+    - name: One Go runtime
+      shell: bash
+      run: |
+        shopt -s nullglob
+        node apps/mobile/modules/noli-mesh/scripts/go-runtimes.mts --abis arm64-v8a,x86_64 dist/*.apk dist/*.aab
+    - name: 16 KB pages
+      shell: bash
+      run: |
+        shopt -s nullglob
+        node apps/mobile/scripts/check-16k.mts dist/*.apk dist/*.aab
+    - name: Native dependencies and permissions
+      shell: bash
+      env:
+        TRACK: ${{ inputs.track }}
+      run: |
+        "$AAPT2" dump xmltree --file AndroidManifest.xml dist/noli-"$TRACK"-*.apk > "$RUNNER_TEMP/manifest.txt"
+        (cd apps/mobile/android && ./gradlew --no-daemon --quiet :app:dependencies --configuration releaseRuntimeClasspath) > "$RUNNER_TEMP/dependencies.txt"
+        node apps/mobile/scripts/check-native-dependencies.mts android "$RUNNER_TEMP/manifest.txt" "$RUNNER_TEMP/dependencies.txt"
+    - name: Checksums
+      shell: bash
+      working-directory: dist
+      run: |
+        shopt -s nullglob
+        for file in *.apk *.aab; do
+          sha256sum "$file" > "$file.sha256"
+        done
+        cat ./*.sha256
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: ${{ inputs.artifact_name }}
+        path: dist/
+        retention-days: 14
+        if-no-files-found: error

@@ -51,7 +51,7 @@ function withDisplayNamePlist(config, displayName) {
   ]);
 }
 
-function withExtensionDisplayNameBuildSetting(config, displayName) {
+function withExtensionBuildSettings(config, displayName, marketingVersion, buildNumber) {
   return withXcodeProject(config, (cfg) => {
     const objects = cfg.modResults.hash.project.objects;
     const targetEntry = findByName(objects.PBXNativeTarget, TARGET_NAME);
@@ -72,6 +72,14 @@ function withExtensionDisplayNameBuildSetting(config, displayName) {
       const buildConfiguration = buildConfigurations[reference.value];
       if (buildConfiguration?.buildSettings) {
         buildConfiguration.buildSettings.INFOPLIST_KEY_CFBundleDisplayName = `"${displayName}"`;
+        // Keep the share extension's version and build number aligned with the host app (avoids
+        // App Store Connect ITMS-90473 mismatches across stable, nightly, and canary builds).
+        if (marketingVersion) {
+          buildConfiguration.buildSettings.MARKETING_VERSION = `"${marketingVersion}"`;
+        }
+        if (buildNumber) {
+          buildConfiguration.buildSettings.CURRENT_PROJECT_VERSION = `"${buildNumber}"`;
+        }
       }
     }
     return cfg;
@@ -80,8 +88,12 @@ function withExtensionDisplayNameBuildSetting(config, displayName) {
 
 module.exports = function withShareExtensionDisplayName(config) {
   const displayName = config.name;
-  return withExtensionDisplayNameBuildSetting(
+  const marketingVersion = config.version;
+  const buildNumber = config.ios?.buildNumber;
+  return withExtensionBuildSettings(
     withDisplayNamePlist(config, displayName),
     displayName,
+    marketingVersion,
+    buildNumber,
   );
 };

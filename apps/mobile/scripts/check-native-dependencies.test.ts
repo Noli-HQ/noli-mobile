@@ -49,6 +49,8 @@ describe("the merged manifest", () => {
         dump(
           ...permission("android.permission.INTERNET"),
           ...permission("codes.noli.mobile.preview.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"),
+          ...permission("codes.noli.mobile.nightly.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"),
+          ...permission("codes.noli.mobile.canary.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"),
           element(1, "application"),
           ...pickerMarker("false"),
         ),
@@ -62,6 +64,7 @@ describe("the merged manifest", () => {
         dump(
           ...permission("android.permission.READ_CONTACTS"),
           ...permission("com.example.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"),
+          ...permission("codes.noli.mobile.other.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"),
           element(1, "uses-permission"),
           [2, `A: ${ANDROID}:name(0x01010003)=@0x7f120001`],
           element(1, "application"),
@@ -76,6 +79,7 @@ describe("the merged manifest", () => {
     ).toEqual([
       "permission android.permission.READ_CONTACTS is not on the allowed list",
       "permission com.example.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION is not on the allowed list",
+      "permission codes.noli.mobile.other.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION is not on the allowed list",
       "uses-permission with an unreadable name: @0x7f120001",
       'meta-data name="com.google.mlkit.vision.DEPENDENCIES"',
       'service name="com.google.firebase.components.ComponentDiscoveryService"',

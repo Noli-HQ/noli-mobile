@@ -3,8 +3,30 @@ import type { ExpoConfig } from "expo/config";
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 import { CHROME_FONT_FAMILIES, INTER_FONT_FAMILIES } from "./src/lib/fontNames.ts";
+import {
+  PRERELEASE_BUILD_NUMBER_MIN,
+  STORE_BUILD_NUMBER_MAX,
+  VARIANT_METADATA,
+  prereleaseBuildNumber,
+  resolveAppVariant,
+  resolvePrereleaseVersion,
+  resolveStoreBuildNumber,
+  storeBuildNumber,
+  type AppVariant,
+  type PrereleaseTrack,
+} from "./variantConfig.ts";
 
-type AppVariant = "development" | "preview" | "production";
+export {
+  PRERELEASE_BUILD_NUMBER_MIN,
+  STORE_BUILD_NUMBER_MAX,
+  prereleaseBuildNumber,
+  resolveAppVariant,
+  resolvePrereleaseVersion,
+  resolveStoreBuildNumber,
+  storeBuildNumber,
+  type AppVariant,
+  type PrereleaseTrack,
+};
 
 const repoEnv = loadRepoEnv();
 Object.assign(process.env, repoEnv);
@@ -17,29 +39,16 @@ const isIosPersonalTeamBuild = repoEnv.NOLI_IOS_PERSONAL_TEAM === "1";
 /** The app's version (CFBundleShortVersionString, Android versionName), matching the desktop's. */
 export const APP_VERSION = "0.2.5";
 
-/**
- * The store build number for a version: major * 10000 + minor * 100 + patch, so 0.2.0 is 200.
- * Android's versionCode and iOS's CFBundleVersion both use it. Each store refuses a number it has
- * already seen and Play refuses a lower one, so minor and patch stay below 100 and pre-release
- * versions have no number. (Old Noli Mobile's formula, kept for the existing store listings.)
- */
-export function storeBuildNumber(version: string): number {
-  const match = /^(0|[1-9]\d*)\.(0|[1-9]\d?)\.(0|[1-9]\d?)$/.exec(version);
-  if (!match) {
-    throw new Error(
-      `The app version must be major.minor.patch with minor and patch at most 99; got ${JSON.stringify(version)}.`,
-    );
-  }
-  const [major, minor, patch] = match.slice(1).map(Number) as [number, number, number];
-  const number = major * 10000 + minor * 100 + patch;
-  // Both stores need at least 1, and Google Play's largest versionCode is 2100000000.
-  if (number < 1 || number > 2_100_000_000) {
-    throw new Error(
-      `${version} gives build number ${number}, outside the stores' 1 to 2100000000.`,
-    );
-  }
-  return number;
-}
+const buildNumber = resolveStoreBuildNumber(
+  APP_VARIANT,
+  APP_VERSION,
+  repoEnv.NOLI_STORE_BUILD_NUMBER,
+);
+const prereleaseVersion = resolvePrereleaseVersion(
+  APP_VARIANT,
+  APP_VERSION,
+  repoEnv.NOLI_PRERELEASE_VERSION,
+);
 
 const personalTeamBundleIdentifier = repoEnv.NOLI_IOS_PERSONAL_TEAM_BUNDLE_ID?.trim();
 const IOS_BUNDLE_IDENTIFIER_PATTERN = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
@@ -85,40 +94,26 @@ const RELEASE_ASSETS = {
 
 export const VARIANT_CONFIG = {
   development: {
-    appName: "Noli Dev",
-    scheme: "noli-dev",
-    iosBundleIdentifier: "codes.noli.mobile.dev",
-    androidPackage: "codes.noli.mobile.dev",
+    ...VARIANT_METADATA.development,
     assets: DEVELOPMENT_ASSETS,
   },
   preview: {
-    appName: "Noli Preview",
-    scheme: "noli-preview",
-    iosBundleIdentifier: "codes.noli.mobile.preview",
-    androidPackage: "codes.noli.mobile.preview",
+    ...VARIANT_METADATA.preview,
+    assets: PREVIEW_ASSETS,
+  },
+  nightly: {
+    ...VARIANT_METADATA.nightly,
+    assets: PREVIEW_ASSETS,
+  },
+  canary: {
+    ...VARIANT_METADATA.canary,
     assets: PREVIEW_ASSETS,
   },
   production: {
-    appName: "Noli",
-    scheme: "noli",
-    iosBundleIdentifier: "codes.noli.mobile",
-    androidPackage: "codes.noli.mobile",
+    ...VARIANT_METADATA.production,
     assets: RELEASE_ASSETS,
   },
 } as const;
-
-function resolveAppVariant(value: string | undefined): AppVariant {
-  switch (value) {
-    case "development":
-    case "preview":
-    case "production":
-      return value;
-    case undefined:
-      return "production";
-    default:
-      throw new Error("APP_VARIANT must be development, preview, or production.");
-  }
-}
 
 const variant = VARIANT_CONFIG[APP_VARIANT];
 const iosBundleIdentifier = isIosPersonalTeamBuild
@@ -185,7 +180,7 @@ const config: ExpoConfig = {
     supportsTablet: true,
     requireFullScreen: process.env.NOLI_SHOWCASE_CAPTURE_BUILD === "1",
     bundleIdentifier: iosBundleIdentifier,
-    buildNumber: String(storeBuildNumber(APP_VERSION)),
+    buildNumber: String(buildNumber),
     // Avoid Personal Team fallback: it cannot sign App Groups, Apple sign-in or push entitlements.
     ...(repoEnv.NOLI_IOS_TEAM_ID ? { appleTeamId: repoEnv.NOLI_IOS_TEAM_ID } : {}),
     entitlements: {
@@ -223,7 +218,7 @@ const config: ExpoConfig = {
   android: {
     icon: variant.assets.appIcon,
     package: variant.androidPackage,
-    versionCode: storeBuildNumber(APP_VERSION),
+    versionCode: buildNumber,
     // Cloud and adb backup; device-to-device transfer is excluded by withNoBackupStorage's rules.
     allowBackup: false,
     adaptiveIcon: {
@@ -446,6 +441,7 @@ const config: ExpoConfig = {
   extra: {
     appVariant: APP_VARIANT,
     iosPersonalTeamBuild: isIosPersonalTeamBuild,
+    ...(prereleaseVersion ? { prereleaseVersion } : {}),
   },
   experiments: {
     // Metro only runs babel-plugin-react-compiler when this is set; see src/reactCompilerCoverage.test.ts.

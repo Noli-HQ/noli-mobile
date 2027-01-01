@@ -1,6 +1,6 @@
 # iOS runner
 
-The iOS simulator and TestFlight jobs use a dedicated Apple silicon Mac when the repository owner starts the run. Eligible runs are the owner's same-repository `staging` → `main` promotion, manual builds on either branch, and release tags pushed by the owner. The release workflow still checks the tag and commit before building. Manual releases are unsigned dry runs and never upload. Other iOS jobs use GitHub's `xcode-27` image. Android and static checks stay on Linux.
+The iOS simulator, TestFlight, and prerelease jobs use a dedicated Apple silicon Mac when the repository owner starts the run. Eligible runs are the owner's same-repository `staging` → `main` promotion, manual builds on `main` or `staging`, release tags pushed by the owner, and `prerelease.yml` pushes or manual dispatches on `nightly` or `canary` (plus owner `prerelease.yml` dry-run dispatches on `main` or `staging`). The release workflow still checks the tag and commit before building. Manual release runs and `prerelease.yml` dry runs (`dry_run: true`, the default) are unsigned and never upload. Other iOS jobs use GitHub's `xcode-27` image. Android and static checks stay on Linux.
 
 ## Switching runners
 

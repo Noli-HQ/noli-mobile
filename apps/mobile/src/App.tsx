@@ -124,7 +124,14 @@ function getAppStateFromPath(path: string, options: Parameters<typeof getStateFr
 }
 
 const appLinking = {
-  prefixes: [Linking.createURL("/"), "noli://", "noli-dev://", "noli-preview://"],
+  prefixes: [
+    Linking.createURL("/"),
+    "noli://",
+    "noli-dev://",
+    "noli-preview://",
+    "noli-nightly://",
+    "noli-canary://",
+  ],
   config: { initialRouteName: "Home" },
   filter: (url: string) => shouldHandleAppLink(url, false),
   getInitialURL: async () =>

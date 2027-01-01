@@ -42,14 +42,60 @@ interface FileRecord {
   readonly size: number;
 }
 
+export const MESH_CORE_RELEASE_BASE =
+  "https://github.com/Noli-HQ/noli-mesh-core/releases/download/";
+export const DRY_RUN_VERSION = "0.0.0-dry-run";
+
+const SEMVER_VERSION =
+  /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+const PRERELEASE_CHANNEL_VERSIONS = {
+  nightly:
+    /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-nightly\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*$/,
+  canary:
+    /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-canary\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*$/,
+} as const;
+
 export interface MeshCoreLock {
   readonly registry: string;
   readonly version: string;
+  readonly tag: string | null;
   readonly source_commit: string;
   readonly mobile_c_abi: number;
   readonly platforms: Readonly<
     Record<Platform, { readonly manifest: FileRecord; readonly archive: FileRecord }>
   >;
+}
+
+/**
+ * Explicitly pinned GitHub release tags accepted for `version`: `v<version>` for any valid SemVer
+ * version, `nightly-<version>` when `version` carries `-nightly.`, `canary-<version>` when
+ * `version` carries `-canary.`, or `null` for `0.0.0-dry-run`.
+ */
+export function allowedLockTags(version: string): ReadonlyArray<string | null> {
+  if (version === DRY_RUN_VERSION) return [null];
+  if (!SEMVER_VERSION.test(version)) return [];
+  const tags: string[] = [`v${version}`];
+  for (const [channel, pattern] of Object.entries(PRERELEASE_CHANNEL_VERSIONS)) {
+    if (pattern.test(version)) tags.push(`${channel}-${version}`);
+  }
+  return tags;
+}
+
+export function isAllowedLockTag(version: string, tag: string | null): boolean {
+  return allowedLockTags(version).includes(tag);
+}
+
+/** The canonical Mesh Core release download URL for a validated `(version, tag)` pair. */
+export function expectedRegistryUrl(version: string, tag: string | null): string {
+  if (!isAllowedLockTag(version, tag)) {
+    throw new Error(
+      `Mesh Core lock tag ${JSON.stringify(tag)} is not valid for version ${JSON.stringify(version)}.`,
+    );
+  }
+  if (version === DRY_RUN_VERSION) {
+    return `${MESH_CORE_RELEASE_BASE}v${version}`;
+  }
+  return `${MESH_CORE_RELEASE_BASE}${tag!}`;
 }
 
 /**
@@ -60,13 +106,24 @@ export interface MeshCoreLock {
 export const MOBILE_C_ABI = 3;
 
 /**
- * Reads the fields the download needs, and refuses a lock for another mobile C ABI. Everything
- * else in the lock is checked by the reference consumer, which rejects any deviation.
+ * Reads the fields the download needs, and refuses a lock for another mobile C ABI or an
+ * unrecognized tag/registry. Everything else in the lock is checked by the reference consumer,
+ * which rejects any deviation.
  */
 export function readLock(file = LOCK_FILE): MeshCoreLock {
   const parsed = JSON.parse(NodeFS.readFileSync(file, "utf8")) as MeshCoreLock;
-  if (typeof parsed.registry !== "string" || typeof parsed.version !== "string") {
+  if (
+    typeof parsed.registry !== "string" ||
+    typeof parsed.version !== "string" ||
+    (parsed.tag !== null && typeof parsed.tag !== "string")
+  ) {
     throw new Error(`${file} is not a Mesh Core mobile lock.`);
+  }
+  const expectedRegistry = expectedRegistryUrl(parsed.version, parsed.tag);
+  if (parsed.registry !== expectedRegistry) {
+    throw new Error(
+      `${file} registry ${JSON.stringify(parsed.registry)} does not match expected ${JSON.stringify(expectedRegistry)}.`,
+    );
   }
   if (parsed.mobile_c_abi !== MOBILE_C_ABI) {
     throw new Error(

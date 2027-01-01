@@ -47,20 +47,52 @@ import urllib.request
 import mobile
 from mobile import MobileError, require
 
-REGISTRY = "https://github.com/Noli-HQ/noli-mesh-core/releases/download/v"
+# Local Noli Mobile extension (upstream to Noli-HQ/noli-mesh-core before the next vendor sync):
+# allow explicitly pinned `nightly-<version>` and `canary-<version>` prerelease tags in addition
+# to `v<version>` tags, with matching `-nightly.` / `-canary.` SemVer prerelease versions.
+REGISTRY_BASE = "https://github.com/Noli-HQ/noli-mesh-core/releases/download/"
+REGISTRY = REGISTRY_BASE + "v"
 VERSION = re.compile('(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?')
+PRERELEASE_CHANNEL_VERSIONS = {
+    "nightly": re.compile(
+        r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-nightly\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*"
+    ),
+    "canary": re.compile(
+        r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-canary\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*"
+    ),
+}
 
 
 def tag_for(version):
     return None if version == mobile.DRY_RUN_VERSION else "v" + version
 
 
+def allowed_tags_for(version):
+    if version == mobile.DRY_RUN_VERSION:
+        return (None,)
+    require(isinstance(version, str) and VERSION.fullmatch(version), "Version is invalid")
+    tags = ["v" + version]
+    for channel, pattern in PRERELEASE_CHANNEL_VERSIONS.items():
+        if pattern.fullmatch(version):
+            tags.append(channel + "-" + version)
+    return tuple(tags)
+
+
+def registry_for(version, tag):
+    if version == mobile.DRY_RUN_VERSION:
+        require(tag is None, "Lock tag does not match its version")
+        return REGISTRY_BASE + "v" + version
+    require(tag in allowed_tags_for(version), "Lock tag does not match its version")
+    return REGISTRY_BASE + tag
+
+
 def check_lock(lock):
     require(lock.get("schema_version") == 1, "Unsupported lock schema")
     version = lock.get("version")
     require(isinstance(version, str) and (VERSION.fullmatch(version) or version == mobile.DRY_RUN_VERSION), "Lock version is invalid")
-    require(lock.get("tag") == tag_for(version), "Lock tag does not match its version")
-    require(lock.get("registry") == REGISTRY + version, "Lock registry is not the Mesh Core package for its version")
+    tag = lock.get("tag")
+    require(tag in allowed_tags_for(version), "Lock tag does not match its version")
+    require(lock.get("registry") == registry_for(version, tag), "Lock registry is not the Mesh Core package for its version")
     require(isinstance(lock.get("source_commit"), str) and mobile.SHA.fullmatch(lock["source_commit"]), "Lock source commit is invalid")
     require(type(lock.get("mobile_c_abi")) is int and lock["mobile_c_abi"] > 0, "Lock mobile_c_abi is invalid")
     platforms = lock.get("platforms")
@@ -225,8 +257,15 @@ def exchange(first, second):
 def pin_command(args):
     version = args.version
     require(VERSION.fullmatch(version) or version == mobile.DRY_RUN_VERSION, "Version is invalid")
-    source = Source(REGISTRY + version, args.mirror, args.cache)
-    lock = {"schema_version": 1, "registry": REGISTRY + version, "version": version, "tag": tag_for(version),
+    if version == mobile.DRY_RUN_VERSION:
+        require(args.tag is None, "--tag is not allowed for dry-run versions")
+        tag = None
+    else:
+        tag = tag_for(version) if args.tag is None else args.tag
+        require(tag in allowed_tags_for(version), "Tag does not match version")
+    registry = registry_for(version, tag)
+    source = Source(registry, args.mirror, args.cache)
+    lock = {"schema_version": 1, "registry": registry, "version": version, "tag": tag,
             "source_commit": args.source_commit, "mobile_c_abi": args.mobile_c_abi, "platforms": {}}
     for platform in args.platform:
         spec = mobile.PLATFORMS[platform]
@@ -268,6 +307,7 @@ def main():
     pin.add_argument("version")
     pin.add_argument("source_commit")
     pin.add_argument("mobile_c_abi", type=int)
+    pin.add_argument("--tag", help="explicit release tag (v<version>, nightly-<version>, or canary-<version>)")
     pin.add_argument("--platform", action="append", choices=sorted(mobile.PLATFORMS), required=True)
     fetch = commands.add_parser("fetch")
     fetch.add_argument("lock")

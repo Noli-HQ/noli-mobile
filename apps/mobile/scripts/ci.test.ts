@@ -243,3 +243,187 @@ it("draws the iOS diff harness's chrome faces from the files the app bundles", (
     ).toBe(true);
   }
 });
+
+it("lets reusable static-only CI skip promotion jobs and disable pnpm cache saving", () => {
+  const workflow = NodeFS.readFileSync(CI, "utf8");
+  expect(workflow).toContain("static_only:");
+  expect(workflow).toContain("inputs.static_only == true && github.run_id");
+  // Exact non-falsy expression order (reversing to `== true && '' || 'pnpm'` always evaluates to 'pnpm').
+  expect(workflow).toContain("cache: ${{ inputs.static_only != true && 'pnpm' || '' }}");
+  expect(workflow).toContain("package-manager-cache: false");
+  for (const jobName of [
+    "build-android",
+    "maestro-android",
+    "prebuild-reproducible",
+    "vitest",
+    "build-ios-simulator",
+    "manual-gates",
+  ]) {
+    const start = workflow.indexOf(`\n  ${jobName}:`);
+    expect(start, jobName).toBeGreaterThan(-1);
+    const end = workflow.slice(start + 1).search(/\n {2}[\w-]+:\n/);
+    const block = workflow.slice(start, end === -1 ? undefined : start + 1 + end);
+    expect(block, jobName).toContain("inputs.static_only != true &&");
+  }
+});
+
+it("enforces security, isolation, and store invariants across prerelease.yml and its actions", () => {
+  const repoRoot = NodePath.resolve(APP, "../..");
+  const prereleasePath = NodePath.join(repoRoot, ".github/workflows/prerelease.yml");
+  const androidActionPath = NodePath.join(
+    repoRoot,
+    ".github/actions/build-android-prerelease/action.yml",
+  );
+  const iosActionPath = NodePath.join(repoRoot, ".github/actions/build-ios-prerelease/action.yml");
+  const publishScriptPath = NodePath.join(repoRoot, ".github/scripts/publish-prerelease.sh");
+  const signerScriptPath = NodePath.join(repoRoot, ".github/scripts/verify-release-signer.sh");
+
+  const prerelease = NodeFS.readFileSync(prereleasePath, "utf8");
+  const androidAction = NodeFS.readFileSync(androidActionPath, "utf8");
+  const iosAction = NodeFS.readFileSync(iosActionPath, "utf8");
+  const publishScript = NodeFS.readFileSync(publishScriptPath, "utf8");
+  const signerScript = NodeFS.readFileSync(signerScriptPath, "utf8");
+
+  // Triggers: pointer branches nightly & canary + manual dispatch defaulting to dry_run: true.
+  // Never auto-builds on staging/main pushes and never runs on a schedule/cron.
+  expect(prerelease).toContain("branches: [nightly, canary]");
+  expect(prerelease).toContain("default: true");
+  expect(prerelease).not.toMatch(/^\s+schedule:/m);
+  expect(prerelease).not.toMatch(/^\s+cron:/m);
+  expect(prerelease).not.toMatch(/branches:\s*\[[^\]]*(?:staging|main)/);
+
+  // Never touches the production Android release keystore (strip comments first).
+  const stripComments = (text: string) =>
+    text
+      .split("\n")
+      .filter((line) => !line.trimStart().startsWith("#"))
+      .join("\n");
+  expect(stripComments(prerelease)).not.toContain("NOLI_ANDROID_RELEASE_KEYSTORE");
+  expect(stripComments(androidAction)).not.toContain("NOLI_ANDROID_RELEASE_KEYSTORE");
+
+  // Isolated per-channel environments and pinned certificate digests.
+  expect(prerelease).toContain("environment: nightly-signing");
+  expect(prerelease).toContain("environment: canary-signing");
+  expect(signerScript).toContain(
+    "NIGHTLY=6e1caada4cd85fd32eb1a8b754e0b970722c0d5ad943295f4a6b99be049076b9",
+  );
+  expect(signerScript).toContain(
+    "CANARY=77533236ee080ff4f9918f8aed0f2397122be14bbc2265ea2dd547b180652e5c",
+  );
+  expect(signerScript).toContain("cannot combine --channel with EXPECTED_SIGNER_SHA256");
+
+  // Every external action in prerelease.yml and its composite actions is pinned to a 40-hex SHA.
+  for (const [label, content] of [
+    ["prerelease.yml", prerelease],
+    ["build-android-prerelease", androidAction],
+    ["build-ios-prerelease", iosAction],
+  ] as const) {
+    for (const match of content.matchAll(/^\s*-?\s*uses:\s*([^\s#]+)/gm)) {
+      const target = match[1]!;
+      if (target.startsWith("./")) continue;
+      expect(target, `${label}: ${target}`).toMatch(/^[^@]+@[0-9a-f]{40}$/);
+    }
+  }
+
+  // Every secrets.* expression in prerelease.yml is guarded inline by run_attempt == '1' and the
+  // matching pointer-branch condition (no bare secrets.* references).
+  const secretLines = prerelease
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("#") && line.includes("secrets."));
+  expect(secretLines.length).toBeGreaterThan(0);
+  for (const line of secretLines) {
+    expect(line).toContain("github.run_attempt == '1'");
+    expect(line).toContain("github.event.deleted == false");
+    expect(line).toContain("inputs.dry_run == false");
+  }
+
+  // Static checks run with static_only: true ahead of build/distribution jobs.
+  expect(prerelease).toContain("uses: ./.github/workflows/ci.yml");
+  expect(prerelease).toContain("static_only: true");
+
+  // Job-level permissions & conditions: no always()/!cancelled() on job-level if:, contents: write
+  // only on publish-*, id-token: write only on play-*, and store uploads ordered after publish-*.
+  const jobsSection = prerelease.slice(prerelease.indexOf("\njobs:\n") + "\njobs:\n".length);
+  const jobBlocks = [
+    ...jobsSection.matchAll(/^ {2}([\w-]+):\n([\s\S]*?)(?=^ {2}[\w-]+:\n|(?![\s\S]))/gm),
+  ];
+  const jobs = new Map(jobBlocks.map((match) => [match[1]!, match[2]!]));
+  expect([...jobs.keys()]).toEqual(
+    expect.arrayContaining([
+      "version",
+      "checks",
+      "build-android-nightly",
+      "build-android-canary",
+      "build-android-dry-run",
+      "publish-nightly",
+      "publish-canary",
+      "testflight-nightly",
+      "testflight-canary",
+      "testflight-dry-run",
+      "play-nightly",
+      "play-canary",
+      "play-dry-run",
+    ]),
+  );
+
+  for (const [name, body] of jobs) {
+    const jobIf = /^    if:[\s\S]*?(?=^    [a-z])/m.exec(body)?.[0] ?? "";
+    expect(jobIf, `${name} job if`).not.toContain("always()");
+    expect(jobIf, `${name} job if`).not.toContain("cancelled()");
+    if (body.includes("contents: write")) {
+      expect(["publish-nightly", "publish-canary"], name).toContain(name);
+    }
+    if (body.includes("id-token: write")) {
+      expect(["play-nightly", "play-canary"], name).toContain(name);
+    }
+    if (name.endsWith("-dry-run")) {
+      expect(body, name).not.toContain("environment:");
+      expect(body, name).not.toContain("secrets.");
+    }
+  }
+  expect(jobs.get("play-nightly")).toContain(
+    "needs: [version, build-android-nightly, publish-nightly]",
+  );
+  expect(jobs.get("play-canary")).toContain(
+    "needs: [version, build-android-canary, publish-canary]",
+  );
+  expect(jobs.get("testflight-nightly")).toContain("needs: [version, checks, publish-nightly]");
+  expect(jobs.get("testflight-canary")).toContain("needs: [version, checks, publish-canary]");
+
+  // Owner-only MACOS_RUNNER guard on every iOS job.
+  for (const iosJob of ["testflight-nightly", "testflight-canary", "testflight-dry-run"]) {
+    const body = jobs.get(iosJob)!;
+    expect(body, iosJob).toContain("github.actor == 'MelonSmasher'");
+    expect(body, iosJob).toContain("github.triggering_actor == 'MelonSmasher'");
+    expect(body, iosJob).toContain("vars.MACOS_RUNNER");
+  }
+
+  // Restore-only caches and artifact integrity checks in composite actions.
+  expect(androidAction).toContain("actions/cache/restore@");
+  expect(androidAction).toContain("restore-keys: gradle-v1-${{ runner.os }}-production-");
+  expect(androidAction).not.toContain("actions/cache/save@");
+  expect(androidAction).not.toContain("gradle/actions/setup-gradle");
+  expect(androidAction).toContain("package-manager-cache: false");
+  expect(androidAction).toContain("plugins.gradle.org");
+  expect(androidAction).toContain("verify-release-signer.sh --channel");
+  expect(androidAction).toContain("go-runtimes.mts");
+  expect(androidAction).toContain("check-16k.mts");
+  expect(androidAction).toContain("check-native-dependencies.mts android");
+
+  expect(iosAction).toContain("actions/cache/restore@");
+  expect(iosAction).not.toContain("actions/cache/save@");
+  expect(iosAction).toContain("package-manager-cache: false");
+  expect(iosAction).toContain("check-native-dependencies.mts ios");
+  expect(iosAction).toContain("DerivedData/SourcePackages");
+  expect(iosAction).toContain("CFBundleVersion");
+  expect(iosAction).toContain("CFBundleShortVersionString");
+  expect(iosAction).toContain("go-runtimes.mts");
+
+  // GitHub prerelease publishing never touches /releases/latest and safely prunes per track.
+  expect(publishScript).toContain("--prerelease --latest=false");
+  expect(publishScript).toContain("SHA256SUMS.txt");
+  expect(publishScript).toContain("sort_by(.published_at // .created_at)");
+  expect(publishScript).toContain(".tag_name != $current");
+  expect(publishScript).toContain(".draft == false");
+  expect(publishScript).toContain("--cleanup-tag --yes");
+});

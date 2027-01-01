@@ -13,23 +13,31 @@ import {
 } from "./appLinking";
 
 describe("shouldHandleAppLink", () => {
-  it.each(["noli://"])("ignores scheme-only URL %s", (url) => {
-    expect(shouldHandleAppLink(url, true)).toBe(false);
+  it.each(["noli://", "noli-dev://", "noli-preview://", "noli-nightly://", "noli-canary://"])(
+    "ignores scheme-only URL %s",
+    (url) => {
+      expect(shouldHandleAppLink(url, true)).toBe(false);
+    },
+  );
+
+  it.each([
+    "noli://threads/env-1/thread-1",
+    "noli://pair?pairingUrl=x",
+    "noli-nightly://threads/env-1/thread-1",
+    "noli-canary://pair?pairingUrl=x",
+  ])("handles path-bearing URL %s", (url) => {
+    expect(shouldHandleAppLink(url, true)).toBe(true);
   });
 
-  it.each(["noli://threads/env-1/thread-1", "noli://pair?pairingUrl=x"])(
-    "handles path-bearing URL %s",
-    (url) => {
-      expect(shouldHandleAppLink(url, true)).toBe(true);
-    },
-  );
-
-  it.each(["noli://share", "noli-dev://share", "noli-preview://share/"])(
-    "absorbs the share extension's %s, which the share inbox handles on resume",
-    (url) => {
-      expect(shouldHandleAppLink(url, false)).toBe(false);
-    },
-  );
+  it.each([
+    "noli://share",
+    "noli-dev://share",
+    "noli-preview://share/",
+    "noli-nightly://share",
+    "noli-canary://share/",
+  ])("absorbs the share extension's %s, which the share inbox handles on resume", (url) => {
+    expect(shouldHandleAppLink(url, false)).toBe(false);
+  });
 
   it("still routes a path that only starts with share", () => {
     expect(shouldHandleAppLink("noli://shared/thread", false)).toBe(true);

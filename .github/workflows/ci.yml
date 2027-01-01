@@ -9,9 +9,13 @@ on:
     branches: [staging, main]
   workflow_dispatch:
   # release.yml calls it with `full`, and with the project key's secrets only for a pushed v* tag.
+  # prerelease.yml calls it with `static_only: true` so manual dispatches never trigger promotion jobs.
   workflow_call:
     inputs:
       full:
+        type: boolean
+        default: false
+      static_only:
         type: boolean
         default: false
     secrets:
@@ -24,7 +28,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ inputs.static_only == true && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 defaults:
   run:
@@ -46,7 +50,8 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: package.json
-          cache: pnpm
+          cache: ${{ inputs.static_only != true && 'pnpm' || '' }}
+          package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - name: The install leaves noli/ clean
         run: |
@@ -75,8 +80,9 @@ jobs:
   build-android:
     name: Android ${{ matrix.variant }} release build
     if: >-
-      github.event_name == 'workflow_dispatch' || inputs.full == true ||
-      (github.event_name == 'pull_request' && github.base_ref == 'main')
+      inputs.static_only != true &&
+      (github.event_name == 'workflow_dispatch' || inputs.full == true ||
+      (github.event_name == 'pull_request' && github.base_ref == 'main'))
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
@@ -117,7 +123,8 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: package.json
-          cache: pnpm
+          cache: ${{ inputs.static_only != true && 'pnpm' || '' }}
+          package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       # React Native's own NDK and build-tools, installed with retries before Gradle would fetch
       # them mid-build, where one cut-short download fails the run.
@@ -356,8 +363,9 @@ jobs:
     name: Maestro flows on the Android emulator
     needs: build-android
     if: >-
-      github.event_name == 'workflow_dispatch' || inputs.full == true ||
-      (github.event_name == 'pull_request' && github.base_ref == 'main')
+      inputs.static_only != true &&
+      (github.event_name == 'workflow_dispatch' || inputs.full == true ||
+      (github.event_name == 'pull_request' && github.base_ref == 'main'))
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -428,8 +436,9 @@ jobs:
   prebuild-reproducible:
     name: Reproducible prebuild and built identity
     if: >-
-      github.event_name == 'workflow_dispatch' || inputs.full == true ||
-      (github.event_name == 'pull_request' && github.base_ref == 'main')
+      inputs.static_only != true &&
+      (github.event_name == 'workflow_dispatch' || inputs.full == true ||
+      (github.event_name == 'pull_request' && github.base_ref == 'main'))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -443,7 +452,8 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: package.json
-          cache: pnpm
+          cache: ${{ inputs.static_only != true && 'pnpm' || '' }}
+          package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - name: Android
         run: node apps/mobile/scripts/check-prebuild-reproducible.mts android
@@ -466,8 +476,9 @@ jobs:
   vitest:
     name: Vitest
     if: >-
-      github.event_name == 'workflow_dispatch' || inputs.full == true ||
-      (github.event_name == 'pull_request' && github.base_ref == 'main')
+      inputs.static_only != true &&
+      (github.event_name == 'workflow_dispatch' || inputs.full == true ||
+      (github.event_name == 'pull_request' && github.base_ref == 'main'))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -479,7 +490,8 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: package.json
-          cache: pnpm
+          cache: ${{ inputs.static_only != true && 'pnpm' || '' }}
+          package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - name: Unit and react projects
         working-directory: apps/mobile
@@ -491,8 +503,9 @@ jobs:
   build-ios-simulator:
     name: iOS simulator release build
     if: >-
-      github.event_name == 'workflow_dispatch' || inputs.full == true ||
-      (github.event_name == 'pull_request' && github.base_ref == 'main')
+      inputs.static_only != true &&
+      (github.event_name == 'workflow_dispatch' || inputs.full == true ||
+      (github.event_name == 'pull_request' && github.base_ref == 'main'))
     # The Mac accepts only owner runs. Unset MACOS_RUNNER to use the hosted image for all jobs.
     runs-on: >-
       ${{ github.actor == 'MelonSmasher' && github.triggering_actor == 'MelonSmasher' &&
@@ -594,8 +607,9 @@ jobs:
   manual-gates:
     name: Manual promotion gates
     if: >-
-      github.event_name == 'workflow_dispatch' || inputs.full == true ||
-      (github.event_name == 'pull_request' && github.base_ref == 'main')
+      inputs.static_only != true &&
+      (github.event_name == 'workflow_dispatch' || inputs.full == true ||
+      (github.event_name == 'pull_request' && github.base_ref == 'main'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -107,6 +107,50 @@ describe("uploadToPlay", () => {
     });
   });
 
+  it("supports uploading to alpha track and draft status when requested", async () => {
+    const nightlyApp =
+      "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/codes.noli.mobile.nightly";
+    const nightlyUpload =
+      "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/codes.noli.mobile.nightly";
+    const nightlyCode = 1_000_004_201;
+    const play = fakePlay([
+      OPEN,
+      [200, { track: "alpha" }],
+      [200, { versionCode: nightlyCode, sha1: "x", sha256: BUNDLE_SHA256 }],
+      [
+        200,
+        { track: "alpha", releases: [{ versionCodes: [String(nightlyCode)], status: "draft" }] },
+      ],
+      [200, { id: "edit-1" }],
+    ]);
+    await expect(
+      uploadToPlay({
+        packageName: "codes.noli.mobile.nightly",
+        bundle: BUNDLE,
+        versionCode: nightlyCode,
+        accessToken: TOKEN,
+        track: "alpha",
+        releaseStatus: "draft",
+        fetch: play.fetcher,
+      }),
+    ).resolves.toEqual({
+      status: "released",
+      editId: "edit-1",
+      versionCode: nightlyCode,
+    });
+    expect(play.calls.map(({ method, url }) => `${method} ${url}`)).toEqual([
+      `POST ${nightlyApp}/edits`,
+      `GET ${nightlyApp}/edits/edit-1/tracks/alpha`,
+      `POST ${nightlyUpload}/edits/edit-1/bundles?uploadType=media`,
+      `PUT ${nightlyApp}/edits/edit-1/tracks/alpha`,
+      `POST ${nightlyApp}/edits/edit-1:commit`,
+    ]);
+    expect(JSON.parse(play.calls[3]!.body!)).toEqual({
+      track: "alpha",
+      releases: [{ versionCodes: [String(nightlyCode)], status: "draft" }],
+    });
+  });
+
   it("uploads to a track with no releases yet", async () => {
     const play = fakePlay([OPEN, [200, { track: "internal" }], ...HAPPY.slice(2)]);
     await expect(upload(play.fetcher)).resolves.toMatchObject({ status: "released" });
@@ -206,13 +250,94 @@ describe("main", () => {
     expect(play.calls[3]!.url).toBe(`${APP}/edits/edit-1/tracks/internal`);
   });
 
-  it("takes no track: production stays a manual promotion in Play Console", async () => {
+  it("refuses Play production and beta tracks, non-store variants, and production overrides", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const play = fakePlay([]);
+      for (const badArgs of [
+        ["--track", "production", "x.aab"],
+        ["--track", "beta", "x.aab"],
+        ["--variant", "development", "--version-code", "1000004201", "x.aab"],
+        ["--variant", "preview", "--version-code", "1000004201", "x.aab"],
+        ["--variant", "production", "--track", "alpha", "x.aab"],
+        ["--variant", "production", "--status", "draft", "x.aab"],
+        ["--variant", "production", "--version-code", "1000004201", "x.aab"],
+        ["--variant", "nightly", "x.aab"],
+        ["--variant", "canary", "--track", "production", "--version-code", "1000004201", "x.aab"],
+      ]) {
+        await expect(
+          main(
+            badArgs,
+            { PLAY_ACCESS_TOKEN: TOKEN, NOLI_STORE_BUILD_NUMBER: "1000004201" },
+            play.fetcher,
+          ),
+        ).resolves.toBe(2);
+      }
+      expect(play.calls).toHaveLength(0);
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it("uploads nightly and canary bundles with explicit prerelease versionCodes and tracks", async () => {
+    const aab = NodePath.join(scratch, "noli-canary-0.2.5-canary.20270101.43.aab");
+    NodeFS.writeFileSync(aab, BUNDLE);
+    const canaryApp =
+      "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/codes.noli.mobile.canary";
+    const canaryCode = 1_000_004_301;
+    const play = fakePlay([
+      OPEN,
+      [200, { track: "alpha" }],
+      [200, { versionCode: canaryCode, sha1: "x", sha256: BUNDLE_SHA256 }],
+      [
+        200,
+        { track: "alpha", releases: [{ versionCodes: [String(canaryCode)], status: "draft" }] },
+      ],
+      [200, { id: "edit-1" }],
+    ]);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      await expect(
+        main(
+          [
+            "--variant",
+            "canary",
+            "--track",
+            "alpha",
+            "--status",
+            "draft",
+            "--version-code",
+            String(canaryCode),
+            aab,
+          ],
+          { PLAY_ACCESS_TOKEN: TOKEN },
+          play.fetcher,
+        ),
+      ).resolves.toBe(0);
+    } finally {
+      log.mockRestore();
+    }
+    expect(play.calls[0]!.url).toBe(`${canaryApp}/edits`);
+    expect(play.calls[1]!.url).toBe(`${canaryApp}/edits/edit-1/tracks/alpha`);
+    expect(JSON.parse(play.calls[3]!.body!)).toEqual({
+      track: "alpha",
+      releases: [{ versionCodes: [String(canaryCode)], status: "draft" }],
+    });
+  });
+
+  it("rejects out-of-range versionCodes for nightly and canary", async () => {
+    const aab = NodePath.join(scratch, "noli-nightly.aab");
+    NodeFS.writeFileSync(aab, BUNDLE);
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       const play = fakePlay([]);
       await expect(
-        main(["--track", "production", "x.aab"], { PLAY_ACCESS_TOKEN: TOKEN }, play.fetcher),
-      ).resolves.toBe(2);
+        main(
+          ["--dry-run", "--variant", "nightly", "--version-code", String(CODE), aab],
+          {},
+          play.fetcher,
+        ),
+      ).resolves.toBe(1);
       expect(play.calls).toHaveLength(0);
     } finally {
       error.mockRestore();
@@ -227,9 +352,35 @@ describe("main", () => {
     try {
       await expect(main(["--dry-run", aab], {}, play.fetcher)).resolves.toBe(0);
       expect(log).toHaveBeenCalledWith(
-        expect.stringContaining(`as codes.noli.mobile versionCode ${CODE} to the internal track`),
+        expect.stringContaining(
+          `as codes.noli.mobile versionCode ${CODE} to the internal track (completed)`,
+        ),
       );
       expect(log).toHaveBeenCalledWith(expect.stringContaining(BUNDLE_SHA256));
+
+      await expect(
+        main(
+          [
+            "--dry-run",
+            "--variant",
+            "nightly",
+            "--track",
+            "alpha",
+            "--status",
+            "draft",
+            "--version-code",
+            "1000004201",
+            aab,
+          ],
+          {},
+          play.fetcher,
+        ),
+      ).resolves.toBe(0);
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining(
+          "as codes.noli.mobile.nightly versionCode 1000004201 to the alpha track (draft)",
+        ),
+      );
     } finally {
       log.mockRestore();
     }

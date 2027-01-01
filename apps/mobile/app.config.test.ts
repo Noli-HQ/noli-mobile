@@ -10,44 +10,152 @@ import { CHROME_FONT_FAMILIES, INTER_FONT_FAMILIES } from "./src/lib/fontNames";
 
 // Keep config parsing independent of local env files and build credentials.
 vi.mock("../../scripts/lib/public-config.ts", () => ({
-  loadRepoEnv: () => ({ APP_VARIANT: process.env.APP_VARIANT }),
+  loadRepoEnv: () => ({
+    APP_VARIANT: process.env.APP_VARIANT,
+    NOLI_STORE_BUILD_NUMBER: process.env.NOLI_STORE_BUILD_NUMBER,
+    NOLI_PRERELEASE_VERSION: process.env.NOLI_PRERELEASE_VERSION,
+  }),
 }));
 
 afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-async function loadConfig(variant: string | undefined) {
+async function loadConfig(
+  variant: string | undefined,
+  extraEnv: Readonly<Record<string, string | undefined>> = {},
+) {
   vi.resetModules();
+  vi.unstubAllEnvs();
   vi.stubEnv("APP_VARIANT", variant);
+  vi.stubEnv("NOLI_STORE_BUILD_NUMBER", extraEnv.NOLI_STORE_BUILD_NUMBER ?? "");
+  vi.stubEnv("NOLI_PRERELEASE_VERSION", extraEnv.NOLI_PRERELEASE_VERSION ?? "");
   return (await import("./app.config.ts")).default;
 }
 
 it.each(["prod"])("rejects APP_VARIANT=%j before selecting production IDs", async (value) => {
   await expect(loadConfig(value)).rejects.toThrow(
-    "APP_VARIANT must be development, preview, or production.",
+    "APP_VARIANT must be development, preview, nightly, canary, or production.",
   );
 });
 
 it.each([
-  [undefined, "codes.noli.mobile"],
-  ["production", "codes.noli.mobile"],
-])("keeps the iOS and Android identifiers for APP_VARIANT=%j", async (value, identifier) => {
-  const config = await loadConfig(value);
-  expect(config.ios?.bundleIdentifier).toBe(identifier);
-  expect(config.android?.package).toBe(identifier);
-  // Nothing is hosted for the phone: no verified links and no associated domains.
-  expect(config.ios?.associatedDomains).toBeUndefined();
-  expect(config.android?.intentFilters).toBeUndefined();
-});
+  [undefined, "production", "Noli", "noli", "codes.noli.mobile"],
+  ["production", "production", "Noli", "noli", "codes.noli.mobile"],
+  ["development", "development", "Noli Dev", "noli-dev", "codes.noli.mobile.dev"],
+  ["preview", "preview", "Noli Preview", "noli-preview", "codes.noli.mobile.preview"],
+  ["nightly", "nightly", "Noli Nightly", "noli-nightly", "codes.noli.mobile.nightly"],
+  ["canary", "canary", "Noli Canary", "noli-canary", "codes.noli.mobile.canary"],
+])(
+  "isolates identifiers, schemes, share extensions, and app groups for APP_VARIANT=%j",
+  async (value, expectedVariant, appName, scheme, identifier) => {
+    const config = await loadConfig(value);
+    expect(config.name).toBe(appName);
+    expect(config.scheme).toBe(scheme);
+    expect(config.extra?.appVariant).toBe(expectedVariant);
+    expect(config.ios?.bundleIdentifier).toBe(identifier);
+    expect(config.android?.package).toBe(identifier);
+    expect(config.ios?.entitlements?.["keychain-access-groups"]).toEqual([
+      `$(AppIdentifierPrefix)${identifier}`,
+    ]);
+    const sharing = config.plugins?.find(
+      (plugin) => Array.isArray(plugin) && plugin[0] === "expo-sharing",
+    ) as [string, { ios: { extensionBundleIdentifier: string; appGroupId: string } }] | undefined;
+    expect(sharing?.[1].ios.extensionBundleIdentifier).toBe(`${identifier}.expo-sharing-extension`);
+    expect(sharing?.[1].ios.appGroupId).toBe(`group.${identifier}`);
+    // Nothing is hosted for the phone: no verified links and no associated domains.
+    expect(config.ios?.associatedDomains).toBeUndefined();
+    expect(config.android?.intentFilters).toBeUndefined();
+  },
+);
 
 it("numbers store builds from the version, within what both stores accept", async () => {
-  const { storeBuildNumber } = await import("./app.config.ts");
+  const {
+    APP_VERSION,
+    PRERELEASE_BUILD_NUMBER_MIN,
+    STORE_BUILD_NUMBER_MAX,
+    prereleaseBuildNumber,
+    resolveStoreBuildNumber,
+    storeBuildNumber,
+  } = await import("./app.config.ts");
   expect(storeBuildNumber("0.2.0")).toBe(200);
   expect(storeBuildNumber("1.12.3")).toBe(11203);
+  expect(storeBuildNumber(APP_VERSION)).toBeLessThan(PRERELEASE_BUILD_NUMBER_MIN);
   expect(() => storeBuildNumber("0.0.0")).toThrow("outside the stores");
   expect(() => storeBuildNumber("210001.0.0")).toThrow("outside the stores");
   expect(() => storeBuildNumber("0.100.0")).toThrow("major.minor.patch");
+
+  expect(prereleaseBuildNumber(1, 1)).toBe(1_000_000_101);
+  expect(prereleaseBuildNumber(42, 1)).toBe(1_000_004_201);
+  expect(prereleaseBuildNumber(42, 2)).toBeGreaterThan(prereleaseBuildNumber(42, 1));
+  expect(prereleaseBuildNumber(43, 1)).toBeGreaterThan(prereleaseBuildNumber(42, 99));
+  expect(() => prereleaseBuildNumber(0, 1)).toThrow("positive integer");
+  expect(() => prereleaseBuildNumber(1, 0)).toThrow("1 to 99");
+  expect(() => prereleaseBuildNumber(1, 100)).toThrow("1 to 99");
+  expect(() => prereleaseBuildNumber(11_000_000, 1)).toThrow(String(STORE_BUILD_NUMBER_MAX));
+
+  expect(resolveStoreBuildNumber("nightly", APP_VERSION, undefined)).toBe(
+    storeBuildNumber(APP_VERSION),
+  );
+  expect(resolveStoreBuildNumber("canary", APP_VERSION, "1000004201")).toBe(1_000_004_201);
+  expect(() => resolveStoreBuildNumber("production", APP_VERSION, "1000004201")).toThrow(
+    "only supported for nightly and canary",
+  );
+  expect(() => resolveStoreBuildNumber("development", APP_VERSION, "1000004201")).toThrow(
+    "only supported for nightly and canary",
+  );
+  expect(() => resolveStoreBuildNumber("preview", APP_VERSION, "1000004201")).toThrow(
+    "only supported for nightly and canary",
+  );
+  expect(() => resolveStoreBuildNumber("nightly", APP_VERSION, "999999999")).toThrow(
+    `between ${PRERELEASE_BUILD_NUMBER_MIN} and ${STORE_BUILD_NUMBER_MAX}`,
+  );
+  expect(() => resolveStoreBuildNumber("canary", APP_VERSION, "2100000001")).toThrow(
+    `between ${PRERELEASE_BUILD_NUMBER_MIN} and ${STORE_BUILD_NUMBER_MAX}`,
+  );
+  expect(() => resolveStoreBuildNumber("nightly", APP_VERSION, "1000004201.5")).toThrow(
+    "positive integer",
+  );
+});
+
+it("applies prerelease store build numbers and display versions only to nightly and canary", async () => {
+  const { APP_VERSION } = await import("./app.config.ts");
+  const nightly = await loadConfig("nightly", {
+    NOLI_STORE_BUILD_NUMBER: "1000004201",
+    NOLI_PRERELEASE_VERSION: `${APP_VERSION}-nightly.20270101.42`,
+  });
+  expect(nightly.version).toBe(APP_VERSION);
+  expect(nightly.ios?.buildNumber).toBe("1000004201");
+  expect(nightly.android?.versionCode).toBe(1_000_004_201);
+  expect(nightly.extra?.prereleaseVersion).toBe(`${APP_VERSION}-nightly.20270101.42`);
+
+  const canary = await loadConfig("canary", {
+    NOLI_STORE_BUILD_NUMBER: "1000004301",
+    NOLI_PRERELEASE_VERSION: `${APP_VERSION}-canary.20270101.43`,
+  });
+  expect(canary.version).toBe(APP_VERSION);
+  expect(canary.ios?.buildNumber).toBe("1000004301");
+  expect(canary.android?.versionCode).toBe(1_000_004_301);
+  expect(canary.extra?.prereleaseVersion).toBe(`${APP_VERSION}-canary.20270101.43`);
+
+  await expect(loadConfig("production", { NOLI_STORE_BUILD_NUMBER: "1000004201" })).rejects.toThrow(
+    "only supported for nightly and canary",
+  );
+  await expect(
+    loadConfig("production", {
+      NOLI_PRERELEASE_VERSION: `${APP_VERSION}-nightly.20270101.42`,
+    }),
+  ).rejects.toThrow("only supported for nightly and canary");
+  await expect(
+    loadConfig("nightly", {
+      NOLI_PRERELEASE_VERSION: `${APP_VERSION}-canary.20270101.42`,
+    }),
+  ).rejects.toThrow(`must start with "${APP_VERSION}-nightly."`);
+  await expect(
+    loadConfig("canary", {
+      NOLI_PRERELEASE_VERSION: "0.0.1-canary.20270101.42",
+    }),
+  ).rejects.toThrow(`must start with "${APP_VERSION}-canary."`);
 });
 
 it("paints the splash on Evergruv's canvas in light and dark", async () => {
@@ -218,6 +326,8 @@ it("drops the dev launcher's Bonjour service from store builds only", async () =
   expect((await loadConfig(undefined)).plugins?.[0]).toBe(plugin);
   expect((await loadConfig("production")).plugins).toContain(plugin);
   expect((await loadConfig("preview")).plugins).toContain(plugin);
+  expect((await loadConfig("nightly")).plugins).toContain(plugin);
+  expect((await loadConfig("canary")).plugins).toContain(plugin);
   expect((await loadConfig("development")).plugins).not.toContain(plugin);
   const require = NodeModule.createRequire(new URL("./package.json", import.meta.url));
   const { withoutDevLauncherService } = require(plugin) as {
@@ -253,7 +363,7 @@ it("drops the dev launcher's Bonjour service from store builds only", async () =
       }
     ).ios;
   };
-  for (const variant of ["production", "preview"] as const) {
+  for (const variant of ["production", "preview", "nightly", "canary"] as const) {
     const ios = resolvedIos(variant);
     expect(ios.infoPlist.NSBonjourServices).toEqual(["_noli-mesh._tcp"]);
     expect(ios.entitlements?.["com.apple.developer.networking.multicast"]).toBeUndefined();

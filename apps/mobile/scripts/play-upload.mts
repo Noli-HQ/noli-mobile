@@ -1,18 +1,39 @@
 /**
- * Uploads the production App Bundle to Play's internal track as a completed release, through the
- * edits flow; production stays a manual promotion. `--dry-run` reads the bundle and makes no request.
- *   PLAY_ACCESS_TOKEN=<token> node apps/mobile/scripts/play-upload.mts [--dry-run] <bundle.aab>
+ * Uploads an App Bundle to Google Play's `internal` or `alpha` testing track through the edits
+ * flow; `production` stays a manual promotion in Play Console. `--dry-run` reads the bundle and
+ * makes no request.
+ *   PLAY_ACCESS_TOKEN=<token> node apps/mobile/scripts/play-upload.mts [--dry-run] [--variant <production|nightly|canary>] [--track <internal|alpha>] [--status <completed|draft>] [--version-code <integer>] <bundle.aab>
  */
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
-import { APP_VERSION, storeBuildNumber, VARIANT_CONFIG } from "../app.config.ts";
+import {
+  VARIANT_METADATA,
+  parseAppVersion,
+  resolveStoreBuildNumber,
+  storeBuildNumber,
+} from "../variantConfig.ts";
 
 const API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications";
 const UPLOAD_API =
   "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications";
+const APP_CONFIG_PATH = NodePath.resolve(
+  NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)),
+  "..",
+  "app.config.ts",
+);
+
 export const TRACK = "internal";
+export const ALLOWED_TRACKS = ["internal", "alpha"] as const;
+export type PlayTrack = (typeof ALLOWED_TRACKS)[number];
+
+export const ALLOWED_VARIANTS = ["production", "nightly", "canary"] as const;
+export type PlayUploadVariant = (typeof ALLOWED_VARIANTS)[number];
+
+export const ALLOWED_RELEASE_STATUSES = ["completed", "draft"] as const;
+export type PlayReleaseStatus = (typeof ALLOWED_RELEASE_STATUSES)[number];
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -23,6 +44,8 @@ export interface PlayUploadOptions {
   readonly versionCode: number;
   /** An OAuth access token with the androidpublisher scope. */
   readonly accessToken: string;
+  readonly track?: PlayTrack;
+  readonly releaseStatus?: PlayReleaseStatus;
   readonly fetch?: Fetch;
   readonly log?: (line: string) => void;
 }
@@ -37,6 +60,16 @@ function field(body: unknown, name: string): unknown {
 }
 
 export async function uploadToPlay(options: PlayUploadOptions): Promise<PlayUploadResult> {
+  const track: PlayTrack = options.track ?? TRACK;
+  const releaseStatus: PlayReleaseStatus = options.releaseStatus ?? "completed";
+  if (!ALLOWED_TRACKS.includes(track)) {
+    throw new Error(`Unsupported Play track ${JSON.stringify(track)}; use internal or alpha.`);
+  }
+  if (!ALLOWED_RELEASE_STATUSES.includes(releaseStatus)) {
+    throw new Error(
+      `Unsupported Play release status ${JSON.stringify(releaseStatus)}; use completed or draft.`,
+    );
+  }
   const fetcher: Fetch = options.fetch ?? ((url, init) => fetch(url, init));
   const log = options.log ?? (() => undefined);
   const app = `${API}/${encodeURIComponent(options.packageName)}`;
@@ -60,17 +93,17 @@ export async function uploadToPlay(options: PlayUploadOptions): Promise<PlayUplo
   log(`Opened edit ${editId} for ${options.packageName}.`);
   const editUrl = `${app}/edits/${encodeURIComponent(editId)}`;
   try {
-    const track = await call(`Reading the ${TRACK} track`, `${editUrl}/tracks/${TRACK}`, {
+    const existingTrack = await call(`Reading the ${track} track`, `${editUrl}/tracks/${track}`, {
       method: "GET",
     });
     const onTrack = Math.max(
       0,
-      ...trackVersionCodes(track).filter((code) => code >= options.versionCode),
+      ...trackVersionCodes(existingTrack).filter((code) => code >= options.versionCode),
     );
     // A re-run after a commit whose response was lost, or a newer tag released first.
     if (onTrack > 0) {
       log(
-        `The ${TRACK} track already has versionCode ${onTrack}; nothing to upload for ${options.versionCode}.`,
+        `The ${track} track already has versionCode ${onTrack}; nothing to upload for ${options.versionCode}.`,
       );
       await fetcher(editUrl, { method: "DELETE", headers: auth }).catch(() => undefined);
       return { status: "already-on-track", onTrack };
@@ -98,16 +131,16 @@ export async function uploadToPlay(options: PlayUploadOptions): Promise<PlayUplo
       );
     }
     log(`Uploaded versionCode ${versionCode} (SHA-256 ${sha256}).`);
-    await call(`Releasing to the ${TRACK} track`, `${editUrl}/tracks/${TRACK}`, {
+    await call(`Releasing to the ${track} track`, `${editUrl}/tracks/${track}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        track: TRACK,
-        releases: [{ versionCodes: [String(versionCode)], status: "completed" }],
+        track,
+        releases: [{ versionCodes: [String(versionCode)], status: releaseStatus }],
       }),
     });
     await call("Committing the edit", `${editUrl}:commit`, { method: "POST" });
-    log(`Committed: versionCode ${versionCode} is on the ${TRACK} track.`);
+    log(`Committed: versionCode ${versionCode} is on the ${track} track (${releaseStatus}).`);
     return { status: "released", editId, versionCode };
   } catch (error) {
     // Best effort: an abandoned edit expires on its own, and the original failure is the one to
@@ -141,42 +174,140 @@ function trackVersionCodes(track: unknown): number[] {
   });
 }
 
-const PACKAGE_NAME = VARIANT_CONFIG.production.androidPackage;
+interface ParsedCliArgs {
+  readonly dryRun: boolean;
+  readonly variant: PlayUploadVariant;
+  readonly track: PlayTrack;
+  readonly releaseStatus: PlayReleaseStatus;
+  readonly versionCodeArg: string | undefined;
+  readonly bundlePath: string;
+}
 
-const USAGE = `Usage: PLAY_ACCESS_TOKEN=<token> node apps/mobile/scripts/play-upload.mts <bundle.aab>
-       node apps/mobile/scripts/play-upload.mts --dry-run <bundle.aab>
+function parseArgs(argv: ReadonlyArray<string>): ParsedCliArgs | null {
+  let dryRun = false;
+  let variant: PlayUploadVariant | undefined;
+  let track: PlayTrack | undefined;
+  let releaseStatus: PlayReleaseStatus | undefined;
+  let versionCodeArg: string | undefined;
+  const positional: string[] = [];
 
-Uploads the production bundle (${PACKAGE_NAME}, versionCode ${storeBuildNumber(APP_VERSION)} from
-app.config.ts) to Google Play's ${TRACK} testing track as a completed release. --dry-run reads the
-bundle and says what it would upload, with no token and no request.`;
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index]!;
+    if (arg === "--dry-run") {
+      if (dryRun) return null;
+      dryRun = true;
+    } else if (arg === "--variant") {
+      const value = argv[++index];
+      if (
+        variant !== undefined ||
+        value === undefined ||
+        !ALLOWED_VARIANTS.includes(value as PlayUploadVariant)
+      ) {
+        return null;
+      }
+      variant = value as PlayUploadVariant;
+    } else if (arg === "--track") {
+      const value = argv[++index];
+      if (
+        track !== undefined ||
+        value === undefined ||
+        !ALLOWED_TRACKS.includes(value as PlayTrack)
+      ) {
+        return null;
+      }
+      track = value as PlayTrack;
+    } else if (arg === "--status") {
+      const value = argv[++index];
+      if (
+        releaseStatus !== undefined ||
+        value === undefined ||
+        !ALLOWED_RELEASE_STATUSES.includes(value as PlayReleaseStatus)
+      ) {
+        return null;
+      }
+      releaseStatus = value as PlayReleaseStatus;
+    } else if (arg === "--version-code") {
+      const value = argv[++index];
+      if (versionCodeArg !== undefined || value === undefined || value === "") {
+        return null;
+      }
+      versionCodeArg = value;
+    } else if (arg.startsWith("-")) {
+      return null;
+    } else {
+      positional.push(arg);
+    }
+  }
+
+  if (positional.length !== 1) return null;
+  const resolvedVariant: PlayUploadVariant = variant ?? "production";
+  const resolvedTrack: PlayTrack = track ?? TRACK;
+  const resolvedStatus: PlayReleaseStatus = releaseStatus ?? "completed";
+
+  // Keep stable production uploads locked to the internal track, completed status, and
+  // storeBuildNumber(APP_VERSION) — promotion to Play's production track stays manual.
+  if (
+    resolvedVariant === "production" &&
+    (resolvedTrack !== "internal" || resolvedStatus !== "completed" || versionCodeArg !== undefined)
+  ) {
+    return null;
+  }
+  // Prerelease tracks must pass an explicit prerelease --version-code (never env fallback).
+  if (resolvedVariant !== "production" && versionCodeArg === undefined) {
+    return null;
+  }
+
+  return {
+    dryRun,
+    variant: resolvedVariant,
+    track: resolvedTrack,
+    releaseStatus: resolvedStatus,
+    versionCodeArg,
+    bundlePath: positional[0]!,
+  };
+}
+
+const USAGE = `Usage: PLAY_ACCESS_TOKEN=<token> node apps/mobile/scripts/play-upload.mts [--dry-run] [--variant <production|nightly|canary>] [--track <internal|alpha>] [--status <completed|draft>] [--version-code <integer>] <bundle.aab>
+
+Uploads a signed Android App Bundle to Google Play's internal or alpha testing track.
+- Production (default) uploads ${VARIANT_METADATA.production.androidPackage} to the internal track as completed using storeBuildNumber(APP_VERSION).
+- Nightly and canary require an explicit --version-code in the prerelease range and accept --track internal|alpha and --status completed|draft.
+- Promotion to Google Play's production track stays manual in Play Console.
+- --dry-run reads the bundle and prints what it would upload, with no token and no request.`;
 
 export async function main(
   argv: ReadonlyArray<string>,
   env: Readonly<Record<string, string | undefined>> = process.env,
   fetcher?: Fetch,
 ): Promise<number> {
-  const dryRun = argv[0] === "--dry-run";
-  const args = dryRun ? argv.slice(1) : argv;
+  const parsed = parseArgs(argv);
   const accessToken = env.PLAY_ACCESS_TOKEN ?? "";
-  if (args.length !== 1 || args[0]!.startsWith("-") || (!dryRun && accessToken === "")) {
+  if (parsed === null || (!parsed.dryRun && accessToken === "")) {
     console.error(USAGE);
     return 2;
   }
   try {
-    const bundle = NodeFS.readFileSync(args[0]!);
-    const versionCode = storeBuildNumber(APP_VERSION);
-    if (dryRun) {
+    const appVersion = parseAppVersion(NodeFS.readFileSync(APP_CONFIG_PATH, "utf8"));
+    const packageName = VARIANT_METADATA[parsed.variant].androidPackage;
+    const versionCode =
+      parsed.variant === "production"
+        ? storeBuildNumber(appVersion)
+        : resolveStoreBuildNumber(parsed.variant, appVersion, parsed.versionCodeArg);
+    const bundle = NodeFS.readFileSync(parsed.bundlePath);
+    if (parsed.dryRun) {
       const sha256 = NodeCrypto.createHash("sha256").update(bundle).digest("hex");
       console.log(
-        `Dry run: would upload ${args[0]} (${bundle.length} bytes, SHA-256 ${sha256}) as ${PACKAGE_NAME} versionCode ${versionCode} to the ${TRACK} track.`,
+        `Dry run: would upload ${parsed.bundlePath} (${bundle.length} bytes, SHA-256 ${sha256}) as ${packageName} versionCode ${versionCode} to the ${parsed.track} track (${parsed.releaseStatus}).`,
       );
       return 0;
     }
     await uploadToPlay({
-      packageName: PACKAGE_NAME,
+      packageName,
       bundle,
       versionCode,
       accessToken,
+      track: parsed.track,
+      releaseStatus: parsed.releaseStatus,
       ...(fetcher === undefined ? {} : { fetch: fetcher }),
       log: (line) => console.log(line),
     });

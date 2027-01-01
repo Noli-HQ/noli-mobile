@@ -1,0 +1,714 @@
+name: Prerelease
+# Manual pointer-branch prerelease tracks (`nightly` and `canary`), installable side-by-side with
+# stable Noli (`codes.noli.mobile.nightly` / `codes.noli.mobile.canary`).
+#
+# Triggers:
+# - Force-pushing the `nightly` or `canary` pointer branch runs static checks, builds & signs with
+#   that channel's isolated GitHub Environment (`nightly-signing` or `canary-signing`, NEVER
+#   `NOLI_ANDROID_RELEASE_KEYSTORE`), publishes a GitHub prerelease (keeping the newest 10 per track
+#   and never touching `/releases/latest`), and optionally uploads to TestFlight / Google Play when
+#   explicit opt-in repository variables are set to `true`.
+# - `workflow_dispatch` defaults to `dry_run: true` (throwaway Android key, unsigned iOS archive,
+#   Play dry run, no GitHub release, no signing environment). Setting `dry_run: false` publishes
+#   only when dispatched on the matching pointer branch (`refs/heads/nightly` or `refs/heads/canary`).
+# - No automatic push trigger on `staging` or `main`, and no scheduled cron.
+#
+# WARNING: Do NOT rename this workflow file without increasing `PRERELEASE_BUILD_NUMBER_MIN` in
+# `apps/mobile/variantConfig.ts`: GitHub resets `github.run_number` to 1 when a workflow filename
+# changes, which would regress store build numbers (`versionCode` / `CFBundleVersion`).
+on:
+  push:
+    branches: [nightly, canary]
+  workflow_dispatch:
+    inputs:
+      track:
+        description: "Prerelease track (nightly or canary)"
+        type: choice
+        required: true
+        default: canary
+        options:
+          - canary
+          - nightly
+      dry_run:
+        description: "Build with throwaway/unsigned credentials and skip GitHub Release and store uploads"
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: >-
+    ${{
+      (((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/nightly') ||
+        (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'nightly' && github.ref == 'refs/heads/nightly')) && 'prerelease-nightly') ||
+      (((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/canary') ||
+        (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'canary' && github.ref == 'refs/heads/canary')) && 'prerelease-canary') ||
+      format('prerelease-dry-run-{0}-{1}', inputs.track || github.ref_name, github.ref_name)
+    }}
+  cancel-in-progress: >-
+    ${{ !(
+      (github.event_name == 'push' && github.event.deleted == false && (github.ref == 'refs/heads/nightly' || github.ref == 'refs/heads/canary')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.dry_run == false &&
+       ((inputs.track == 'nightly' && github.ref == 'refs/heads/nightly') ||
+        (inputs.track == 'canary' && github.ref == 'refs/heads/canary')))
+    ) }}
+defaults:
+  run:
+    shell: bash
+env:
+  EXPO_NO_TELEMETRY: "1"
+  EXPO_NO_GIT_STATUS: "1"
+jobs:
+  version:
+    name: Resolve prerelease track and build number
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      track: ${{ steps.resolve.outputs.track }}
+      publish: ${{ steps.resolve.outputs.publish }}
+      app_version: ${{ steps.resolve.outputs.app_version }}
+      prerelease_version: ${{ steps.resolve.outputs.prerelease_version }}
+      tag: ${{ steps.resolve.outputs.tag }}
+      build_number: ${{ steps.resolve.outputs.build_number }}
+      ios_scheme: ${{ steps.resolve.outputs.ios_scheme }}
+      app_name: ${{ steps.resolve.outputs.app_name }}
+      bundle_id: ${{ steps.resolve.outputs.bundle_id }}
+      share_extension_id: ${{ steps.resolve.outputs.share_extension_id }}
+      play_track: ${{ steps.resolve.outputs.play_track }}
+      play_status: ${{ steps.resolve.outputs.play_status }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - name: Resolve track, version, build number, and monotonicity guard
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_DELETED: ${{ github.event_name == 'push' && github.event.deleted || false }}
+          INPUT_TRACK: ${{ github.event_name == 'workflow_dispatch' && inputs.track || '' }}
+          INPUT_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+          NIGHTLY_PLAY_TRACK: ${{ vars.NIGHTLY_PLAY_TRACK }}
+          CANARY_PLAY_TRACK: ${{ vars.CANARY_PLAY_TRACK }}
+          NIGHTLY_PLAY_STATUS: ${{ vars.NIGHTLY_PLAY_STATUS }}
+          CANARY_PLAY_STATUS: ${{ vars.CANARY_PLAY_STATUS }}
+          NIGHTLY_TESTFLIGHT_ENABLED: ${{ vars.NIGHTLY_TESTFLIGHT_ENABLED }}
+          CANARY_TESTFLIGHT_ENABLED: ${{ vars.CANARY_TESTFLIGHT_ENABLED }}
+          NIGHTLY_PLAY_ENABLED: ${{ vars.NIGHTLY_PLAY_ENABLED }}
+          CANARY_PLAY_ENABLED: ${{ vars.CANARY_PLAY_ENABLED }}
+        run: |
+          if [ "$EVENT_NAME" = push ]; then
+            if [ "$EVENT_DELETED" = true ]; then
+              echo "Refusing to build a deleted pointer ref ($GITHUB_REF)." >&2
+              exit 1
+            fi
+            case "$GITHUB_REF" in
+              refs/heads/nightly) track=nightly ;;
+              refs/heads/canary) track=canary ;;
+              *) echo "Unsupported push ref: $GITHUB_REF" >&2; exit 1 ;;
+            esac
+            publish=true
+          elif [ "$EVENT_NAME" = workflow_dispatch ]; then
+            track="$INPUT_TRACK"
+            case "$track" in
+              nightly|canary) ;;
+              *) echo "track must be nightly or canary; got '$track'" >&2; exit 1 ;;
+            esac
+            if [ "$INPUT_DRY_RUN" = false ]; then
+              if [ "$GITHUB_REF" != "refs/heads/$track" ]; then
+                echo "Real prerelease publishes are only allowed on refs/heads/$track (got $GITHUB_REF). Force-push the pointer branch or re-run with dry_run=true." >&2
+                exit 1
+              fi
+              publish=true
+            else
+              publish=false
+            fi
+          else
+            echo "Unsupported event: $EVENT_NAME" >&2
+            exit 1
+          fi
+
+          # Prohibit credentialed reruns so historical reruns cannot regress build numbers
+          # or collide with partially published releases; dispatch a fresh run instead.
+          if [ "$publish" = true ] && [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            echo "Refusing credentialed rerun (attempt $GITHUB_RUN_ATTEMPT); push or dispatch a fresh run on refs/heads/$track for a strictly higher build number." >&2
+            exit 1
+          fi
+
+          if [ "$track" = nightly ]; then
+            play_track="${NIGHTLY_PLAY_TRACK:-internal}"
+            play_status="${NIGHTLY_PLAY_STATUS:-completed}"
+            tf_enabled="${NIGHTLY_TESTFLIGHT_ENABLED:-false}"
+            play_enabled="${NIGHTLY_PLAY_ENABLED:-false}"
+          else
+            play_track="${CANARY_PLAY_TRACK:-internal}"
+            play_status="${CANARY_PLAY_STATUS:-completed}"
+            tf_enabled="${CANARY_TESTFLIGHT_ENABLED:-false}"
+            play_enabled="${CANARY_PLAY_ENABLED:-false}"
+          fi
+          case "$play_track" in
+            internal|alpha) ;;
+            *) echo "Invalid Play track '$play_track' for $track (allowed: internal, alpha)." >&2; exit 1 ;;
+          esac
+          case "$play_status" in
+            completed|draft) ;;
+            *) echo "Invalid Play release status '$play_status' for $track (allowed: completed, draft)." >&2; exit 1 ;;
+          esac
+
+          # High-water mark guard: ensure GITHUB_RUN_NUMBER is strictly greater than any already
+          # published prerelease on this track (protects against out-of-order queue execution).
+          if [ "$publish" = true ]; then
+            max_run="$(
+              gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+                jq -r --arg track "$track" '
+                  add
+                  | map(select(
+                      .prerelease == true
+                      and .draft == false
+                      and (.tag_name | test("^" + $track + "-[0-9]+\\.[0-9]+\\.[0-9]+-" + $track + "\\.[0-9]{8}\\.[0-9]+$"))
+                    ) | (.tag_name | split(".") | last | tonumber))
+                  | (max // 0)
+                '
+            )"
+            if [ "$GITHUB_RUN_NUMBER" -le "$max_run" ]; then
+              echo "Run number $GITHUB_RUN_NUMBER is not greater than the highest published $track run ($max_run); refusing to regress build numbers." >&2
+              exit 1
+            fi
+          fi
+
+          meta="$(
+            TRACK="$track" node --input-type=module -e '
+              import * as fs from "node:fs";
+              import {
+                VARIANT_METADATA,
+                parseAppVersion,
+                prereleaseBuildNumber,
+                resolvePrereleaseVersion,
+                resolveStoreBuildNumber,
+              } from "./apps/mobile/variantConfig.ts";
+              const track = process.env.TRACK;
+              const runNumber = Number(process.env.GITHUB_RUN_NUMBER);
+              const runAttempt = Number(process.env.GITHUB_RUN_ATTEMPT);
+              const appVersion = parseAppVersion(fs.readFileSync("apps/mobile/app.config.ts", "utf8"));
+              const buildNumber = prereleaseBuildNumber(runNumber, runAttempt);
+              resolveStoreBuildNumber(track, appVersion, String(buildNumber));
+              const utcDate = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+              const seq = runAttempt === 1 ? String(runNumber) : String(runNumber) + "." + String(runAttempt);
+              const prereleaseVersion = resolvePrereleaseVersion(
+                track,
+                appVersion,
+                appVersion + "-" + track + "." + utcDate + "." + seq,
+              );
+              const variant = VARIANT_METADATA[track];
+              console.log(JSON.stringify({
+                app_version: appVersion,
+                prerelease_version: prereleaseVersion,
+                tag: track + "-" + prereleaseVersion,
+                build_number: String(buildNumber),
+                ios_scheme: variant.iosScheme,
+                app_name: variant.appName,
+                bundle_id: variant.iosBundleIdentifier,
+                share_extension_id: variant.iosBundleIdentifier + ".expo-sharing-extension",
+              }));
+            '
+          )"
+
+          app_version="$(jq -r .app_version <<<"$meta")"
+          prerelease_version="$(jq -r .prerelease_version <<<"$meta")"
+          tag="$(jq -r .tag <<<"$meta")"
+          build_number="$(jq -r .build_number <<<"$meta")"
+          ios_scheme="$(jq -r .ios_scheme <<<"$meta")"
+          app_name="$(jq -r .app_name <<<"$meta")"
+          bundle_id="$(jq -r .bundle_id <<<"$meta")"
+          share_extension_id="$(jq -r .share_extension_id <<<"$meta")"
+
+          {
+            echo "track=$track"
+            echo "publish=$publish"
+            echo "app_version=$app_version"
+            echo "prerelease_version=$prerelease_version"
+            echo "tag=$tag"
+            echo "build_number=$build_number"
+            echo "ios_scheme=$ios_scheme"
+            echo "app_name=$app_name"
+            echo "bundle_id=$bundle_id"
+            echo "share_extension_id=$share_extension_id"
+            echo "play_track=$play_track"
+            echo "play_status=$play_status"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## Prerelease plan"
+            echo ""
+            echo "- **Track:** \`$track\` (\`$bundle_id\`)"
+            echo "- **Mode:** $([ "$publish" = true ] && echo "Publish (\`$tag\`)" || echo "Dry run (throwaway/unsigned; no release or store upload)")"
+            echo "- **Version:** \`$prerelease_version\` (marketing \`$app_version\`, store build \`$build_number\`)"
+            echo "- **TestFlight upload enabled:** \`$tf_enabled\`"
+            echo "- **Google Play upload enabled:** \`$play_enabled\` (track: \`$play_track\`, status: \`$play_status\`)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Static checks only (formatting, workspace, identity, outbound, writers, i18n, typecheck, lint).
+  # Passing `static_only: true` prevents workflow_dispatch from triggering the heavy promotion suite.
+  checks:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    with:
+      full: false
+      static_only: true
+
+  build-android-nightly:
+    name: Build Android (nightly)
+    needs: [version, checks]
+    if: >-
+      github.run_attempt == '1' &&
+      ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/nightly') ||
+       (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'nightly' && github.ref == 'refs/heads/nightly'))
+    environment: nightly-signing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      APP_VARIANT: nightly
+      NOLI_STORE_BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
+      NOLI_PRERELEASE_VERSION: ${{ needs.version.outputs.prerelease_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: ./.github/actions/build-android-prerelease
+        with:
+          track: nightly
+          app_version: ${{ needs.version.outputs.app_version }}
+          prerelease_version: ${{ needs.version.outputs.prerelease_version }}
+          build_number: ${{ needs.version.outputs.build_number }}
+          bundle_id: ${{ needs.version.outputs.bundle_id }}
+          signing_mode: channel
+          artifact_name: android-nightly
+          keystore: ${{ github.run_attempt == '1' && ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/nightly') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'nightly' && github.ref == 'refs/heads/nightly')) && secrets.NOLI_ANDROID_NIGHTLY_KEYSTORE || '' }}
+          keystore_password: ${{ github.run_attempt == '1' && ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/nightly') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'nightly' && github.ref == 'refs/heads/nightly')) && secrets.NOLI_ANDROID_NIGHTLY_KEYSTORE_PASSWORD || '' }}
+          key_password: ${{ github.run_attempt == '1' && ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/nightly') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'nightly' && github.ref == 'refs/heads/nightly')) && secrets.NOLI_ANDROID_NIGHTLY_KEY_PASSWORD || '' }}
+
+  build-android-canary:
+    name: Build Android (canary)
+    needs: [version, checks]
+    if: >-
+      github.run_attempt == '1' &&
+      ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/canary') ||
+       (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'canary' && github.ref == 'refs/heads/canary'))
+    environment: canary-signing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      APP_VARIANT: canary
+      NOLI_STORE_BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
+      NOLI_PRERELEASE_VERSION: ${{ needs.version.outputs.prerelease_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: ./.github/actions/build-android-prerelease
+        with:
+          track: canary
+          app_version: ${{ needs.version.outputs.app_version }}
+          prerelease_version: ${{ needs.version.outputs.prerelease_version }}
+          build_number: ${{ needs.version.outputs.build_number }}
+          bundle_id: ${{ needs.version.outputs.bundle_id }}
+          signing_mode: channel
+          artifact_name: android-canary
+          keystore: ${{ github.run_attempt == '1' && ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/canary') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'canary' && github.ref == 'refs/heads/canary')) && secrets.NOLI_ANDROID_CANARY_KEYSTORE || '' }}
+          keystore_password: ${{ github.run_attempt == '1' && ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/canary') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'canary' && github.ref == 'refs/heads/canary')) && secrets.NOLI_ANDROID_CANARY_KEYSTORE_PASSWORD || '' }}
+          key_password: ${{ github.run_attempt == '1' && ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/canary') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'canary' && github.ref == 'refs/heads/canary')) && secrets.NOLI_ANDROID_CANARY_KEY_PASSWORD || '' }}
+
+  build-android-dry-run:
+    name: Build Android (${{ needs.version.outputs.track }} dry run)
+    needs: [version, checks]
+    if: github.event_name == 'workflow_dispatch' && inputs.dry_run == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      APP_VARIANT: ${{ needs.version.outputs.track }}
+      NOLI_STORE_BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
+      NOLI_PRERELEASE_VERSION: ${{ needs.version.outputs.prerelease_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: ./.github/actions/build-android-prerelease
+        with:
+          track: ${{ needs.version.outputs.track }}
+          app_version: ${{ needs.version.outputs.app_version }}
+          prerelease_version: ${{ needs.version.outputs.prerelease_version }}
+          build_number: ${{ needs.version.outputs.build_number }}
+          bundle_id: ${{ needs.version.outputs.bundle_id }}
+          signing_mode: throwaway
+          artifact_name: android-${{ needs.version.outputs.track }}-dry-run
+
+  publish-nightly:
+    name: Publish nightly GitHub prerelease
+    needs: [version, build-android-nightly]
+    if: >-
+      github.run_attempt == '1' &&
+      ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/nightly') ||
+       (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'nightly' && github.ref == 'refs/heads/nightly'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: android-nightly
+          path: dist
+      - name: Publish nightly prerelease and prune older tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRACK: nightly
+          TAG: ${{ needs.version.outputs.tag }}
+          PRERELEASE_VERSION: ${{ needs.version.outputs.prerelease_version }}
+          APP_VERSION: ${{ needs.version.outputs.app_version }}
+          BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
+          BUNDLE_ID: ${{ needs.version.outputs.bundle_id }}
+          DIST_DIR: dist
+        run: .github/scripts/publish-prerelease.sh
+
+  publish-canary:
+    name: Publish canary GitHub prerelease
+    needs: [version, build-android-canary]
+    if: >-
+      github.run_attempt == '1' &&
+      ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/canary') ||
+       (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'canary' && github.ref == 'refs/heads/canary'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: android-canary
+          path: dist
+      - name: Publish canary prerelease and prune older tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRACK: canary
+          TAG: ${{ needs.version.outputs.tag }}
+          PRERELEASE_VERSION: ${{ needs.version.outputs.prerelease_version }}
+          APP_VERSION: ${{ needs.version.outputs.app_version }}
+          BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
+          BUNDLE_ID: ${{ needs.version.outputs.bundle_id }}
+          DIST_DIR: dist
+        run: .github/scripts/publish-prerelease.sh
+
+  # Store uploads run after publish-* succeeds so the GitHub prerelease high-water mark is always
+  # recorded before TestFlight or Play consumes a build number, while a store failure never holds
+  # back the GitHub APK prerelease.
+  testflight-nightly:
+    name: iOS TestFlight (nightly)
+    needs: [version, checks, publish-nightly]
+    if: >-
+      github.run_attempt == '1' &&
+      vars.NIGHTLY_TESTFLIGHT_ENABLED == 'true' &&
+      ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/nightly') ||
+       (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'nightly' && github.ref == 'refs/heads/nightly'))
+    environment: nightly-signing
+    # The Mac accepts only owner runs. Unset MACOS_RUNNER to use the hosted image for all jobs.
+    runs-on: >-
+      ${{ github.actor == 'MelonSmasher' && github.triggering_actor == 'MelonSmasher' &&
+          ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/nightly') ||
+           (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/nightly')) &&
+          vars.MACOS_RUNNER && fromJSON(vars.MACOS_RUNNER) || 'xcode-27' }}
+    timeout-minutes: 120
+    env:
+      APP_VARIANT: nightly
+      NOLI_STORE_BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
+      NOLI_PRERELEASE_VERSION: ${{ needs.version.outputs.prerelease_version }}
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: ./.github/actions/build-ios-prerelease
+        with:
+          track: nightly
+          app_version: ${{ needs.version.outputs.app_version }}
+          build_number: ${{ needs.version.outputs.build_number }}
+          ios_scheme: ${{ needs.version.outputs.ios_scheme }}
+          app_name: ${{ needs.version.outputs.app_name }}
+          bundle_id: ${{ needs.version.outputs.bundle_id }}
+          share_extension_id: ${{ needs.version.outputs.share_extension_id }}
+          upload: "true"
+          apple_team_id: ${{ github.run_attempt == '1' && vars.NIGHTLY_TESTFLIGHT_ENABLED == 'true' && ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/nightly') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'nightly' && github.ref == 'refs/heads/nightly')) && secrets.APPLE_TEAM_ID || '' }}
+          asc_key_id: ${{ github.run_attempt == '1' && vars.NIGHTLY_TESTFLIGHT_ENABLED == 'true' && ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/nightly') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'nightly' && github.ref == 'refs/heads/nightly')) && secrets.APP_STORE_CONNECT_KEY_ID || '' }}
+          asc_issuer_id: ${{ github.run_attempt == '1' && vars.NIGHTLY_TESTFLIGHT_ENABLED == 'true' && ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/nightly') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'nightly' && github.ref == 'refs/heads/nightly')) && secrets.APP_STORE_CONNECT_ISSUER_ID || '' }}
+          asc_api_key: ${{ github.run_attempt == '1' && vars.NIGHTLY_TESTFLIGHT_ENABLED == 'true' && ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/nightly') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'nightly' && github.ref == 'refs/heads/nightly')) && secrets.APP_STORE_CONNECT_API_KEY || '' }}
+      - name: Remove the API key, export options and local build products
+        if: always()
+        env:
+          IOS_SCHEME: ${{ needs.version.outputs.ios_scheme }}
+        run: |
+          rm -rf "${RUNNER_TEMP:?}/app-store-connect" "$RUNNER_TEMP/export" "$RUNNER_TEMP/${IOS_SCHEME}.xcarchive" "$RUNNER_TEMP/DerivedData"
+          rm -f apps/mobile/logs/archive.log apps/mobile/logs/export.log
+
+  testflight-canary:
+    name: iOS TestFlight (canary)
+    needs: [version, checks, publish-canary]
+    if: >-
+      github.run_attempt == '1' &&
+      vars.CANARY_TESTFLIGHT_ENABLED == 'true' &&
+      ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/canary') ||
+       (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'canary' && github.ref == 'refs/heads/canary'))
+    environment: canary-signing
+    # The Mac accepts only owner runs. Unset MACOS_RUNNER to use the hosted image for all jobs.
+    runs-on: >-
+      ${{ github.actor == 'MelonSmasher' && github.triggering_actor == 'MelonSmasher' &&
+          ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/canary') ||
+           (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/canary')) &&
+          vars.MACOS_RUNNER && fromJSON(vars.MACOS_RUNNER) || 'xcode-27' }}
+    timeout-minutes: 120
+    env:
+      APP_VARIANT: canary
+      NOLI_STORE_BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
+      NOLI_PRERELEASE_VERSION: ${{ needs.version.outputs.prerelease_version }}
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: ./.github/actions/build-ios-prerelease
+        with:
+          track: canary
+          app_version: ${{ needs.version.outputs.app_version }}
+          build_number: ${{ needs.version.outputs.build_number }}
+          ios_scheme: ${{ needs.version.outputs.ios_scheme }}
+          app_name: ${{ needs.version.outputs.app_name }}
+          bundle_id: ${{ needs.version.outputs.bundle_id }}
+          share_extension_id: ${{ needs.version.outputs.share_extension_id }}
+          upload: "true"
+          apple_team_id: ${{ github.run_attempt == '1' && vars.CANARY_TESTFLIGHT_ENABLED == 'true' && ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/canary') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'canary' && github.ref == 'refs/heads/canary')) && secrets.APPLE_TEAM_ID || '' }}
+          asc_key_id: ${{ github.run_attempt == '1' && vars.CANARY_TESTFLIGHT_ENABLED == 'true' && ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/canary') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'canary' && github.ref == 'refs/heads/canary')) && secrets.APP_STORE_CONNECT_KEY_ID || '' }}
+          asc_issuer_id: ${{ github.run_attempt == '1' && vars.CANARY_TESTFLIGHT_ENABLED == 'true' && ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/canary') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'canary' && github.ref == 'refs/heads/canary')) && secrets.APP_STORE_CONNECT_ISSUER_ID || '' }}
+          asc_api_key: ${{ github.run_attempt == '1' && vars.CANARY_TESTFLIGHT_ENABLED == 'true' && ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/canary') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'canary' && github.ref == 'refs/heads/canary')) && secrets.APP_STORE_CONNECT_API_KEY || '' }}
+      - name: Remove the API key, export options and local build products
+        if: always()
+        env:
+          IOS_SCHEME: ${{ needs.version.outputs.ios_scheme }}
+        run: |
+          rm -rf "${RUNNER_TEMP:?}/app-store-connect" "$RUNNER_TEMP/export" "$RUNNER_TEMP/${IOS_SCHEME}.xcarchive" "$RUNNER_TEMP/DerivedData"
+          rm -f apps/mobile/logs/archive.log apps/mobile/logs/export.log
+
+  testflight-dry-run:
+    name: iOS archive (${{ needs.version.outputs.track }} dry run)
+    needs: [version, checks]
+    if: github.event_name == 'workflow_dispatch' && inputs.dry_run == true
+    # Matches .github/scripts/mobile-runner-guard.sh: owner dispatches on main, staging, nightly, or canary.
+    runs-on: >-
+      ${{ github.actor == 'MelonSmasher' && github.triggering_actor == 'MelonSmasher' &&
+          github.event_name == 'workflow_dispatch' &&
+          (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging' ||
+           github.ref == 'refs/heads/nightly' || github.ref == 'refs/heads/canary') &&
+          vars.MACOS_RUNNER && fromJSON(vars.MACOS_RUNNER) || 'xcode-27' }}
+    timeout-minutes: 120
+    env:
+      APP_VARIANT: ${{ needs.version.outputs.track }}
+      NOLI_STORE_BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
+      NOLI_PRERELEASE_VERSION: ${{ needs.version.outputs.prerelease_version }}
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: ./.github/actions/build-ios-prerelease
+        with:
+          track: ${{ needs.version.outputs.track }}
+          app_version: ${{ needs.version.outputs.app_version }}
+          build_number: ${{ needs.version.outputs.build_number }}
+          ios_scheme: ${{ needs.version.outputs.ios_scheme }}
+          app_name: ${{ needs.version.outputs.app_name }}
+          bundle_id: ${{ needs.version.outputs.bundle_id }}
+          share_extension_id: ${{ needs.version.outputs.share_extension_id }}
+          upload: "false"
+      - name: Remove export options and local build products
+        if: always()
+        env:
+          IOS_SCHEME: ${{ needs.version.outputs.ios_scheme }}
+        run: |
+          rm -rf "${RUNNER_TEMP:?}/app-store-connect" "$RUNNER_TEMP/export" "$RUNNER_TEMP/${IOS_SCHEME}.xcarchive" "$RUNNER_TEMP/DerivedData"
+          rm -f apps/mobile/logs/archive.log apps/mobile/logs/export.log
+
+  play-nightly:
+    name: Google Play (nightly)
+    needs: [version, build-android-nightly, publish-nightly]
+    if: >-
+      github.run_attempt == '1' &&
+      vars.NIGHTLY_PLAY_ENABLED == 'true' &&
+      ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/nightly') ||
+       (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'nightly' && github.ref == 'refs/heads/nightly'))
+    environment: nightly-signing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: android-nightly
+          path: dist
+      - name: Verify the bundle
+        env:
+          PRERELEASE_VERSION: ${{ needs.version.outputs.prerelease_version }}
+        run: |
+          aab="dist/noli-nightly-${PRERELEASE_VERSION}.aab"
+          test -f "$aab" || { echo "$aab is missing" >&2; ls dist; exit 1; }
+          (cd dist && sha256sum -c "noli-nightly-${PRERELEASE_VERSION}.aab.sha256")
+          .github/scripts/verify-release-signer.sh --channel nightly "$aab"
+      - name: Google Cloud credentials
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ github.run_attempt == '1' && vars.NIGHTLY_PLAY_ENABLED == 'true' && ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/nightly') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'nightly' && github.ref == 'refs/heads/nightly')) && secrets.GCP_WORKLOAD_IDENTITY_PROVIDER || '' }}
+          service_account: ${{ github.run_attempt == '1' && vars.NIGHTLY_PLAY_ENABLED == 'true' && ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/nightly') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'nightly' && github.ref == 'refs/heads/nightly')) && secrets.GCP_PLAY_SERVICE_ACCOUNT || '' }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+      - name: Upload to Google Play
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          PRERELEASE_VERSION: ${{ needs.version.outputs.prerelease_version }}
+          PLAY_TRACK: ${{ needs.version.outputs.play_track }}
+          PLAY_STATUS: ${{ needs.version.outputs.play_status }}
+          BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
+        run: >-
+          node apps/mobile/scripts/play-upload.mts
+          --variant nightly
+          --track "$PLAY_TRACK"
+          --status "$PLAY_STATUS"
+          --version-code "$BUILD_NUMBER"
+          "dist/noli-nightly-${PRERELEASE_VERSION}.aab"
+
+  play-canary:
+    name: Google Play (canary)
+    needs: [version, build-android-canary, publish-canary]
+    if: >-
+      github.run_attempt == '1' &&
+      vars.CANARY_PLAY_ENABLED == 'true' &&
+      ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/canary') ||
+       (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'canary' && github.ref == 'refs/heads/canary'))
+    environment: canary-signing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: android-canary
+          path: dist
+      - name: Verify the bundle
+        env:
+          PRERELEASE_VERSION: ${{ needs.version.outputs.prerelease_version }}
+        run: |
+          aab="dist/noli-canary-${PRERELEASE_VERSION}.aab"
+          test -f "$aab" || { echo "$aab is missing" >&2; ls dist; exit 1; }
+          (cd dist && sha256sum -c "noli-canary-${PRERELEASE_VERSION}.aab.sha256")
+          .github/scripts/verify-release-signer.sh --channel canary "$aab"
+      - name: Google Cloud credentials
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ github.run_attempt == '1' && vars.CANARY_PLAY_ENABLED == 'true' && ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/canary') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'canary' && github.ref == 'refs/heads/canary')) && secrets.GCP_WORKLOAD_IDENTITY_PROVIDER || '' }}
+          service_account: ${{ github.run_attempt == '1' && vars.CANARY_PLAY_ENABLED == 'true' && ((github.event_name == 'push' && github.event.deleted == false && github.ref == 'refs/heads/canary') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.track == 'canary' && github.ref == 'refs/heads/canary')) && secrets.GCP_PLAY_SERVICE_ACCOUNT || '' }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+      - name: Upload to Google Play
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          PRERELEASE_VERSION: ${{ needs.version.outputs.prerelease_version }}
+          PLAY_TRACK: ${{ needs.version.outputs.play_track }}
+          PLAY_STATUS: ${{ needs.version.outputs.play_status }}
+          BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
+        run: >-
+          node apps/mobile/scripts/play-upload.mts
+          --variant canary
+          --track "$PLAY_TRACK"
+          --status "$PLAY_STATUS"
+          --version-code "$BUILD_NUMBER"
+          "dist/noli-canary-${PRERELEASE_VERSION}.aab"
+
+  play-dry-run:
+    name: Google Play (${{ needs.version.outputs.track }} dry run)
+    needs: [version, build-android-dry-run]
+    if: github.event_name == 'workflow_dispatch' && inputs.dry_run == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: android-${{ needs.version.outputs.track }}-dry-run
+          path: dist
+      - name: Verify the bundle and say what the upload would do
+        env:
+          TRACK: ${{ needs.version.outputs.track }}
+          PRERELEASE_VERSION: ${{ needs.version.outputs.prerelease_version }}
+          PLAY_TRACK: ${{ needs.version.outputs.play_track }}
+          PLAY_STATUS: ${{ needs.version.outputs.play_status }}
+          BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
+        run: |
+          aab="dist/noli-${TRACK}-${PRERELEASE_VERSION}-throwaway-key.aab"
+          test -f "$aab" || { echo "$aab is missing" >&2; ls dist; exit 1; }
+          test ! -e "dist/noli-${TRACK}-${PRERELEASE_VERSION}.aab" || { echo "a dry run built a channel-key bundle" >&2; exit 1; }
+          (cd dist && sha256sum -c "noli-${TRACK}-${PRERELEASE_VERSION}-throwaway-key.aab.sha256")
+          node apps/mobile/scripts/play-upload.mts --dry-run \
+            --variant "$TRACK" \
+            --track "$PLAY_TRACK" \
+            --status "$PLAY_STATUS" \
+            --version-code "$BUILD_NUMBER" \
+            "$aab"
